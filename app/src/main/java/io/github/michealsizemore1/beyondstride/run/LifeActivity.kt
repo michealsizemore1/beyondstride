@@ -483,7 +483,11 @@ class LifeActivity : Activity() {
                 android.widget.Toast.makeText(this@LifeActivity, "Saved", android.widget.Toast.LENGTH_SHORT).show() } }
         private val edits = LinkedHashMap<String, EditText>()
         private var busy = false
-        private var off = 0L          // 0 = today, -1 = yesterday …
+        // 0 = today, -1 = yesterday … Until 6 PM the Review opens on YESTERDAY: in the morning you're looking back at the
+        // day that's done (today's is written at 11:50 PM). Nov 28 2026.
+        private var off = if (java.time.LocalTime.now().hour < 18) -1L else 0L
+        private var shownOnce = false
+        private var confirmedEarly = false
         private val dayLabel = RunUi.text(this@LifeActivity, "", Color.WHITE, 14f, true).apply { gravity = android.view.Gravity.CENTER }
         private lateinit var nextArrow: TextView
         private fun date() = java.time.LocalDate.now().plusDays(off)
@@ -536,13 +540,22 @@ class LifeActivity : Activity() {
                 val arr = j.optJSONArray("fields") ?: return@evaluateJavascript
                 var any = false
                 for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); val et = edits[o.optString("id")] ?: continue
-                    if (o.optString("value").isNotBlank()) any = true; et.setText(o.optString("value")) }
+                    if (o.optString("value").isNotBlank()) any = true; if (!et.hasFocus() && et.text.toString() != o.optString("value")) et.setText(o.optString("value")) }
                 note.text = if (any) "An earlier day. Changes you type here save to that day." else "No review was saved for this day. You can type one here."
                 note.visibility = View.VISIBLE
             }
         }
         private fun aiFill() {
             if (off != 0L) { pastFill(); return }
+            // Today isn't over: say so before writing a review of today so far (the full one is written at 11:50 PM).
+            if (java.time.LocalTime.now().hour < 21 && !confirmedEarly) {
+                android.app.AlertDialog.Builder(this@LifeActivity).setTitle("Today isn't over yet")
+                    .setMessage("This writes a review of TODAY (${date().format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US))}) so far. Today's full review is written on its own at 11:50 PM.\n\nLooking for yesterday's? Tap ‹ to go back a day.")
+                    .setPositiveButton("Fill today so far") { _, _ -> confirmedEarly = true; aiFill() }
+                    .setNegativeButton("Show yesterday") { _, _ -> off = -1L; showDay() }.show()
+                return
+            }
+            confirmedEarly = false
             web.evaluateJavascript("window.ccNative&&ccNative.reviewFill?ccNative.reviewFill():false") { r ->
                 if (r.contains("nokey")) {
                     android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed in the Command Center")
@@ -573,7 +586,7 @@ class LifeActivity : Activity() {
         private val poll: Runnable = Runnable { reload.run(); if (busy) ui.postDelayed(pollAgain, 2000) }
         private val pollAgain: Runnable = Runnable { poll.run() }
         fun fill(j: JSONObject) {
-            if (off != 0L) return          // looking at an earlier day: leave it on screen
+            if (off != 0L) { if (!shownOnce || edits.values.none { it.hasFocus() }) { shownOnce = true; showDay() }; return }   // an earlier day: re-read it (e.g. when its review was just written), unless you're typing
             paintDay()
             val r = j.optJSONObject("review") ?: return
             val wasBusy = busy; busy = r.optBoolean("busy")

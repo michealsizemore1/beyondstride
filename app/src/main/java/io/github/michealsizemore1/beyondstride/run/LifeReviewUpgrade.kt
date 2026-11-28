@@ -26,8 +26,11 @@ object LifeReviewUpgrade {
 
     fun check(act: Activity) {
         val app = act.applicationContext; val today = LocalDate.now().toString()
-        if (running || p(app).getString("checked2", "") == today) return
-        p(app).edit().putString("checked2", today).apply()
+        // Up to 3 tries a day, 20 minutes apart, while yesterday's review is still empty or just the phone's backup
+        // (Nov 28 2026: one try a day wasn't enough when the first Life load came before the night's review).
+        val tries = if (p(app).getString("triesDay", "") == today) p(app).getInt("tries", 0) else 0
+        if (running || tries >= 3 || System.currentTimeMillis() - p(app).getLong("triedAt", 0L) < 20 * 60_000L) return
+        p(app).edit().putString("triesDay", today).putInt("tries", tries + 1).putLong("triedAt", System.currentTimeMillis()).apply()
         val day = LocalDate.now().minusDays(1).toString()
         val main = try { CcEngine.get(act) } catch (e: Exception) { return }
         main.evaluateJavascript("window.ccNative&&ccNative.reviewNeeds?ccNative.reviewNeeds('$day'):'no'") { r ->
