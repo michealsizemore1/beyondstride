@@ -62,6 +62,7 @@
         <package android:name="com.sizemore.range" />
         <package android:name="com.sizemore.pets" />
         <package android:name="com.sizemore.whodunit" />
+        <package android:name="com.sizemore.arcade" />
     </queries>
 
     <application
