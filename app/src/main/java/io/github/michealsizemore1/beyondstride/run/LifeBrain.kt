@@ -15,7 +15,7 @@ import java.time.LocalDate
 import kotlin.random.Random
 
 /**
- * 🧠 Brain Games — a quick daily workout in ☰ More, three short games:
+ * 🧠 Brain Games — a quick daily workout in ☰ Areas: three short games and 🔍 Whodunit (LifeMystery.kt, a daily murder mystery):
  *  🔲 Memory Grid (remember the lit squares; one more each level, two misses ends it),
  *  🎨 Color Clash (tap the ink color, not the word; 30 seconds),
  *  ➕ Quick Math (pick the right answer; 45 seconds, gets harder).
@@ -34,7 +34,8 @@ class LifeBrain(private val act: Activity) {
     private val games = listOf(
         Game("grid", "🔲", "Memory Grid", "Remember which squares light up, then tap them. One more square each level.", "level"),
         Game("color", "🎨", "Color Clash", "Tap the color of the ink, not the word. 30 seconds.", "points"),
-        Game("math", "➕", "Quick Math", "Pick the right answer. 45 seconds, and it gets harder.", "points"))
+        Game("math", "➕", "Quick Math", "Pick the right answer. 45 seconds, and it gets harder.", "points"),
+        Game("case", "🔍", "Whodunit", "A new murder mystery every day: question suspects, search rooms, then name the killer, weapon and room.", "points"))
 
     // ── Scores ──
     private fun best(g: String) = p.getInt("best_$g", 0)
@@ -61,7 +62,7 @@ class LifeBrain(private val act: Activity) {
         val done = games.count { todayBest(it.id) >= 0 }
         view.addView(RunUi.card(act).apply {
             addView(RunUi.text(act, "Today's workout", Color.WHITE, 16f, true))
-            addView(RunUi.text(act, if (done == games.size) "✅ All 3 done today. Nice work!" else "$done of 3 games played today. A few minutes keeps your mind sharp.", RunUi.MUTED, 13f).apply { setPadding(0, d(4), 0, 0) })
+            addView(RunUi.text(act, if (done == games.size) "✅ All ${games.size} done today. Nice work!" else "$done of ${games.size} games played today. A few minutes keeps your mind sharp.", RunUi.MUTED, 13f).apply { setPadding(0, d(4), 0, 0) })
             val s = streak()
             addView(RunUi.text(act, if (s > 0) "🔥 $s-day streak" else "Play any game to start a streak.", if (s > 0) 0xFFF59E0B.toInt() else RunUi.DIM, 13f, true).apply { setPadding(0, d(6), 0, 0) })
             addView(week())
@@ -94,7 +95,7 @@ class LifeBrain(private val act: Activity) {
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
     }
 
-    private fun start(g: Game) = when (g.id) { "grid" -> grid(g, 3, 0); "color" -> color(g); else -> math(g) }
+    private fun start(g: Game) = when (g.id) { "grid" -> grid(g, 3, 0); "color" -> color(g); "case" -> { run++; LifeMystery(act, view, { show() }, { s -> record("case", s) }).open() }; else -> math(g) }
 
     /** Game screen frame: ‹ back, title, a status line and the play area. */
     private fun frame(g: Game, status: TextView): LinearLayout {
