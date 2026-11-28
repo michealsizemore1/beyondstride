@@ -15,7 +15,7 @@ import java.time.LocalDate
 import kotlin.random.Random
 
 /**
- * 🧠 Brain Games — a quick daily workout in ☰ Areas: three short games and 🔍 Whodunit (LifeMystery.kt, a daily murder mystery):
+ * 🧠 Brain Games — a quick daily workout in ☰ Areas, three short games (Whodunit is its own app, on the Apps tab):
  *  🔲 Memory Grid (remember the lit squares; one more each level, two misses ends it),
  *  🎨 Color Clash (tap the ink color, not the word; 30 seconds),
  *  ➕ Quick Math (pick the right answer; 45 seconds, gets harder).
@@ -34,8 +34,7 @@ class LifeBrain(private val act: Activity) {
     private val games = listOf(
         Game("grid", "🔲", "Memory Grid", "Remember which squares light up, then tap them. One more square each level.", "level"),
         Game("color", "🎨", "Color Clash", "Tap the color of the ink, not the word. 30 seconds.", "points"),
-        Game("math", "➕", "Quick Math", "Pick the right answer. 45 seconds, and it gets harder.", "points"),
-        Game("case", "🔍", "Whodunit", "A new murder mystery every day: question suspects, search rooms, then name the killer, weapon and room.", "points"))
+        Game("math", "➕", "Quick Math", "Pick the right answer. 45 seconds, and it gets harder.", "points"))
 
     // ── Scores ──
     private fun best(g: String) = p.getInt("best_$g", 0)
@@ -95,7 +94,7 @@ class LifeBrain(private val act: Activity) {
             }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) }
     }
 
-    private fun start(g: Game) = when (g.id) { "grid" -> grid(g, 3, 0); "color" -> color(g); "case" -> { run++; LifeMystery(act, view, { show() }, { s -> record("case", s) }).open() }; else -> math(g) }
+    private fun start(g: Game) = when (g.id) { "grid" -> grid(g, 3, 0); "color" -> color(g); else -> math(g) }
 
     /** Game screen frame: ‹ back, title, a status line and the play area. */
     private fun frame(g: Game, status: TextView): LinearLayout {
