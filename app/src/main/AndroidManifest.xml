@@ -64,6 +64,7 @@
         <package android:name="com.sizemore.whodunit" />
         <package android:name="com.sizemore.arcade" />
         <package android:name="com.sizemore.yahtzee" />
+        <package android:name="com.sizemore.words" />
     </queries>
 
     <application

@@ -103,7 +103,7 @@ class AppsActivity : Activity() {
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
         "❤️ Health" to listOf("com.sizemore.health"),
         "🗂 Life Admin" to listOf("com.sizemore.dates", "com.sizemore.upkeep"),
-        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.arcade", "com.sizemore.yahtzee"),
+        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.arcade", "com.sizemore.yahtzee", "com.sizemore.words"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.spanish", "com.sizemore.range", "com.sizemore.pets"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
@@ -132,5 +132,6 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.pets", "Pet Care", "🐾"),
         Triple("com.sizemore.whodunit", "Whodunit", "🔍"),
         Triple("com.sizemore.arcade", "Arcade Sports", "🏀"),
-        Triple("com.sizemore.yahtzee", "Yahtzee", "🎲"))
+        Triple("com.sizemore.yahtzee", "Yahtzee", "🎲"),
+        Triple("com.sizemore.words", "Word Puzzles", "✏️"))
 }
