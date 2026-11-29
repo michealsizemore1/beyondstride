@@ -250,10 +250,21 @@ class RunSettingsActivity : Activity() {
             }.start()
             addView(RunUi.button(ctx, if (Backup.uri(ctx) == null) "Back up now…" else "Back up now", RunUi.ACCENT) { withLife {
                 val u = Backup.uri(ctx)
-                if (u == null) newBackup() else Thread {
-                    val r = try { "Backed up: " + Backup.write(ctx, u) } catch (e: Exception) { null }
-                    runOnUiThread { if (r == null) newBackup() else { Toast.makeText(ctx, r, Toast.LENGTH_LONG).show(); render() } }
-                }.start()
+                if (u == null) newBackup() else {
+                    // Say what's happening: a 15+ MB file to Google Drive can take a minute (Nov 28 2026).
+                    val prog = android.app.ProgressDialog(this@RunSettingsActivity).apply { setMessage("Backing up to your saved file…\nThis can take a minute on Google Drive. Keep this screen open."); setCancelable(false); show() }
+                    Thread {
+                        var err: String? = null
+                        val r = try { "Backed up: " + Backup.write(ctx, u) } catch (e: Exception) { err = e.message ?: e.javaClass.simpleName; null }
+                        runOnUiThread {
+                            try { prog.dismiss() } catch (e: Exception) { }
+                            if (r != null) { Toast.makeText(ctx, r, Toast.LENGTH_LONG).show(); render() }
+                            else android.app.AlertDialog.Builder(this@RunSettingsActivity).setTitle("Couldn't update the saved backup file")
+                                .setMessage("($err)\n\nThe file may have been moved, renamed or deleted, or Drive is offline. Pick where to save a new one?")
+                                .setPositiveButton("Choose a file…") { _, _ -> newBackup() }.setNegativeButton("Not now", null).show()
+                        }
+                    }.start()
+                }
             } }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
             if (Backup.uri(ctx) != null) addView(RunUi.button(ctx, "Back up to a new file…", RunUi.CARD, Color.WHITE) { newBackup() }
                 .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
