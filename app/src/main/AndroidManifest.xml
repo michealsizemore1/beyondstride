@@ -242,6 +242,11 @@
             android:label="Workout"
             android:windowSoftInputMode="adjustResize"
             android:taskAffinity="io.github.michealsizemore1.beyondstride.running" />
+        <!-- 🎥 Run Studio reads recent runs (miles/time) here; RunsProvider checks the caller is Run Studio, signed with the Sizemore key. -->
+        <provider
+            android:name=".run.RunsProvider"
+            android:authorities="${applicationId}.runs"
+            android:exported="true" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
