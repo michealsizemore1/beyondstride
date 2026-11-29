@@ -80,6 +80,9 @@ class LifeActivity : Activity() {
     private lateinit var moreScroll: ScrollView
     private lateinit var tabMore: TextView
     private lateinit var tabTabs: TextView
+    private val AREAS = listOf(Triple("📖", "Bible", "bible"), Triple("🌱", "Habits", "habits2"), Triple("📚", "Library", "library"),
+        Triple("🧘", "Meditate", "meditate"), Triple("❤️", "Wellness", "wellness"), Triple("🧠", "Brain Games", "brain"))
+    private val areaTabs = mutableMapOf<String, TextView>()
     private lateinit var tabMonth: TextView
     private lateinit var tabYear: TextView
     private lateinit var tabReview: TextView
@@ -145,14 +148,18 @@ class LifeActivity : Activity() {
         tabTabs = tab("☰ Areas") { showPage(5) }; tabToday = tab("Daily") { showPage(0) }; tabReviews = tab("Weekly") { showPage(1) }
         tabMonth = tab("Monthly") { showPage(7) }; tabYear = tab("Yearly") { showPage(8) }; tabReview = tab("Review") { showPage(9) }
         tabMore = tab("Tools") { showPage(4) }; tabFull = tab("📓 Full") { showPage(2) }   // Full is reached from ☰ More
+        // Nov 28 2026: the ☰ Areas page is gone — each area is its own icon in the top row, between Daily and Review.
+        AREAS.forEach { (icon, title, id) -> areaTabs[id] = tab(icon) { openSection(id, "$icon $title") }.apply {
+            textSize = 20f; contentDescription = title; if (android.os.Build.VERSION.SDK_INT >= 26) tooltipText = title
+            setPadding(RunUi.dp(this@LifeActivity, 9), RunUi.dp(this@LifeActivity, 8), RunUi.dp(this@LifeActivity, 9), RunUi.dp(this@LifeActivity, 8)) } }
         bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; background = RunUi.rounded(RunUi.CARD, 0f)
-            addView(tabTabs, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(View(this@LifeActivity).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(RunUi.dp(this@LifeActivity, 1), ViewGroup.LayoutParams.MATCH_PARENT))
-            addView(android.widget.HorizontalScrollView(this@LifeActivity).apply { isHorizontalScrollBarEnabled = false
-                addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL
-                    // Weekly / Monthly / Yearly now live in each area's section.
-                    listOf(tabToday, tabReview).forEach { addView(it) } }) },   // Tools are in ☰ More; Apps is its own bottom tab
+            addView(android.widget.HorizontalScrollView(this@LifeActivity).apply { isHorizontalScrollBarEnabled = false; isFillViewport = true
+                addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    // Weekly / Monthly / Yearly live in each area's section; Tools are in Settings; Apps is its own bottom tab.
+                    addView(tabToday)
+                    AREAS.forEach { addView(areaTabs.getValue(it.third).apply { minimumWidth = RunUi.dp(this@LifeActivity, 40) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)) }
+                    addView(tabReview) }) },
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
         val box = LinearLayout(this).apply {
@@ -167,7 +174,7 @@ class LifeActivity : Activity() {
             }
         }
         buildNative()
-        showPage((savedInstanceState?.getInt("page") ?: 0).let { if (it == 3 || it in 7..8) 0 else if (it == 1) 9 else it })
+        showPage((savedInstanceState?.getInt("page") ?: 0).let { if (it == 3 || it == 5 || it == 6 || it in 7..8) 0 else if (it == 1) 9 else it })
         setContentView(RunUi.tabbed(this, box, RunUi.TAB_LIFE))
     }
 
@@ -227,11 +234,12 @@ class LifeActivity : Activity() {
             else -> emptyList()
         }
         if (views.isEmpty()) { openCcPage(name); return }
+        if (section == "brain" && name != "brain") brain.stop()
         val d = { v: Int -> RunUi.dp(this, v) }
         section = name
         sectionCol.removeAllViews()
         sectionCol.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, d(6), 0, 0)
-            addView(RunUi.text(this@LifeActivity, "‹", RunUi.ACCENT, 26f, true).apply { setPadding(d(2), 0, d(12), 0); setOnClickListener { brain.stop(); showPage(5) } })
+            addView(RunUi.text(this@LifeActivity, "‹", RunUi.ACCENT, 26f, true).apply { setPadding(d(2), 0, d(12), 0); setOnClickListener { brain.stop(); showPage(0) } })
             addView(RunUi.text(this@LifeActivity, title, Color.WHITE, 20f, true)) })
         views.forEach { v -> (v.parent as? ViewGroup)?.removeView(v); sectionCol.addView(v) }
         if (name != "dash" && name != "brain") sectionCol.addView(RunUi.text(this, "Open the full ${title.substringAfter(' ')} page ›", 0xFFA78BFA.toInt(), 13f, true).apply {
@@ -257,6 +265,7 @@ class LifeActivity : Activity() {
     }
     private fun showPage(p: Int) {
         val was = page; page = p; full = p == 2
+        if (was == 6 && p != 6 && section == "brain") brain.stop()
         if (was == 3 && p != 3) study.hide()
         nativeScroll.visibility = if (p == 0) View.VISIBLE else View.GONE   // the website stays loaded underneath either way
         study.view.visibility = if (p == 3) View.VISIBLE else View.GONE
@@ -273,6 +282,7 @@ class LifeActivity : Activity() {
             t.background = if (on) android.graphics.drawable.LayerDrawable(arrayOf(android.graphics.drawable.ColorDrawable(0), android.graphics.drawable.ColorDrawable(RunUi.ACCENT))).apply {
                 setLayerInset(1, 0, 0, 0, 0); setLayerGravity(1, android.view.Gravity.BOTTOM); setLayerHeight(1, RunUi.dp(this@LifeActivity, 3)) } else null
         }
+        areaTabs.forEach { (id, t) -> style(t, p == 6 && section == id); t.setTextColor(Color.WHITE); t.alpha = if (p == 6 && section == id) 1f else 0.6f }
         style(tabToday, p == 0); style(tabReviews, p == 1); style(tabMonth, p == 7); style(tabYear, p == 8); style(tabReview, p == 9); style(tabMore, p == 4)
         val moreOn = p == 2 || p == 5 || p == 6
         tabTabs.setTextColor(if (moreOn) Color.WHITE else RunUi.MUTED); tabTabs.setBackgroundColor(if (moreOn) 0xFF2A3430.toInt() else 0xFF222B28.toInt())
@@ -311,7 +321,7 @@ class LifeActivity : Activity() {
         // Weekly · Monthly · Yearly · Review each get their own page (showReviews puts the right card on it).
         weekTab = WeekTabCard(); weekCard = WeeklyCard(); monthCard = PeriodCard("monthly"); yearCard = PeriodCard("yearly")
         dashCard = LifeDashboard(this, web)   // no longer shown: its charts moved under Wellness
-        nativeCol.addView(RunUi.text(this, "Bible, Habits, Library, Meditate, Wellness (with the BP report) and Brain Games are in ☰ Areas; search, Ask AI, files and the full view are in Settings → Tools. Your journal and the day's and week's reviews are in 📝 Review.", RunUi.DIM, 11f).apply { setPadding(0, RunUi.dp(this@LifeActivity, 12), 0, 0) })
+        nativeCol.addView(RunUi.text(this, "Bible 📖, Habits 🌱, Library 📚, Meditate 🧘, Wellness ❤️ (with the BP report) and Brain Games 🧠 are the icons along the top, between Daily and Review; search, Ask AI, files and the full view are in Settings → Tools. Your journal and the day's and week's reviews are in 📝 Review.", RunUi.DIM, 11f).apply { setPadding(0, RunUi.dp(this@LifeActivity, 12), 0, 0) })
     }
 
     /** 📅 The day the Daily screen shows (picked on its calendar); null = today. Other pages always show today. */
@@ -876,7 +886,7 @@ class LifeActivity : Activity() {
             j.optString("digest").takeIf { it.isNotBlank() }?.let { body.addView(RunUi.text(this@LifeActivity, it, RunUi.MUTED, 12f).apply { setPadding(0, d(10), 0, 0) }) }
             val secs = j.optJSONArray("sections") ?: return
             // The weekly / monthly / yearly tables now live in their own areas.
-            body.addView(RunUi.text(this@LifeActivity, "Weekly, monthly and yearly tables: ☰ Areas → Wellness and Bible · Activities → Mileage · Nutrition.", RunUi.DIM, 11f).apply { setPadding(0, d(10), 0, 0) })
+            body.addView(RunUi.text(this@LifeActivity, "Weekly, monthly and yearly tables: the ❤️ Wellness and 📖 Bible icons at the top · Activities → Mileage · Nutrition.", RunUi.DIM, 11f).apply { setPadding(0, d(10), 0, 0) })
             if (secs.length() >= 0) return
             for (i in 0 until secs.length()) { val sec = secs.getJSONObject(i)
                 // Running numbers live in Activities and food in Nutrition now (each number in one place).
@@ -1439,7 +1449,7 @@ class LifeActivity : Activity() {
         if (full && web.canGoBack()) web.goBack()
         else if (page == 4 && toolsFromSettings) { toolsFromSettings = false; showPage(0)
             startActivity(Intent(this, RunSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
-        else if (page == 6 || page == 4) showPage(5)
+        else if (page == 6 || page == 4) showPage(0)
         else if (full || page in listOf(1, 3, 5, 7, 8, 9)) show(false)
         else @Suppress("DEPRECATION") super.onBackPressed()
     }
