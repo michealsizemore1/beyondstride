@@ -636,6 +636,12 @@
       if(date&&date!==realKey()){var g=JSON.parse(window.ccNative.focus(date));f.items=g.items;f.date=g.date;f.checks=checks(date);f.schedule=schedule(date);f.viewing=date;}
       f.scheduleHidden=window.__bsHidden||[];
       return JSON.stringify(f);},
+    /** My Schedule: add your own item for one day (the same as the Command Center's "+ Schedule Item"). */
+    addItem:function(title,note,mins,date){goDay(date);title=String(title||'').trim();if(!title)return false;
+      mins=Math.max(0,Math.min(1439,Number(mins)||0));var items=journalManualScheduleItems();
+      items.push({id:'manual-'+Date.now(),date:dk(today),time:journalMinsToClock(mins),mins:mins,title:title,note:String(note||'').trim()});
+      localStorage.setItem('journal_manual_schedule_items',JSON.stringify(items));
+      try{renderJournalSchedule();}catch(e){}try{save();}catch(e){}refresh();try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return true;},
     /** My Schedule: delete an item. scope 'day' = just this day, 'every' = this day and every day after. Items you added for one day are removed. */
     removeItem:function(id,scope,date){goDay(date);try{renderJournalSchedule();}catch(e){}
       var it=(window._journalScheduleItemsById||{})[id];if(!it)return false;var key=dk(today);

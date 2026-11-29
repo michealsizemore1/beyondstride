@@ -377,7 +377,31 @@ class LifeActivity : Activity() {
             view.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, d(8)).apply { topMargin = d(8) })
             view.addView(nextLine.apply { setPadding(0, d(8), 0, d(2)) })
             view.addView(body)
-            view.addView(RunUi.text(this@LifeActivity, "Tap a time to change it, or an item to change its time or delete it. Tap the circle: done → not done → not marked. Add or reorder items in Tools → 📓 Full view.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
+            view.addView(RunUi.button(this@LifeActivity, "＋ Add to schedule", RunUi.ACCENT) { addItem() }, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) })
+            view.addView(RunUi.text(this@LifeActivity, "＋ Add to schedule adds an item to the day shown. Tap a time to change it, or an item to change its time or delete it. Tap the circle: done → not done → not marked. Reorder items in Tools → 📓 Full view.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
+        }
+        /** ＋ Add your own item (name, optional note, time) to the day shown on Daily. */
+        private fun addItem() {
+            val (_, dn) = dayName()
+            val box = LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(d(20), d(8), d(20), 0) }
+            val name = android.widget.EditText(this@LifeActivity).apply { hint = "What (e.g. Dentist appointment)"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+            val note = android.widget.EditText(this@LifeActivity).apply { hint = "Note (optional)"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+            val now = java.time.LocalTime.now().plusHours(1).withMinute(0)
+            var mins = now.hour * 60
+            fun clock(m: Int) = String.format("%d:%02d %s", if ((m / 60) % 12 == 0) 12 else (m / 60) % 12, m % 60, if (m < 720) "AM" else "PM")
+            val time = RunUi.button(this@LifeActivity, "🕒 ${clock(mins)}", 0xFF2A3430.toInt(), Color.WHITE) { }
+            time.setOnClickListener { android.app.TimePickerDialog(this@LifeActivity, { _, h, m -> mins = h * 60 + m; time.text = "🕒 ${clock(mins)}" }, mins / 60, mins % 60, false).show() }
+            box.addView(name); box.addView(note)
+            box.addView(time, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) })
+            val dlg = android.app.AlertDialog.Builder(this@LifeActivity).setTitle("Add to My Schedule · ${dn.replaceFirstChar { it.uppercase() }}").setView(box)
+                .setPositiveButton("Add", null).setNegativeButton("Cancel", null).create()
+            dlg.setOnShowListener { dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val t = name.text.toString().trim()
+                if (t.isEmpty()) { name.error = "Type what it is"; return@setOnClickListener }
+                js("ccNative.addItem(${JSONObject.quote(t)},${JSONObject.quote(note.text.toString().trim())},$mins${dayArg()})"); sig = ""
+                dlg.dismiss(); ui.postDelayed(reload, 300)
+                android.widget.Toast.makeText(this@LifeActivity, "Added to $dn", android.widget.Toast.LENGTH_SHORT).show() } }
+            dlg.show(); name.requestFocus()
         }
         private fun dayName(): Pair<String?, String> {
             val other = viewDate?.takeIf { it != java.time.LocalDate.now().toString() }
