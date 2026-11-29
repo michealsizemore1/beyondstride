@@ -245,7 +245,12 @@ class RunSettingsActivity : Activity() {
                 val txt = "🗄 Your other apps: $ready of ${st.size} are in each backup" +
                     (if (open.isNotEmpty()) "\n   Open once to include: " + open.joinToString(", ") { it.app.name } else "") +
                     (if (old.isNotEmpty()) "\n   Update first (App updates in each app): " + old.joinToString(", ") { it.app.name } else "") +
-                    "\n   The nightly backup in Downloads/BeyondStride has all of them. Files you save to Drive / OneDrive leave out Health Records — it stays on this phone."
+                    "\n   The nightly backup in Downloads/BeyondStride has all of them. Files you save to Drive / OneDrive leave out Health Records — it stays on this phone." +
+                    // ♻️ Restores: waiting for the app to be opened, and ones finished in the last week (Nov 29 2026).
+                    (st.filter { it.restorePending }.takeIf { it.isNotEmpty() }?.let { l -> "\n⏳ Restore waiting — open " + l.joinToString(", ") { it.app.name } + " to finish" } ?: "") +
+                    (st.filter { !it.restorePending && it.restoredAt > System.currentTimeMillis() - 7 * 86_400_000L }.takeIf { it.isNotEmpty() }?.let { l ->
+                        "\n✅ Restored: " + l.joinToString(", ") { s -> s.app.name + " (" + java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(s.restoredAt)) + ")" } } ?: "") +
+                    (st.filter { !it.restorePending && (it.restored.startsWith("failed") || it.restored.startsWith("not a")) }.takeIf { it.isNotEmpty() }?.let { l -> "\n⚠️ Couldn't restore: " + l.joinToString(", ") { it.app.name } } ?: "")
                 runOnUiThread { appsLine.text = txt }
             }.start()
             addView(RunUi.button(ctx, if (Backup.uri(ctx) == null) "Back up now…" else "Back up now", RunUi.ACCENT) { withLife {

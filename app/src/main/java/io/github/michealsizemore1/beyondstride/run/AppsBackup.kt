@@ -32,14 +32,14 @@ object AppsBackup {
     /** The app's version has the backup hook (older versions need an update from App updates). */
     fun supported(ctx: Context, pkg: String) = try { ctx.packageManager.resolveContentProvider("$pkg.allbackup", 0) != null } catch (e: Exception) { false }
 
-    data class State(val app: App, val supported: Boolean, val at: Long, val bytes: Long, val info: String, val restorePending: Boolean, val restored: String)
+    data class State(val app: App, val supported: Boolean, val at: Long, val bytes: Long, val info: String, val restorePending: Boolean, val restored: String, val restoredAt: Long = 0L)
 
     /** Every installed app and how its backup copy looks. Call off the main thread. */
     fun states(ctx: Context): List<State> = APPS.filter { installed(ctx, it.pkg) }.map { a ->
         if (!supported(ctx, a.pkg)) return@map State(a, false, 0L, 0L, "", false, "")
         try {
             ctx.contentResolver.query(uri(a.pkg, "info"), null, null, null, null)?.use { c ->
-                if (c.moveToFirst()) State(a, true, c.getLong(0), c.getLong(1), c.getString(2) ?: "", c.getInt(3) == 1, c.getString(5) ?: "") else null
+                if (c.moveToFirst()) State(a, true, c.getLong(0), c.getLong(1), c.getString(2) ?: "", c.getInt(3) == 1, c.getString(5) ?: "", c.getLong(4)) else null
             } ?: State(a, true, 0L, 0L, "", false, "")
         } catch (e: Exception) { State(a, true, 0L, 0L, "", false, "") }
     }
