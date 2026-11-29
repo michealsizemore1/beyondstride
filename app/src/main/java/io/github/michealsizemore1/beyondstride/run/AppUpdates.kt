@@ -30,7 +30,7 @@ object AppUpdates {
         Rel("com.sizemore.nhl", "NHL Faceoff", "nhl-app-", "NHL-Faceoff.apk"), Rel("com.sizemore.trackfield", "Track & Field", "trackfield-app-", "Track-Field.apk"),
         Rel("com.sizemore.xc", "Cross Country", "xc-app-", "Cross-Country.apk"), Rel("com.sizemore.ncaatf", "NCAA Track & Field", "ncaatf-app-", "NCAA-Track-Field.apk"))
 
-    data class Upd(val r: Rel, val have: Long, val latest: Int, val url: String, val size: Long)
+    data class Upd(val r: Rel, val have: Long, val latest: Int, val url: String, val size: Long) { val missing get() = have < 0 }
 
     private fun versionOf(ctx: Context, pkg: String): Long? = try {
         val pi = ctx.packageManager.getPackageInfo(pkg, 0)
@@ -42,7 +42,8 @@ object AppUpdates {
 
     /** Installed apps with a newer release (release number = the app's version code). Blocking — call off the main thread. */
     fun check(ctx: Context): List<Upd>? {
-        val installed = LIST.mapNotNull { r -> versionOf(ctx, r.pkg)?.let { r to it } }
+        // Installed apps with their version; apps that aren't on the phone count as version -1 (offered as "Install").
+        val installed = LIST.map { r -> r to (versionOf(ctx, r.pkg) ?: -1L) }
         val best = HashMap<String, Triple<Int, String, Long>>()
         try {
             for (page in 1..3) {

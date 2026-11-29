@@ -639,19 +639,34 @@ class RunSettingsActivity : Activity() {
             }
             82 -> Thread {
                 val meta = Backup.peek(this, uri)
+                val apps = if (meta == null) emptyList() else Backup.peekApps(this, uri)
                 runOnUiThread {
                     if (meta == null) { Toast.makeText(this, "That isn't a BeyondStride backup", Toast.LENGTH_LONG).show(); return@runOnUiThread }
-                    val made = java.text.SimpleDateFormat("MMM d, yyyy h:mm a", java.util.Locale.getDefault()).format(java.util.Date(meta.optLong("created")))
+                    val df = java.text.SimpleDateFormat("MMM d, yyyy h:mm a", java.util.Locale.getDefault())
+                    val made = df.format(java.util.Date(meta.optLong("created")))
+                    // 🗄 Pick what to restore (nothing ticked to start), so one lost app can come back without rolling back the rest.
+                    val labels = listOf("🏃 BeyondStride — ${meta.optInt("runs")} runs, settings, plan, nutrition, Life tab") +
+                        apps.map { "${it.second} · saved ${java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it.third))}" }
+                    val on = BooleanArray(labels.size)
                     android.app.AlertDialog.Builder(this)
-                        .setTitle("Restore this backup?")
-                        .setMessage("Made $made · ${meta.optInt("runs")} runs · ${meta.optInt("courses")} courses" + (if (meta.optInt("apps") > 0) " · ${meta.optInt("apps")} other apps" else "") + ".\n\n" +
-                            "Runs and courses in the backup are added back. Settings, zones, workouts and plan are replaced with the backup's. " +
-                            "The watch gets them too." + (if (meta.optInt("apps") > 0) "\n\nYour other apps in the backup get their saved data back (replacing what's in them now) — open each app once to finish." else ""))
-                        .setPositiveButton("Restore") { _, _ ->
-                            Thread {
-                                val r = try { Backup.restore(this, uri) } catch (e: Exception) { "Restore failed: ${e.message}" }
-                                runOnUiThread { Toast.makeText(this, r, Toast.LENGTH_LONG).show(); render() }
-                            }.start()
+                        .setTitle("Restore from $made — what should come back?")
+                        .setMultiChoiceItems(labels.toTypedArray(), on) { _, i, v -> on[i] = v }
+                        .setPositiveButton("Next") { _, _ ->
+                            val bs = on[0]; val pick = apps.filterIndexed { i, _ -> on[i + 1] }
+                            if (!bs && pick.isEmpty()) { Toast.makeText(this, "Nothing picked — nothing was changed", Toast.LENGTH_LONG).show(); return@setPositiveButton }
+                            val what = (if (bs) listOf("BeyondStride") else emptyList()) + pick.map { it.second }
+                            android.app.AlertDialog.Builder(this)
+                                .setTitle("Replace with the backup's copy?")
+                                .setMessage("${what.joinToString(", ")} will be put back the way ${if (what.size == 1) "it was" else "they were"} on $made. Anything added since then in ${if (what.size == 1) "it" else "them"} is replaced. Everything else stays as it is." +
+                                    (if (bs) "\n\nBeyondStride: runs and courses are added back; settings, zones, workouts and plan are replaced, and the watch gets them too." else "") +
+                                    (if (pick.isNotEmpty()) "\n\nThen open ${if (pick.size == 1) pick[0].second else "each app"} once to finish (install ${if (pick.size == 1) "it" else "any missing one"} first from Apps → ⬆️ App updates)." else ""))
+                                .setPositiveButton("Restore") { _, _ ->
+                                    Thread {
+                                        val r = try { Backup.restore(this, uri, bs = bs, apps = pick.map { it.first }.toSet()) } catch (e: Exception) { "Restore failed: ${e.message}" }
+                                        runOnUiThread { Toast.makeText(this, r, Toast.LENGTH_LONG).show(); render() }
+                                    }.start()
+                                }
+                                .setNegativeButton("Cancel", null).show()
                         }
                         .setNegativeButton("Cancel", null).show()
                 }

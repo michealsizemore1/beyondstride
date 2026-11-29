@@ -58,19 +58,29 @@ class AppsActivity : Activity() {
     private fun updatesCard(): View {
         val d = { v: Int -> RunUi.dp(this, v) }
         val card = RunUi.card(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(6); bottomMargin = d(4) } }
-        val ups = AppUpdates.last
+        val all = AppUpdates.last; val ups = all?.filter { !it.missing }; val miss = all?.filter { it.missing }
         card.addView(RunUi.text(this, "⬆️ App updates", Color.WHITE, 15f, true))
         card.addView(RunUi.text(this, when {
             upStatus.isNotEmpty() -> upStatus
-            ups == null -> "Check all your apps for new versions at once."
-            ups.isEmpty() -> "✅ All your apps are up to date."
-            else -> "${ups.size} update${if (ups.size == 1) "" else "s"}: " + ups.joinToString(", ") { it.r.name }
+            all == null -> "Check all your apps for new versions at once (and reinstall any that are missing)."
+            else -> (if (ups!!.isEmpty()) "✅ All your apps are up to date." else "${ups.size} update${if (ups.size == 1) "" else "s"}: " + ups.joinToString(", ") { it.r.name }) +
+                (if (!miss.isNullOrEmpty()) "\nNot on this phone: " + miss.joinToString(", ") { it.r.name } + " — Install puts it back; then restore its data from Settings → Backup." else "")
         }, RunUi.MUTED, 12.5f).apply { setPadding(0, d(4), 0, d(8)) })
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(RunUi.button(this, "Check", RunUi.CARD, Color.WHITE) { if (!busy) checkUpdates() }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = d(8) })
         if (!ups.isNullOrEmpty()) row.addView(RunUi.button(this, "Update all (${ups.size})", RunUi.ACCENT) { if (!busy) updateAll(ups) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         card.addView(row)
+        if (!miss.isNullOrEmpty()) card.addView(RunUi.button(this, "Install missing apps (${miss.size})…", RunUi.CARD, Color.WHITE) { if (!busy) pickMissing(miss) }
+            .apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) } })
         return card
+    }
+    /** Pick which missing apps to install (none ticked to start: some may be gone on purpose). */
+    private fun pickMissing(miss: List<AppUpdates.Upd>) {
+        val on = BooleanArray(miss.size)
+        android.app.AlertDialog.Builder(this).setTitle("Install which apps?")
+            .setMultiChoiceItems(miss.map { it.r.name }.toTypedArray(), on) { _, i, v -> on[i] = v }
+            .setPositiveButton("Install") { _, _ -> val pick = miss.filterIndexed { i, _ -> on[i] }; if (pick.isNotEmpty()) updateAll(pick) }
+            .setNegativeButton("Cancel", null).show()
     }
     private fun checkUpdates() {
         busy = true; upStatus = "Checking…"; render()

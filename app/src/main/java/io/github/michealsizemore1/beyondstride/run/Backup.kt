@@ -181,10 +181,24 @@ object Backup {
      * Restores a backup: runs and courses are added (existing ones with the same name are replaced, others kept),
      * workouts/plan and settings are replaced. Then everything is sent to the watch.
      */
-    fun restore(ctx: Context, uri: Uri): String = ctx.contentResolver.openInputStream(uri)!!.use { restoreFrom(ctx, it) }
+    fun restore(ctx: Context, uri: Uri, bs: Boolean = true, apps: Set<String>? = null): String = ctx.contentResolver.openInputStream(uri)!!.use { restoreFrom(ctx, it, bs = bs, apps = apps) }
+
+    /** The other apps inside a backup file: (package, name, saved at). */
+    fun peekApps(ctx: Context, uri: Uri): List<Triple<String, String, Long>> = try {
+        ctx.contentResolver.openInputStream(uri)!!.use { ins -> ZipInputStream(ins.buffered()).use { z ->
+            var e = z.nextEntry; var out = emptyList<Triple<String, String, Long>>()
+            while (e != null) {
+                if (e.name == "apps/index.json") { val a = JSONArray(z.readBytes().toString(Charsets.UTF_8))
+                    out = (0 until a.length()).map { a.getJSONObject(it) }.map { Triple(it.optString("pkg"), it.optString("name"), it.optLong("at")) } }
+                e = z.nextEntry
+            }
+            out
+        } }
+    } catch (e: Exception) { emptyList() }
 
     /** Restores from a backup zip stream (a file, or the cloud copy). */
-    fun restoreFrom(ctx: Context, ins: java.io.InputStream, push: Boolean = true): String {
+    /** [bs] = put back BeyondStride's own data; [apps] = which other apps to send back (null = all in the file). */
+    fun restoreFrom(ctx: Context, ins: java.io.InputStream, push: Boolean = true, bs: Boolean = true, apps: Set<String>? = null): String {
         var runs = 0; var courses = 0; val appsOk = mutableListOf<String>(); val appsMissed = mutableListOf<String>()
         var prefs: JSONObject? = null
         val base = ctx.filesDir.canonicalPath
@@ -194,12 +208,14 @@ object Backup {
                 val name = e.name
                 val bytes = z.readBytes()
                 when {
+                    !bs && !name.startsWith("apps/") -> { }   // only some apps picked: leave BeyondStride as it is
                     name == "prefs.json" -> prefs = JSONObject(bytes.toString(Charsets.UTF_8))
                     name == "backup.json" || name == "apps/index.json" -> { }
                     // 🗄 Your other apps: each gets its copy back (put back the next time it opens).
                     name.startsWith("apps/") && name.endsWith(".json") && !name.contains("..") -> {
                         val pkg = name.removePrefix("apps/").removeSuffix(".json")
-                        if (AppsBackup.restore(ctx, pkg, bytes)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
+                        if (apps != null && pkg !in apps) { }
+                        else if (AppsBackup.restore(ctx, pkg, bytes)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
                     }
                     name == "life_backup.json" -> { CcEngine.lifeFile(ctx).writeBytes(bytes); CcEngine.markLifeRestorePending(ctx) }
                     (DIRS.any { name.startsWith("$it/") } || name in FILES) && !name.contains("..") -> {
@@ -213,7 +229,7 @@ object Backup {
                 e = z.nextEntry
             }
         }
-        NutriDay.forget()
+        if (bs) NutriDay.forget()
         prefs?.let { all ->
             PREFS.forEach { name ->
                 val o = all.optJSONObject(name) ?: return@forEach
@@ -238,8 +254,8 @@ object Backup {
                 ed.commit()
             }
         }
-        if (push) pushAll(ctx)
-        return "$runs runs · $courses courses restored" +
+        if (push && bs) pushAll(ctx)
+        return (if (bs) "$runs runs · $courses courses restored" else "Restored") +
             (if (appsOk.isNotEmpty()) " · ${appsOk.size} other apps sent back (open each once to finish)" else "") +
             (if (appsMissed.isNotEmpty()) " · not restored (install or update first): ${appsMissed.joinToString(", ")}" else "")
     }
