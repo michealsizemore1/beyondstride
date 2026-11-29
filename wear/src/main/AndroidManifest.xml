@@ -60,6 +60,13 @@
             android:taskAffinity="io.github.michealsizemore1.beyondstride.run" />
 
         <activity
+            android:name=".run.MeditateActivity"
+            android:exported="false"
+            android:label="Meditate"
+            android:theme="@style/RunTheme"
+            android:taskAffinity="io.github.michealsizemore1.beyondstride.run" />
+
+        <activity
             android:name=".run.RunHistoryActivity"
             android:exported="false"
             android:label="Run history"

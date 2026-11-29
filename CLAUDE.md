@@ -15,6 +15,7 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## Phone and watch
 - Phone and watch should match, **except** the Life tab and everything from the CC stays off the watch. Life notifications use `setLocalOnly(true)`.
+- **One exception (owner's request, Nov 29 2026): 🧘 Meditate on the watch** (MeditateActivity: timer, bell/buzz, breathing guide). A finished session sends only date + minutes to the phone (`/medit/<ts>` data item → `CcEngine.queueMeditation` → `ccNative.addMeditation`), which adds it to the Life meditation log and turns that day's meditation check green. Nothing from Life is sent to the watch.
 
 ## Keys and privacy
 - There are two separate AI keys: the app's Anthropic key and the CC website's own `ai_key`. Keep them separate.

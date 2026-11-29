@@ -636,6 +636,21 @@
       if(date&&date!==realKey()){var g=JSON.parse(window.ccNative.focus(date));f.items=g.items;f.date=g.date;f.checks=checks(date);f.schedule=schedule(date);f.viewing=date;}
       f.scheduleHidden=window.__bsHidden||[];
       return JSON.stringify(f);},
+    /** 🧘 Meditation sessions timed on the BeyondStride watch (Nov 29 2026): [{date, mins, ts}]. Added to the day's session
+     *  (minutes add up), and that day's meditation check turns green. Each watch session is only ever added once (ts). */
+    addMeditation:function(list){try{list=typeof list==='string'?JSON.parse(list):list;if(!Array.isArray(list))return 'bad';
+      var ss=JSON.parse(localStorage.getItem('medit_sessions')||'[]');if(!Array.isArray(ss))ss=[];var days=[];
+      list.forEach(function(w){var d=String(w.date||''),m=Math.max(0,Math.round(Number(w.mins)||0)),ts=Number(w.ts)||0;if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!m||!ts)return;
+        if(ss.some(function(s){return s&&Array.isArray(s.wts)&&s.wts.indexOf(ts)>=0;}))return;
+        var s=ss.find(function(x){return x&&x.date===d;});
+        if(s){s.dur=(Number(s.dur)||0)+m;s.wts=(s.wts||[]).concat([ts]);if(!/watch/i.test(s.notes||''))s.notes=((s.notes||'')+(s.notes?'\n':'')+'⌚ Timed on the watch').trim();}
+        else ss.unshift({date:d,dur:m,notes:'⌚ Timed on the watch',verse:'',ts:ts,wts:[ts]});
+        if(days.indexOf(d)<0)days.push(d);});
+      ss.sort(function(a,b){return String(b.date).localeCompare(String(a.date));});if(ss.length>60)ss=ss.slice(0,60);
+      localStorage.setItem('medit_sessions',JSON.stringify(ss));
+      days.forEach(function(d){try{window.ccNative.setCheck('spMeditation','green',d);}catch(e){}});
+      goRealDay();try{if(typeof renderMeditLog==='function')renderMeditLog();}catch(e){}refresh();
+      try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return 'ok';}catch(e){return 'error';}},
     /** My Schedule: add your own item for one day (the same as the Command Center's "+ Schedule Item"). */
     addItem:function(title,note,mins,date){goDay(date);title=String(title||'').trim();if(!title)return false;
       mins=Math.max(0,Math.min(1439,Number(mins)||0));var items=journalManualScheduleItems();

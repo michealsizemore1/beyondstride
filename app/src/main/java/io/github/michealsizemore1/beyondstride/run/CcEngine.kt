@@ -176,8 +176,34 @@ object CcEngine {
     }
     /** After a backup was restored: put the Life data back into the page (once), then it reloads. */
     fun markLifeRestorePending(ctx: android.content.Context) = lp(ctx).edit().putBoolean("pending", true).apply()
+    // ── 🧘 Meditation timed on the watch (Nov 29 2026). The one Life thing the watch sends: date + minutes, nothing comes back. ──
+    private fun mq(ctx: android.content.Context) = ctx.getSharedPreferences("ccmedit", 0)
+    /** Keeps a watch session until the Life page is running, then adds it to the meditation log (see [flushMeditation]). */
+    fun queueMeditation(ctx: android.content.Context, date: String, mins: Int, ts: Long) {
+        val p = mq(ctx); val a = try { org.json.JSONArray(p.getString("q", "[]")) } catch (e: Exception) { org.json.JSONArray() }
+        for (i in 0 until a.length()) if (a.optJSONObject(i)?.optLong("ts") == ts) return
+        a.put(org.json.JSONObject().put("date", date).put("mins", mins).put("ts", ts))
+        p.edit().putString("q", a.toString()).apply()
+        android.os.Handler(android.os.Looper.getMainLooper()).post { flushMeditation(ctx.applicationContext) }
+    }
+    fun flushMeditation(ctx: android.content.Context) {
+        val w = web ?: return; val p = mq(ctx); val q = p.getString("q", "[]") ?: "[]"
+        if (q == "[]") return
+        w.evaluateJavascript("(window.ccNative&&ccNative.addMeditation)?ccNative.addMeditation(${org.json.JSONObject.quote(q)}):null") { r ->
+            // Added (or already there): clear only what was sent, in case another session arrived meanwhile.
+            if (r?.contains("ok") == true) {
+                val sent = try { org.json.JSONArray(q) } catch (e: Exception) { org.json.JSONArray() }
+                val ids = (0 until sent.length()).map { sent.optJSONObject(it)?.optLong("ts") }.toSet()
+                val now = try { org.json.JSONArray(p.getString("q", "[]")) } catch (e: Exception) { org.json.JSONArray() }
+                val left = org.json.JSONArray(); for (i in 0 until now.length()) now.optJSONObject(i)?.takeIf { it.optLong("ts") !in ids }?.let { left.put(it) }
+                p.edit().putString("q", left.toString()).apply()
+            }
+        }
+    }
+
     fun ready(act: Activity) {
         checkStorage(act)
+        flushMeditation(act.applicationContext)
         LifeReviewUpgrade.check(act)
         if (!lp(act).getBoolean("pending", false)) return
         lp(act).edit().putBoolean("pending", false).apply()

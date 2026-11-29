@@ -436,6 +436,11 @@ class RunActivity : Activity() {
         }
         // Same as the phone's Today: 📝 My notes, 🔋 Body Battery, 🌤 weather, 🌙 evening report.
         todayCards(col)
+        // 🧘 Meditate (the one Life feature on the watch; sessions go to the phone's Life tab).
+        col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF2E2549.toInt(), 16); setPadding(dp(12), dp(8), dp(12), dp(8))
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
+            addView(label("🧘 Meditate ▸", 0xFFA78BFA.toInt(), 13f, true)); addView(label("Timer, bell and breathing guide", C.MUTED, 9f))
+            setOnClickListener { startActivity(Intent(this@RunActivity, MeditateActivity::class.java)) } })
         // 2. Command Center + LiveTrack (same buttons as the phone).
         val ps = getSharedPreferences("phonestatus", 0)
         col.addView(LinearLayout(this).apply {

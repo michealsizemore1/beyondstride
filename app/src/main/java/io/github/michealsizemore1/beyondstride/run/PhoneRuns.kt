@@ -204,6 +204,11 @@ class RunReceiverService : WearableListenerService() {
         // Settings changed on the watch.
         events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == io.github.michealsizemore1.beyondstride.SettingsSync.PATH }
             .forEach { io.github.michealsizemore1.beyondstride.SettingsSync.apply(this, "runsettings", "phone", DataMapItem.fromDataItem(it.dataItem).dataMap) }
+        // 🧘 A meditation timed on the watch: into the Life tab's meditation log (date + minutes only).
+        events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path?.startsWith("/medit/") == true }.forEach { e ->
+            val m = DataMapItem.fromDataItem(e.dataItem).dataMap
+            val mins = m.getInt("mins"); val date = m.getString("date") ?: ""
+            if (mins > 0 && date.isNotEmpty()) CcEngine.queueMeditation(this, date, mins, m.getLong("ts")) }
         // A run deleted on the watch: delete the phone's copy too.
         events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path?.startsWith("/deleted/") == true }
             .forEach { e -> e.dataItem.uri.lastPathSegment?.toLongOrNull()?.let { PhoneRuns.delete(this, it); PhoneStatus.push(this) } }
