@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
  * [summarize] turns a day's foods into the same totals, meals and micronutrient score the Command Center shows.
  */
 object Food {
-    val MICROS = listOf("fiber", "sugar", "sodium", "vitC", "vitD", "calcium", "iron", "potassium", "caffeine", "magnesium", "vitB12", "zinc")
+    val MICROS = listOf("fiber", "sugar", "sodium", "vitC", "vitD", "calcium", "iron", "potassium", "caffeine", "magnesium", "vitB12", "zinc", "addedSugar")
 
     data class Item(
         val id: String, val meal: String, val name: String, val servingLabel: String, val servings: Double,
@@ -95,7 +95,7 @@ object Food {
         val meals = HashMap<String, Int>()
         items.forEach { meals[it.meal] = (meals[it.meal] ?: 0) + it.total(it.cal).roundToInt() }
         val sportsSugar = items.filter { it.meal == "sports" }.sumOf { it.total(it.micros["sugar"]) }
-        val naturalSugar = items.filter { naturalSugar(it) }.sumOf { it.total(it.micros["sugar"]) }
+        val naturalSugar = items.filter { it.meal != "sports" }.sumOf { it.total(naturalSugarG(it)) }
         val sugarCeiling = 36 + sportsSugar + naturalSugar
         val t = targets(base.regularT)
         fun m(n: String, f: String, v: Double) = t.getValue(f).let { (tg, mx) -> Nutrition.Micro(n, f, v, tg, mx, UNITS.getValue(f)) }
@@ -178,6 +178,27 @@ object Food {
     private val NS_PLANT_MILK = Regex("\\b(almond|oat|soy|rice|coconut|cashew|pea)\\s+milk\\b")
     private val NS_UNSWEET = Regex("\\b(unsweetened|no sugar added|no added sugars?|without added sugar|zero sugar|plain)\\b")
     private val NS_ING_SUGAR = Regex("\\b(sugar|sugars|cane sugar|brown sugar|corn syrup|glucose syrup|syrup|honey|dextrose|sucrose|agave|molasses|maltodextrin|fruit juice concentrate|juice concentrate|evaporated cane juice|caramel)\\b")
+
+    /**
+     * Foods whose sugar is part added, part natural when the label's "Added Sugars" line wasn't saved (Nov 29 2026):
+     * the share that's added, from the label (Thomas' Cinnamon Raisin: 6g added of 10–12g; the rest is the raisins).
+     */
+    private val PART_ADDED = listOf(Regex("\\bcinnamon\\s*(and|&|n)?\\s*raisin") to 0.55, Regex("\\braisin\\s*bran\\b") to 0.5)
+    /**
+     * Added sugar per serving (grams). The label's "Includes Xg Added Sugars" (micros["addedSugar"]) wins when saved;
+     * otherwise fruit, vegetables and plain dairy have none, a few known part-added foods use their label's share,
+     * and everything else counts all its sugar as added.
+     */
+    fun addedSugarG(i: Item): Double {
+        val s = Math.max(0.0, i.micros["sugar"] ?: 0.0)
+        i.micros["addedSugar"]?.let { return it.coerceIn(0.0, s) }
+        if (naturalSugar(i)) return 0.0
+        val nm = i.name.lowercase()
+        PART_ADDED.firstOrNull { it.first.containsMatchIn(nm) }?.let { return s * it.second }
+        return s
+    }
+    /** Natural sugar per serving (grams): the part that doesn't count toward the 36 g max. */
+    fun naturalSugarG(i: Item): Double = Math.max(0.0, (i.micros["sugar"] ?: 0.0) - addedSugarG(i))
 
     fun naturalSugar(i: Item): Boolean {
         val name = i.name.lowercase().replace('-', ' ').trim(); if (name.isEmpty()) return false

@@ -278,7 +278,7 @@ object FoodUi {
     }
 
     private val NUTRIENTS = listOf("cal" to "Calories", "prot" to "Protein g", "carbs" to "Carbs g", "fat" to "Fat g",
-        "fiber" to "Fiber g", "sugar" to "Sugar g", "sodium" to "Sodium mg", "potassium" to "Potassium mg", "calcium" to "Calcium mg",
+        "fiber" to "Fiber g", "sugar" to "Sugar g", "addedSugar" to "Added sugar g", "sodium" to "Sodium mg", "potassium" to "Potassium mg", "calcium" to "Calcium mg",
         "iron" to "Iron mg", "magnesium" to "Magnesium mg", "zinc" to "Zinc mg", "vitC" to "Vitamin C mg", "vitD" to "Vitamin D mcg",
         "vitB12" to "Vitamin B12 mcg", "caffeine" to "Caffeine mg")
 

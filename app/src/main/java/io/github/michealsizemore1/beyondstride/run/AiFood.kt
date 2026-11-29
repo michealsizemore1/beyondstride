@@ -19,7 +19,7 @@ object AiFood {
 
     private val LABELS = mapOf("fiber" to "Fiber g", "sugar" to "Sugar g", "sodium" to "Sodium mg", "vitC" to "Vitamin C mg", "vitD" to "Vitamin D mcg",
         "calcium" to "Calcium mg", "iron" to "Iron mg", "potassium" to "Potassium mg", "caffeine" to "Caffeine mg", "magnesium" to "Magnesium mg",
-        "vitB12" to "Vitamin B12 mcg", "zinc" to "Zinc mg")
+        "vitB12" to "Vitamin B12 mcg", "zinc" to "Zinc mg", "addedSugar" to "Added sugars g (the label's \"Includes Xg Added Sugars\" line; leave it out if the label doesn't show it)")
     private fun schema() = Food.MICROS.joinToString("\n") { "- \"$it\": ${LABELS[it]} per serving as a plain number" }
 
     /** Sends [content] to Claude and returns the reply text (or throws with a readable message). */

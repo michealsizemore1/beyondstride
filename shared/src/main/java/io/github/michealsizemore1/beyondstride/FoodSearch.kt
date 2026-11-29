@@ -9,7 +9,7 @@ import java.net.URLEncoder
 /** Open Food Facts (free, no account): text search and barcode lookup. Used on the phone and the watch. */
 object FoodSearch {
     private const val UA = "BeyondStride-app"
-    private val OFF_KEY = mapOf("fiber" to "fiber", "sugar" to "sugars", "sodium" to "sodium", "vitC" to "vitamin-c", "vitD" to "vitamin-d",
+    private val OFF_KEY = mapOf("fiber" to "fiber", "sugar" to "sugars", "addedSugar" to "added-sugars", "sodium" to "sodium", "vitC" to "vitamin-c", "vitD" to "vitamin-d",
         "calcium" to "calcium", "iron" to "iron", "potassium" to "potassium", "caffeine" to "caffeine", "magnesium" to "magnesium",
         "vitB12" to "vitamin-b12", "zinc" to "zinc")
 

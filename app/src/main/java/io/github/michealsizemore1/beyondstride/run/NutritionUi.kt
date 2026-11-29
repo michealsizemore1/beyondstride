@@ -219,7 +219,7 @@ object NutritionUi {
         val msg = if (rows.isEmpty()) "None of the foods logged this day have ${m.name.lowercase()} data recorded yet. Items added without full nutrition info show 0 until edited."
             else "From ${rows.size} logged food${if (rows.size == 1) "" else "s"} · ${fmt(tot)}${m.unit} total\n\n" + rows.joinToString("\n") { (f, v) ->
                 "${f.name} (${Nutrition.MEAL_NAMES[f.meal] ?: f.meal}) — ${fmt(v)}${m.unit} · ${if (tot > 0) Math.round(v / tot * 100) else 0}%" +
-                    (if (m.field != "sugar") "" else if (f.meal == "sports") " · fueling, not counted" else if (io.github.michealsizemore1.beyondstride.Food.naturalSugar(f)) " · natural, not counted" else " · added") } +
+                    (if (m.field != "sugar") "" else if (f.meal == "sports") " · fueling, not counted" else io.github.michealsizemore1.beyondstride.Food.let { F -> val ad = f.total(F.addedSugarG(f)); if (ad < 0.05) " · natural, not counted" else if (ad < v - 0.05) " · ${fmt(ad)}g added, ${fmt(v - ad)}g natural" else " · added" }) } +
                 (if (m.field == "sugar") addedSugar(nd).let { "\n\nAdded sugar ${Math.round(it.added)}g of a 36g max. Natural sugar in fruit, vegetables and plain dairy (and fueling during runs) doesn't count toward it." } else "")
         android.app.AlertDialog.Builder(act).setTitle("${m.name} sources").setMessage(msg).setPositiveButton("OK", null).show()
     }
@@ -230,8 +230,11 @@ object NutritionUi {
         val rows = nd.foods.map { it to it.total(it.micros["sugar"]) }.filter { it.second > 0.0001 }.sortedByDescending { it.second }
         fun g(v: Double) = if (v >= 10) "${Math.round(v)}g" else "${Math.round(v * 10) / 10.0}g"
         val fuel = rows.filter { it.first.meal == "sports" }
-        val natural = rows.filter { it.first.meal != "sports" && F.naturalSugar(it.first) }
-        val added = rows - fuel.toSet() - natural.toSet()
+        // A food can be part added, part natural (Thomas' Cinnamon Raisin: the raisins are natural): it shows in both lists.
+        val food = rows.filter { it.first.meal != "sports" }
+        val added = food.map { it.first to it.first.total(F.addedSugarG(it.first)) }.filter { it.second > 0.05 }.sortedByDescending { it.second }
+        val natural = food.map { it.first to it.first.total(F.naturalSugarG(it.first)) }.filter { it.second > 0.05 }.sortedByDescending { it.second }
+        val split = food.filter { (f, v) -> val ad = f.total(F.addedSugarG(f)); ad > 0.05 && ad < v - 0.05 }.associate { it.first.id to it.second }
         val sb = android.text.SpannableStringBuilder()
         fun span(text: String, color: Int, bold: Boolean = false, size: Float = 1f) {
             val st = sb.length; sb.append(text)
@@ -245,14 +248,14 @@ object NutritionUi {
             span(title, color, true, 1.1f); sb.append("\n"); span(sub, 0xFFB0B8B5.toInt(), size = 0.9f)
             list.forEach { (f, v) ->
                 sb.append("\n\n"); span(g(v), color, true); sb.append("   "); span(f.name, Color.WHITE)
-                sb.append("\n"); span("      " + (Nutrition.MEAL_NAMES[f.meal] ?: f.meal), 0xFF9AA3A0.toInt(), size = 0.85f)
+                sb.append("\n"); span("      " + (Nutrition.MEAL_NAMES[f.meal] ?: f.meal) + (split[f.id]?.let { " · part of its ${g(it)}" + (if (f.micros.containsKey("addedSugar")) " (label)" else "") } ?: ""), 0xFF9AA3A0.toInt(), size = 0.85f)
             }
         }
         val a = added.sumOf { it.second }
         if (rows.isEmpty()) sb.append("None of the foods logged this day have sugar recorded yet.")
         group("🍬 Added sugar · ${g(a)}", if (a > 36) 0xFFF87171.toInt() else 0xFF5FD38D.toInt(), added,
             "Counts toward the 36g max · ${Math.round(a / 36.0 * 100)}% of max")
-        group("🍌 Natural sugar · ${g(natural.sumOf { it.second })}", 0xFF5FD38D.toInt(), natural, "Fruit, vegetables and plain dairy · not counted")
+        group("🍌 Natural sugar · ${g(natural.sumOf { it.second })}", 0xFF5FD38D.toInt(), natural, "Fruit, vegetables, plain dairy and fruit inside foods · not counted")
         group("🏃 Run fueling · ${g(fuel.sumOf { it.second })}", 0xFF60A5FA.toInt(), fuel, "Gels and sports drinks · not counted")
         val tv = RunUi.text(act, "", Color.WHITE, 15f).apply { text = sb; setLineSpacing(0f, 1.15f); val p = RunUi.dp(act, 22); setPadding(p, RunUi.dp(act, 8), p, 0) }
         android.app.AlertDialog.Builder(act).setTitle("Sugar sources · ${g(rows.sumOf { it.second })} total")
@@ -288,7 +291,7 @@ object NutritionUi {
         val F = io.github.michealsizemore1.beyondstride.Food
         val total = nd.micros.firstOrNull { it.field == "sugar" }?.value ?: nd.foods.sumOf { it.total(it.micros["sugar"]) }
         val fuel = nd.foods.filter { it.meal == "sports" }.sumOf { it.total(it.micros["sugar"]) }
-        val natural = nd.foods.filter { it.meal != "sports" && F.naturalSugar(it) }.sumOf { it.total(it.micros["sugar"]) }
+        val natural = nd.foods.filter { it.meal != "sports" }.sumOf { it.total(F.naturalSugarG(it)) }
         return SugarSplit(total, natural.coerceAtMost(total), fuel.coerceAtMost((total - natural).coerceAtLeast(0.0)))
     }
 
@@ -296,7 +299,7 @@ object NutritionUi {
     fun microNote(nd: Nutrition.Day): String {
         val F = io.github.michealsizemore1.beyondstride.Food
         val sports = nd.foods.filter { it.meal == "sports" }.sumOf { it.total(it.micros["sugar"]) }
-        val natural = nd.foods.filter { F.naturalSugar(it) }.sumOf { it.total(it.micros["sugar"]) }
+        val natural = nd.foods.filter { it.meal != "sports" }.sumOf { it.total(F.naturalSugarG(it)) }
         val ceiling = nd.micros.firstOrNull { it.field == "sugar" }?.target ?: (36 + sports + natural)
         val sNote = if (sports > 0 || natural > 0) " (" + listOfNotNull(natural.takeIf { it > 0 }?.let { "${Math.round(it)}g fruit/veg/dairy" }, sports.takeIf { it > 0 }?.let { "${Math.round(it)}g fueling" }).joinToString(" and ") + " not counted)" else ""
         val low = nd.micros.minByOrNull { m -> if (m.max > 0 && m.value > m.max) Math.max(0.0, 1 - (m.value - m.max) / m.max) else Math.max(0.0, Math.min(1.0, m.value / m.target)) }
