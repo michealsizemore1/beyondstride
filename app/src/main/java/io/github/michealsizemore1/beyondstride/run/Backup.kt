@@ -35,8 +35,9 @@ object Backup {
     fun fileName() = "BeyondStride-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".zip"
 
     /** Where the saved backup file is, in words ("Google Drive · BeyondStride-backup-….zip"), or null. Call off the main thread. */
-    fun whereText(ctx: Context): String? {
-        val u = uri(ctx) ?: return null
+    fun whereText(ctx: Context): String? = uri(ctx)?.let { whereOf(ctx, it) }
+    /** "Google Drive · name.zip" for any file you picked. Call off the main thread. */
+    fun whereOf(ctx: Context, u: Uri): String {
         val name = try { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } catch (e: Exception) { null }
             ?: u.lastPathSegment?.substringAfterLast('/') ?: "backup file"
         val place = when {
@@ -47,6 +48,14 @@ object Backup {
             else -> u.authority ?: "your chosen place"
         }
         return "$place · $name"
+    }
+
+    /** A separate one-off copy to a file you picked (Save a copy…). Never Health Records. Returns a summary. */
+    fun writeCopy(ctx: Context, u: Uri): String {
+        val (runs, courses) = ctx.contentResolver.openOutputStream(u, "wt")!!.use { writeTo(ctx, it, apps = 1) }
+        val where = try { whereOf(ctx, u) } catch (e: Exception) { "your chosen place" }
+        meta(ctx).edit().putLong("copyAt", System.currentTimeMillis()).putString("copyWhere", where).apply()
+        return info(ctx, runs, courses)
     }
 
     /** Remember the chosen file so later backups (and automatic ones) update it. */
