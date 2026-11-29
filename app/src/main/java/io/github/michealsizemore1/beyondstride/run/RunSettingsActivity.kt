@@ -282,11 +282,18 @@ class RunSettingsActivity : Activity() {
                     runOnUiThread {
                         if (f == null) { Toast.makeText(ctx, "Couldn't make the backup", Toast.LENGTH_LONG).show(); return@runOnUiThread }
                         val u = androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.files", f)
+                        // Which app you send it to comes back to ShareChosen (Android doesn't say which folder, or whether you finished saving).
+                        ctx.getSharedPreferences("backup", 0).edit().putString("shareName", f.name).apply()
+                        val pi = android.app.PendingIntent.getBroadcast(ctx, 812, Intent(ctx, ShareChosen::class.java), android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_MUTABLE)
                         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/zip").putExtra(Intent.EXTRA_STREAM, u)
-                            .putExtra(Intent.EXTRA_SUBJECT, f.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Save the backup to…"))
+                            .putExtra(Intent.EXTRA_SUBJECT, f.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Save the backup to…", pi.intentSender))
                     }
                 }.start()
             } }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
+            // 📍 Where the last shared copy went (the app picked; it's a separate copy each time).
+            ctx.getSharedPreferences("backup", 0).let { bp -> val at = bp.getLong("shareAt", 0L); if (at > 0L) addView(RunUi.text(ctx,
+                "📍 Last shared copy: " + java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)) + " → " + bp.getString("shareTo", "?") + " · " + bp.getString("shareFile", "") +
+                "\n   A separate copy — it isn't the file Back up now updates. The app you sent it to chose the folder.", 0xFFFDE68A.toInt(), 12f).apply { setPadding(0, dp(6), 0, 0) }) }
             addView(RunUi.button(ctx, "Restore from a backup…", RunUi.CARD, Color.WHITE) {
                 @Suppress("DEPRECATION") startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
                     .setType("*/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/octet-stream", "application/x-zip-compressed")), 82)
@@ -689,5 +696,16 @@ class RunSettingsActivity : Activity() {
                 }
             }.start()
         }
+    }
+}
+
+/** The share sheet tells us which app the backup was sent to (Drive, OneDrive, Gmail…), for the "Last shared copy" line. */
+class ShareChosen : android.content.BroadcastReceiver() {
+    override fun onReceive(c: android.content.Context, i: Intent) {
+        @Suppress("DEPRECATION") val comp = i.getParcelableExtra<android.content.ComponentName>(Intent.EXTRA_CHOSEN_COMPONENT) ?: return
+        val pm = c.packageManager
+        val label = try { pm.getApplicationLabel(pm.getApplicationInfo(comp.packageName, 0)).toString() } catch (e: Exception) { comp.packageName }
+        val bp = c.getSharedPreferences("backup", 0)
+        bp.edit().putLong("shareAt", System.currentTimeMillis()).putString("shareTo", label).putString("shareFile", bp.getString("shareName", "")).apply()
     }
 }
