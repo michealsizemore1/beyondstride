@@ -16,7 +16,11 @@ import android.widget.TextView
  * its real icon.
  */
 class AppsActivity : Activity() {
-    override fun onResume() { super.onResume(); render() }
+    override fun onResume() {
+        super.onResume(); render()
+        if (queue.isNotEmpty()) window.decorView.postDelayed({ nextInstall() }, 600)
+        else if (upStatus.startsWith("Installing")) { upStatus = ""; checkUpdates() }   // all done: re-check so the list is current
+    }
 
     private fun render() {
         val d = { v: Int -> RunUi.dp(this, v) }
@@ -29,6 +33,7 @@ class AppsActivity : Activity() {
         col.addView(RunUi.text(this, "📱 Apps", Color.WHITE, 26f, true))
         col.addView(RunUi.text(this, "$total apps" + (if (onPhone < total) " · $onPhone on this phone (not installed: ${missing.joinToString(", ") { it.second }})" else ""), RunUi.ACCENT, 15f, true).apply { setPadding(0, d(2), 0, 0) })
         col.addView(RunUi.text(this, "Your other apps. Tap one to open it (each keeps its own app lock).", RunUi.MUTED, 12f).apply { setPadding(0, d(4), 0, d(6)) })
+        col.addView(updatesCard())
         // 🔎 Search: narrows the tiles as you type (by app name or category).
         val listBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val search = android.widget.EditText(this).apply {
@@ -46,6 +51,52 @@ class AppsActivity : Activity() {
         fillTiles(listBox)
         setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG); addView(col) }, RunUi.TAB_APPS))
     }
+
+    // ── ⬆️ Update all my apps (see AppUpdates) ──────────────────────────
+    private var upStatus = ""; private var busy = false
+    private val queue = ArrayDeque<java.io.File>()
+    private fun updatesCard(): View {
+        val d = { v: Int -> RunUi.dp(this, v) }
+        val card = RunUi.card(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(6); bottomMargin = d(4) } }
+        val ups = AppUpdates.last
+        card.addView(RunUi.text(this, "⬆️ App updates", Color.WHITE, 15f, true))
+        card.addView(RunUi.text(this, when {
+            upStatus.isNotEmpty() -> upStatus
+            ups == null -> "Check all your apps for new versions at once."
+            ups.isEmpty() -> "✅ All your apps are up to date."
+            else -> "${ups.size} update${if (ups.size == 1) "" else "s"}: " + ups.joinToString(", ") { it.r.name }
+        }, RunUi.MUTED, 12.5f).apply { setPadding(0, d(4), 0, d(8)) })
+        val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(RunUi.button(this, "Check", RunUi.CARD, Color.WHITE) { if (!busy) checkUpdates() }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = d(8) })
+        if (!ups.isNullOrEmpty()) row.addView(RunUi.button(this, "Update all (${ups.size})", RunUi.ACCENT) { if (!busy) updateAll(ups) }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        card.addView(row)
+        return card
+    }
+    private fun checkUpdates() {
+        busy = true; upStatus = "Checking…"; render()
+        Thread { val r = AppUpdates.check(applicationContext); runOnUiThread { busy = false; upStatus = if (r == null) AppUpdates.lastError else ""; render() } }.start()
+    }
+    private fun updateAll(ups: List<AppUpdates.Upd>) {
+        if (!AppUpdates.canInstall(this)) {
+            android.widget.Toast.makeText(this, "Allow BeyondStride to install apps, then tap Update all again", android.widget.Toast.LENGTH_LONG).show()
+            startActivity(AppUpdates.allowIntent(this)); return
+        }
+        busy = true
+        Thread {
+            val files = ArrayList<java.io.File>(); val failed = ArrayList<String>()
+            ups.forEachIndexed { i, u ->
+                runOnUiThread { upStatus = "Downloading ${i + 1} of ${ups.size}: ${u.r.name}…"; render() }
+                AppUpdates.download(applicationContext, u)?.let { files += it } ?: run { failed += u.r.name }
+            }
+            runOnUiThread {
+                busy = false; queue.clear(); queue.addAll(files)
+                upStatus = (if (files.isNotEmpty()) "Installing: tap Update on each screen Android shows (${files.size})." else "") + (if (failed.isNotEmpty()) " Couldn't download: ${failed.joinToString(", ")}." else "")
+                AppUpdates.last = null; render(); nextInstall()
+            }
+        }.start()
+    }
+    /** One installer screen at a time; the next opens when you come back to this screen. */
+    private fun nextInstall() { val f = queue.removeFirstOrNull() ?: return; try { AppUpdates.install(this, f) } catch (e: Exception) { nextInstall() } }
 
     private var query = ""
     /** On this phone? (One check for both the count and the tiles: the app is installed and can be opened.) */
