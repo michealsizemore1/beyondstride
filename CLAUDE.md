@@ -26,5 +26,5 @@ Read this before you change anything. These are the owner's standing decisions.
 - The Life backup (life_backup.json in file backups) must keep working.
 
 ## All-apps backup and self-check (Nov 28 2026)
-- The nightly backup (Downloads/BeyondStride) also holds each Sizemore app's saved data as `apps/<pkg>.json` (AppsBackup.kt, read from each app's `allbackup` provider). Restoring that file sends each app its copy back. Files saved to Drive/OneDrive (Back up now, Share) leave out Health Records; health data never leaves the phone automatically. A new app must be added to `AppsBackup.APPS`.
+- The nightly backup (Downloads/BeyondStride) also holds each Sizemore app's saved data as `apps/<pkg>.json` (AppsBackup.kt, read from each app's `allbackup` provider). Restoring that file sends each app its copy back. Files saved to Drive/OneDrive (Back up now, Share) leave out Health Records; health data never leaves the phone automatically. A new app must be added to `AppsBackup.APPS`, `AppUpdates`, `AppsActivity` (MY_APPS + APP_GROUPS) **and the `<queries>` list in AndroidManifest.xml** (without it Android hides the app and the Apps tab says "Not installed").
 - SelfCheck.kt runs weekly (Sunday daytime) from the hourly job and from System health: backups, missed day reviews, impossible nutrition/run numbers, M&C Money pending/duplicate items. It only reads.
