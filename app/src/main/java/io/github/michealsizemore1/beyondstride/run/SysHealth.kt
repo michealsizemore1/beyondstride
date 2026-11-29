@@ -87,6 +87,7 @@ object SysHealth {
     /** Hourly (from Reminders): one notification a day at most, when something important has stopped. */
     fun hourly(ctx: Context) {
         mark(ctx, "hourly"); watchCheck(ctx)
+        try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
         if (!warnOn(ctx)) return
         val bad = problems(ctx); if (bad.isEmpty()) return
         val today = java.time.LocalDate.now().toString(); if (p(ctx).getString("notified", "") == today) return
@@ -186,6 +187,25 @@ class SystemHealthActivity : Activity() {
             Thread { try { Local.syncNow(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()
         }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(10) } })
 
+        // 🔍 Weekly self-check (see SelfCheck).
+        col.addView(RunUi.text(this, "🔍 Weekly self-check", Color.WHITE, 16f, true).apply { setPadding(0, d(20), 0, d(4)) })
+        val sc = RunUi.card(this).apply { orientation = LinearLayout.VERTICAL }
+        val found = SelfCheck.last(this); val ran = SelfCheck.lastAt(this)
+        sc.addView(RunUi.text(this, when { ran == 0L -> "Hasn't run yet — it runs on its own each Sunday, or tap below."
+            found.isEmpty() -> "✅ Nothing to look at · checked ${ago(ran)}"
+            else -> "${found.size} thing${if (found.size == 1) "" else "s"} to look at · checked ${ago(ran)}" },
+            if (found.isEmpty()) 0xFF4ADE80.toInt() else 0xFFFBBF24.toInt(), 14f, true))
+        found.forEach { f ->
+            sc.addView(RunUi.text(this, "${f.icon}  ${f.text}", Color.WHITE, 13.5f).apply { setPadding(0, d(10), 0, 0) })
+            if (f.fix.isNotEmpty()) sc.addView(RunUi.text(this, f.fix, RunUi.MUTED, 12f).apply { setPadding(d(24), d(2), 0, 0) })
+        }
+        sc.addView(RunUi.text(this, "Looks for: missed nightly backups and apps not in them yet, missing day reviews, nutrition and run numbers that can't be right, and M&C Money items stuck as pending, future bills counted as pending, or entered twice. It only reads — nothing is changed.", RunUi.DIM, 11.5f).apply { setPadding(0, d(10), 0, 0) })
+        col.addView(sc)
+        col.addView(RunUi.button(this, "🔍 Run the self-check now", RunUi.CARD, Color.WHITE) {
+            android.widget.Toast.makeText(ctx, "Checking…", android.widget.Toast.LENGTH_SHORT).show()
+            Thread { try { SelfCheck.run(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()
+        }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) } })
+
         // Screens you haven't opened lately.
         col.addView(RunUi.text(this, "Screens you haven't used lately", Color.WHITE, 16f, true).apply { setPadding(0, d(20), 0, d(4)) })
         val un = SysHealth.unused(this)
@@ -207,6 +227,7 @@ class SystemHealthActivity : Activity() {
             addView(android.widget.Switch(ctx).apply { isChecked = on; setOnCheckedChangeListener { _, v -> set(v); render() } })
         })
         sw("Warn me when something stops", "A red line on Today and at most one notification a day (phone only)", SysHealth.warnOn(this)) { SysHealth.setWarn(this, it) }
+        sw("Weekly self-check notification", "Sunday daytime, only when it finds something (phone only)", SelfCheck.notifyOn(this)) { SelfCheck.setNotify(this, it) }
         sw("Track which screens I use", "Stays on this phone; only used for the list above", SysHealth.trackOn(this)) { SysHealth.setTrack(this, it) }
         sw("Calendar card on Today", "Coming up on the Life tab's calendar (not workouts)", TodayCalendar.shown(this)) { TodayCalendar.setShown(this, it) }
 

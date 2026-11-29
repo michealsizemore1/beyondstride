@@ -57,8 +57,9 @@ object Backup {
     }
 
     /** Writes the backup zip to [os] (with or without the runs / courses folders). Returns (runs, courses). */
-    fun writeTo(ctx: Context, os: java.io.OutputStream, dirs: Boolean = true): Pair<Int, Int> {
-        var runs = 0; var courses = 0
+    /** [apps]: 0 = BeyondStride only, 1 = plus your other apps (not Health Records), 2 = plus all your apps (nightly file on this phone only). */
+    fun writeTo(ctx: Context, os: java.io.OutputStream, dirs: Boolean = true, apps: Int = 0): Pair<Int, Int> {
+        var runs = 0; var courses = 0; var appsN = 0
         ZipOutputStream(os.buffered()).use { z ->
             fun put(name: String, bytes: ByteArray) { z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry() }
             if (dirs) DIRS.forEach { d ->
@@ -70,16 +71,18 @@ object Backup {
             // 🌱 Life tab (the Command Center inside the app): its saved data and pictures/files — never the AI key. File backups only.
             if (dirs) CcEngine.lifeFile(ctx).takeIf { it.exists() }?.let { put("life_backup.json", it.readBytes()) }
             put("prefs.json", prefsJson(ctx).toString().toByteArray())
+            // 🗄 Your other apps (see AppsBackup).
+            if (apps > 0) appsN = try { AppsBackup.copyInto(ctx, z, health = apps >= 2) } catch (e: Exception) { 0 }
             put("backup.json", JSONObject().put("app", "BeyondStride").put("version", VERSION)
-                .put("created", System.currentTimeMillis()).put("runs", runs).put("courses", courses).toString(2).toByteArray())
+                .put("created", System.currentTimeMillis()).put("runs", runs).put("courses", courses).put("apps", appsN).toString(2).toByteArray())
         }
         return runs to courses
     }
-    fun info(ctx: Context, runs: Int, courses: Int) = "$runs runs · $courses courses · ${ReadinessSync.checks(ctx).size} morning checks · ${NutriDay.historyCount(ctx) + io.github.michealsizemore1.beyondstride.NutritionStore.days(ctx).size} nutrition days · ${ActivityStore.list(ctx).size} activities" + (CcEngine.lifeInfo(ctx).takeIf { it.isNotBlank() && CcEngine.lifeFile(ctx).exists() }?.let { " · Life: $it" } ?: "")
+    fun info(ctx: Context, runs: Int, courses: Int) = (meta(ctx).getInt("appsN", 0).takeIf { it > 0 }?.let { "🗄 $it other apps · " } ?: "") + "$runs runs · $courses courses · ${ReadinessSync.checks(ctx).size} morning checks · ${NutriDay.historyCount(ctx) + io.github.michealsizemore1.beyondstride.NutritionStore.days(ctx).size} nutrition days · ${ActivityStore.list(ctx).size} activities" + (CcEngine.lifeInfo(ctx).takeIf { it.isNotBlank() && CcEngine.lifeFile(ctx).exists() }?.let { " · Life: $it" } ?: "")
 
     /** Writes the backup to [uri]. Returns a short summary ("42 runs · 3 courses"). */
     fun write(ctx: Context, uri: Uri): String {
-        val (runs, courses) = ctx.contentResolver.openOutputStream(uri, "wt")!!.use { writeTo(ctx, it) }
+        val (runs, courses) = ctx.contentResolver.openOutputStream(uri, "wt")!!.use { writeTo(ctx, it, apps = 1) }
         val info = info(ctx, runs, courses)
         meta(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", info).apply()
         return info
@@ -151,14 +154,14 @@ object Backup {
                 put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, FOLDER); put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val uri = cr.insert(col, v) ?: throw java.io.IOException("couldn't create the file")
-            val r = try { cr.openOutputStream(uri, "w")!!.use { writeTo(ctx, it) } } catch (e: Exception) { cr.delete(uri, null, null); throw e }
+            val r = try { cr.openOutputStream(uri, "w")!!.use { writeTo(ctx, it, apps = 2) } } catch (e: Exception) { cr.delete(uri, null, null); throw e }
             cr.update(uri, android.content.ContentValues().apply { put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             mine.filter { it.second != name }.sortedByDescending { it.second }.drop(KEEP - 1)
                 .forEach { try { cr.delete(android.content.ContentUris.withAppendedId(col, it.first), null, null) } catch (e: Exception) { } }
             return r
         }
         val dir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "backups").apply { mkdirs() }
-        val r = File(dir, name).outputStream().use { writeTo(ctx, it) }
+        val r = File(dir, name).outputStream().use { writeTo(ctx, it, apps = 2) }
         dir.listFiles()?.filter { it.name.startsWith("BeyondStride-daily-") }?.sortedByDescending { it.name }?.drop(KEEP)?.forEach { it.delete() }
         return r
     }
@@ -182,7 +185,7 @@ object Backup {
 
     /** Restores from a backup zip stream (a file, or the cloud copy). */
     fun restoreFrom(ctx: Context, ins: java.io.InputStream, push: Boolean = true): String {
-        var runs = 0; var courses = 0
+        var runs = 0; var courses = 0; val appsOk = mutableListOf<String>(); val appsMissed = mutableListOf<String>()
         var prefs: JSONObject? = null
         val base = ctx.filesDir.canonicalPath
         ZipInputStream(ins.buffered()).use { z ->
@@ -192,7 +195,12 @@ object Backup {
                 val bytes = z.readBytes()
                 when {
                     name == "prefs.json" -> prefs = JSONObject(bytes.toString(Charsets.UTF_8))
-                    name == "backup.json" -> { }
+                    name == "backup.json" || name == "apps/index.json" -> { }
+                    // 🗄 Your other apps: each gets its copy back (put back the next time it opens).
+                    name.startsWith("apps/") && name.endsWith(".json") && !name.contains("..") -> {
+                        val pkg = name.removePrefix("apps/").removeSuffix(".json")
+                        if (AppsBackup.restore(ctx, pkg, bytes)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
+                    }
                     name == "life_backup.json" -> { CcEngine.lifeFile(ctx).writeBytes(bytes); CcEngine.markLifeRestorePending(ctx) }
                     (DIRS.any { name.startsWith("$it/") } || name in FILES) && !name.contains("..") -> {
                         val f = File(ctx.filesDir, name)
@@ -231,7 +239,9 @@ object Backup {
             }
         }
         if (push) pushAll(ctx)
-        return "$runs runs · $courses courses restored"
+        return "$runs runs · $courses courses restored" +
+            (if (appsOk.isNotEmpty()) " · ${appsOk.size} other apps sent back (open each once to finish)" else "") +
+            (if (appsMissed.isNotEmpty()) " · not restored (install or update first): ${appsMissed.joinToString(", ")}" else "")
     }
 
     /** Sends it all to the watch. */

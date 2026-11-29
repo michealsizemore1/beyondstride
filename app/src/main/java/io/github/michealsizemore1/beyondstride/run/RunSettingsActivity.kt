@@ -236,6 +236,18 @@ class RunSettingsActivity : Activity() {
                 else "🌱 Life data saved " + java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)) + " · " + CcEngine.lifeInfo(ctx) }, 0xFF4ADE80.toInt(), 12f).apply { setPadding(0, dp(2), 0, 0) })
             addView(RunUi.text(ctx, "Runs, workouts & plan, courses, settings, zones, LiveTrack, morning checks, sleep, personal bests, your nutrition history (with food photos, favorites and notes), Activities and training plans, and the 🌱 Life tab (habits, journal, reviews, schedule, calendar, books with covers and documents, Bible studies, files) — in one file. Your AI keys are never included. " +
                 "Save it to Google Drive so it's safe if the phone is lost.", RunUi.DIM, 12f).apply { setPadding(0, dp(6), 0, 0) })
+            // 🗄 Your other apps in the same file (see AppsBackup).
+            val appsLine = RunUi.text(ctx, "🗄 Your other apps: checking…", 0xFF93C5FD.toInt(), 12f).apply { setPadding(0, dp(6), 0, 0) }
+            addView(appsLine)
+            Thread {
+                val st = try { AppsBackup.states(ctx) } catch (e: Exception) { emptyList() }
+                val ready = st.count { it.supported && it.at > 0 }; val open = st.filter { it.supported && it.at == 0L }; val old = st.filter { !it.supported }
+                val txt = "🗄 Your other apps: $ready of ${st.size} are in each backup" +
+                    (if (open.isNotEmpty()) "\n   Open once to include: " + open.joinToString(", ") { it.app.name } else "") +
+                    (if (old.isNotEmpty()) "\n   Update first (App updates in each app): " + old.joinToString(", ") { it.app.name } else "") +
+                    "\n   The nightly backup in Downloads/BeyondStride has all of them. Files you save to Drive / OneDrive leave out Health Records — it stays on this phone."
+                runOnUiThread { appsLine.text = txt }
+            }.start()
             addView(RunUi.button(ctx, if (Backup.uri(ctx) == null) "Back up now…" else "Back up now", RunUi.ACCENT) { withLife {
                 val u = Backup.uri(ctx)
                 if (u == null) newBackup() else Thread {
@@ -249,7 +261,7 @@ class RunSettingsActivity : Activity() {
                 Toast.makeText(ctx, "Making the backup…", Toast.LENGTH_SHORT).show()
                 Thread {
                     val f = try { java.io.File(cacheDir, "backup").apply { mkdirs(); listFiles()?.forEach { it.delete() } }.let { d ->
-                        java.io.File(d, Backup.fileName()).also { out -> out.outputStream().use { Backup.writeTo(ctx, it) } } } } catch (e: Exception) { null }
+                        java.io.File(d, Backup.fileName()).also { out -> out.outputStream().use { Backup.writeTo(ctx, it, apps = 1) } } } } catch (e: Exception) { null }
                     runOnUiThread {
                         if (f == null) { Toast.makeText(ctx, "Couldn't make the backup", Toast.LENGTH_LONG).show(); return@runOnUiThread }
                         val u = androidx.core.content.FileProvider.getUriForFile(ctx, "$packageName.files", f)
@@ -632,9 +644,9 @@ class RunSettingsActivity : Activity() {
                     val made = java.text.SimpleDateFormat("MMM d, yyyy h:mm a", java.util.Locale.getDefault()).format(java.util.Date(meta.optLong("created")))
                     android.app.AlertDialog.Builder(this)
                         .setTitle("Restore this backup?")
-                        .setMessage("Made $made · ${meta.optInt("runs")} runs · ${meta.optInt("courses")} courses.\n\n" +
+                        .setMessage("Made $made · ${meta.optInt("runs")} runs · ${meta.optInt("courses")} courses" + (if (meta.optInt("apps") > 0) " · ${meta.optInt("apps")} other apps" else "") + ".\n\n" +
                             "Runs and courses in the backup are added back. Settings, zones, workouts and plan are replaced with the backup's. " +
-                            "The watch gets them too.")
+                            "The watch gets them too." + (if (meta.optInt("apps") > 0) "\n\nYour other apps in the backup get their saved data back (replacing what's in them now) — open each app once to finish." else ""))
                         .setPositiveButton("Restore") { _, _ ->
                             Thread {
                                 val r = try { Backup.restore(this, uri) } catch (e: Exception) { "Restore failed: ${e.message}" }

@@ -1,0 +1,75 @@
+package io.github.michealsizemore1.beyondstride.run
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+/**
+ * 🗄 All-apps backup (Nov 28 2026): your other apps (M&C Money, Pet Care, Yahtzee, …) each keep a snapshot of their saved
+ * data that only BeyondStride can read (their AllBackupProvider checks BeyondStride's signing certificate). The nightly
+ * backup puts a copy of each one inside the same file, as apps/<package>.json, and restoring that file sends each app its
+ * copy back (the app puts it back the next time it opens).
+ *
+ * Health Records goes only into the nightly backup on this phone — never into a file you save to Drive / OneDrive.
+ */
+object AppsBackup {
+    data class App(val pkg: String, val name: String, val health: Boolean = false)
+    val APPS = listOf(
+        App("com.sizemore.mcmoney", "M&C Money"), App("com.sizemore.retirement", "Retirement Planner"), App("com.sizemore.msiz", "MSIZ Terminal"),
+        App("com.sizemore.ebay", "MCS Treasures"), App("com.sizemore.spanish", "Luma Spanish"), App("com.sizemore.health", "Health Records", true),
+        App("com.sizemore.dates", "Dates & Docs"), App("com.sizemore.upkeep", "Vehicle Upkeep"), App("com.sizemore.range", "Range Log"),
+        App("com.sizemore.pets", "Pet Care"), App("com.sizemore.cookbook", "Cindy's Cookbook"), App("com.sizemore.books", "Cindy's Books"),
+        App("com.sizemore.records", "Cindy's Records"), App("com.sizemore.whodunit", "Whodunit"), App("com.sizemore.arcade", "Arcade Sports"),
+        App("com.sizemore.yahtzee", "Yahtzee"), App("com.sizemore.words", "Word Puzzles"), App("com.sizemore.top25", "Saturday Top 25"),
+        App("com.sizemore.thew", "The W"), App("com.sizemore.nfl", "NFL Gameday"), App("com.sizemore.nhl", "NHL Faceoff"),
+        App("com.sizemore.trackfield", "Track & Field"), App("com.sizemore.xc", "Cross Country"), App("com.sizemore.ncaatf", "NCAA Track & Field"))
+
+    private fun uri(pkg: String, path: String) = Uri.parse("content://$pkg.allbackup/$path")
+    fun installed(ctx: Context, pkg: String) = try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
+    /** The app's version has the backup hook (older versions need an update from App updates). */
+    fun supported(ctx: Context, pkg: String) = try { ctx.packageManager.resolveContentProvider("$pkg.allbackup", 0) != null } catch (e: Exception) { false }
+
+    data class State(val app: App, val supported: Boolean, val at: Long, val bytes: Long, val info: String, val restorePending: Boolean, val restored: String)
+
+    /** Every installed app and how its backup copy looks. Call off the main thread. */
+    fun states(ctx: Context): List<State> = APPS.filter { installed(ctx, it.pkg) }.map { a ->
+        if (!supported(ctx, a.pkg)) return@map State(a, false, 0L, 0L, "", false, "")
+        try {
+            ctx.contentResolver.query(uri(a.pkg, "info"), null, null, null, null)?.use { c ->
+                if (c.moveToFirst()) State(a, true, c.getLong(0), c.getLong(1), c.getString(2) ?: "", c.getInt(3) == 1, c.getString(5) ?: "") else null
+            } ?: State(a, true, 0L, 0L, "", false, "")
+        } catch (e: Exception) { State(a, true, 0L, 0L, "", false, "") }
+    }
+
+    /** Opens an app's snapshot to read (null if it has none yet). Call off the main thread. */
+    fun open(ctx: Context, pkg: String): java.io.InputStream? = try { ctx.contentResolver.openInputStream(uri(pkg, "snapshot")) } catch (e: Exception) { null }
+
+    /** Adds each app's snapshot to the backup zip ([health] = include Health Records). Returns how many apps went in. */
+    fun copyInto(ctx: Context, z: ZipOutputStream, health: Boolean): Int {
+        val index = JSONArray(); var n = 0
+        states(ctx).filter { it.supported && it.at > 0L && (health || !it.app.health) }.forEach { s ->
+            val ins = open(ctx, s.app.pkg) ?: return@forEach
+            try {
+                ins.use { z.putNextEntry(ZipEntry("apps/${s.app.pkg}.json")); it.copyTo(z); z.closeEntry() }
+                index.put(JSONObject().put("pkg", s.app.pkg).put("name", s.app.name).put("at", s.at).put("bytes", s.bytes).put("info", s.info)); n++
+            } catch (e: Exception) { try { z.closeEntry() } catch (x: Exception) { } }
+        }
+        z.putNextEntry(ZipEntry("apps/index.json")); z.write(index.toString(2).toByteArray()); z.closeEntry()
+        ctx.getSharedPreferences("backup", 0).edit().putInt("appsN", n).apply()
+        return n
+    }
+
+    fun nameOf(pkg: String) = APPS.firstOrNull { it.pkg == pkg }?.name ?: pkg
+
+    /** Sends one app its copy back; it's put back the next time that app opens. False if the app is missing or too old. */
+    fun restore(ctx: Context, pkg: String, bytes: ByteArray): Boolean {
+        if (!installed(ctx, pkg) || !supported(ctx, pkg)) return false
+        return try {
+            ctx.contentResolver.openOutputStream(uri(pkg, "restore"), "w")!!.use { it.write(bytes) }
+            ctx.contentResolver.call(uri(pkg, ""), "restoreReady", null, null)?.getBoolean("ok") == true
+        } catch (e: Exception) { false }
+    }
+}
