@@ -34,6 +34,21 @@ object Backup {
     fun setAuto(ctx: Context, on: Boolean) = meta(ctx).edit().putBoolean("auto", on).apply()
     fun fileName() = "BeyondStride-backup-" + java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()) + ".zip"
 
+    /** Where the saved backup file is, in words ("Google Drive · BeyondStride-backup-….zip"), or null. Call off the main thread. */
+    fun whereText(ctx: Context): String? {
+        val u = uri(ctx) ?: return null
+        val name = try { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } } catch (e: Exception) { null }
+            ?: u.lastPathSegment?.substringAfterLast('/') ?: "backup file"
+        val place = when {
+            u.authority?.contains("com.google.android.apps.docs") == true -> "Google Drive"
+            u.authority?.contains("skydrive") == true || u.authority?.contains("onedrive") == true -> "OneDrive"
+            u.authority == "com.android.externalstorage.documents" -> "This phone · " + (try { android.provider.DocumentsContract.getDocumentId(u).substringAfter(':').substringBeforeLast('/', "") } catch (e: Exception) { "" }).ifEmpty { "storage" }
+            u.authority?.contains("downloads") == true -> "This phone · Downloads"
+            else -> u.authority ?: "your chosen place"
+        }
+        return "$place · $name"
+    }
+
     /** Remember the chosen file so later backups (and automatic ones) update it. */
     fun remember(ctx: Context, uri: Uri) {
         try {

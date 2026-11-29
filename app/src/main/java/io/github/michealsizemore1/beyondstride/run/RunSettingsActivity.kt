@@ -231,6 +231,12 @@ class RunSettingsActivity : Activity() {
             val at = Backup.lastAt(ctx)
             addView(RunUi.text(ctx, if (at == 0L) "No backup yet" else "Last backup: " +
                 java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)), Color.WHITE, 15f, true))
+            // 📍 Where "Back up now" saves (Nov 28 2026).
+            if (Backup.uri(ctx) != null) {
+                val where = RunUi.text(ctx, "📍 Saves to: …", 0xFFFDE68A.toInt(), 12.5f, true).apply { setPadding(0, dp(2), 0, dp(2)) }
+                addView(where)
+                Thread { val w = try { Backup.whereText(ctx) } catch (e: Exception) { null }; runOnUiThread { where.text = "📍 Back up now saves to: " + (w ?: "your saved file") } }.start()
+            } else addView(RunUi.text(ctx, "📍 No saved backup file yet — Back up now asks where to put it (Google Drive is a good place).", 0xFFFDE68A.toInt(), 12.5f, true).apply { setPadding(0, dp(2), 0, dp(2)) })
             Backup.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { addView(RunUi.text(ctx, it, RunUi.MUTED, 12f)) }
             if (LifeTab.on(ctx)) addView(RunUi.text(ctx, CcEngine.lifeAt(ctx).let { at -> if (at == 0L || !CcEngine.lifeFile(ctx).exists()) "🌱 Life data: not saved yet" + (CcEngine.lifeLastTry(ctx).takeIf { it.isNotBlank() }?.let { " · last try $it" } ?: " — tap Back up now")
                 else "🌱 Life data saved " + java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)) + " · " + CcEngine.lifeInfo(ctx) }, 0xFF4ADE80.toInt(), 12f).apply { setPadding(0, dp(2), 0, 0) })
