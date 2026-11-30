@@ -66,6 +66,25 @@ object CriticalPower {
         }
     }
 
+    data class Race(val cp: Int, val pct: Double, val name: String)
+    /**
+     * 🏁 CP from one all-out race or time trial (Nov 29 2026), with Stryd's race-power table: 5K is 103.8% of CP,
+     * 10K 100%, half marathon 94.6%, marathon 89.9% (in between, by distance on a log scale). Null outside 4.5–43 km.
+     */
+    fun fromRace(meters: Double, avgW: Int): Race? {
+        if (avgW <= 0 || meters < 4500 || meters > 43000) return null
+        val t = listOf(5000.0 to 103.8, 10000.0 to 100.0, 21097.5 to 94.6, 42195.0 to 89.9)
+        val pct = when {
+            meters <= t[0].first -> t[0].second
+            meters >= t[3].first -> t[3].second
+            else -> { val i = (0 until 3).first { meters <= t[it + 1].first }; val (d0, p0) = t[i]; val (d1, p1) = t[i + 1]
+                p0 + (p1 - p0) * (Math.log(meters / d0) / Math.log(d1 / d0)) }
+        }
+        val name = listOf(5000.0 to "5K", 10000.0 to "10K", 21097.5 to "half marathon", 42195.0 to "marathon").minByOrNull { Math.abs(Math.log(meters / it.first)) }!!.let { (d, n) ->
+            if (Math.abs(meters - d) / d < 0.06) n else String.format(java.util.Locale.US, "%.1f mi", meters / 1609.344) }
+        return Race((avgW * 100.0 / pct).roundToInt(), pct, name)
+    }
+
     /** Stryd's test: after a warm-up, 3 minutes all-out, 30 minutes easy, then 9 minutes all-out. */
     const val TEST = "CP test: warm up 15 min, run 3 min all-out, jog 30 min easy, then 9 min all-out, cool down. The next estimate uses those efforts."
 }

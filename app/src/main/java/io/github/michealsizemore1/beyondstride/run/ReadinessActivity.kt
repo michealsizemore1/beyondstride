@@ -135,6 +135,37 @@ object CpUpdate {
         RunSettings.save(ctx, RunSettings.hrMax(ctx), RunSettings.hrRest(ctx), cp, RunSettings.cal(ctx), RunSettings.ccUrl(ctx))
     }
 
+    /** 🏁 Set CP from a race or time trial: confirm, then save (watch too). */
+    fun confirmRace(act: Activity, run: org.json.JSONObject, done: () -> Unit) {
+        val r = CriticalPower.fromRace(run.optDouble("distance"), run.optInt("avgPower")) ?: return
+        val cur = RunSettings.cp(act)
+        fun z(cp: Int) = io.github.michealsizemore1.beyondstride.RunMath.powerBounds(cp).drop(1).mapIndexed { i, w -> "Z${i + 2} $w" }.joinToString(" · ") + "+ W"
+        android.app.AlertDialog.Builder(act).setTitle("Set Critical Power to ${r.cp} W?")
+            .setMessage("${run.optInt("avgPower")} W average for this ${r.name} ÷ ${String.format(java.util.Locale.US, "%.1f", r.pct)}% (Stryd: race power as a share of CP) = ${r.cp} W.\n\n" +
+                "Now $cur W.\nNew power zones: ${z(r.cp)}\n\nOnly use an all-out race or time trial.")
+            .setPositiveButton("Set ${r.cp} W") { _, _ -> apply(act, r.cp); Toast.makeText(act, "Critical power set to ${r.cp} W — on the watch too", Toast.LENGTH_SHORT).show(); done() }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /** Pick a recent race or time trial (4.5–43 km with power, last 120 days, hardest first). */
+    fun pickRace(act: Activity, done: () -> Unit) {
+        Thread {
+            val now = System.currentTimeMillis()
+            val runs = PhoneRuns.list(act).take(120).mapNotNull { PhoneRuns.read(it) }
+                .filter { now - it.optLong("start") < 120 * 86_400_000L && CriticalPower.fromRace(it.optDouble("distance"), it.optInt("avgPower")) != null }
+                .sortedByDescending { it.optInt("avgPower").toDouble() / (CriticalPower.fromRace(it.optDouble("distance"), it.optInt("avgPower"))!!.pct) }.take(15)
+            act.runOnUiThread {
+                if (runs.isEmpty()) { Toast.makeText(act, "No runs of 3 miles or more with power in the last 120 days", Toast.LENGTH_LONG).show(); return@runOnUiThread }
+                val fmt = java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US)
+                val items = runs.map { r -> val e = CriticalPower.fromRace(r.optDouble("distance"), r.optInt("avgPower"))!!
+                    java.time.Instant.ofEpochMilli(r.optLong("start")).atZone(ZoneId.systemDefault()).format(fmt) + " · " + io.github.michealsizemore1.beyondstride.RunMath.miles(r.optDouble("distance")) + " mi · " +
+                        r.optInt("avgPower") + " W → CP ${e.cp} W" }.toTypedArray()
+                android.app.AlertDialog.Builder(act).setTitle("🏁 Pick your race or time trial").setItems(items) { _, i -> confirmRace(act, runs[i], done) }
+                    .setNegativeButton("Cancel", null).show()
+            }
+        }.start()
+    }
+
     /** After a new run arrives from the watch. */
     fun afterRun(ctx: Context) {
         val m = mode(ctx); if (m == "off") return
@@ -348,7 +379,9 @@ class ReadinessActivity : Activity() {
                     Toast.makeText(ctx, "Critical power set to $est W — on the watch too", Toast.LENGTH_SHORT).show(); render()
                 }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
             }
-            if (e.cp == null) addView(RunUi.text(ctx, CriticalPower.TEST, RunUi.ACCENT, 12f).apply { setPadding(0, dp(6), 0, 0) })
+            addView(RunUi.button(ctx, "🏁 Set CP from a race or time trial", RunUi.POWER) { CpUpdate.pickRace(this@ReadinessActivity) { render() } }
+                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
+            if (e.cp == null) addView(RunUi.text(ctx, "Or: " + CriticalPower.TEST, RunUi.ACCENT, 12f).apply { setPadding(0, dp(6), 0, 0) })
             val m = CpUpdate.mode(ctx)
             addView(RunUi.button(ctx, "Update from runs: " + when (m) { "auto" -> "Automatically (raises only)"; "off" -> "Off"; else -> "Ask me" }, RunUi.CARD, Color.WHITE) {
                 val next = when (m) { "ask" -> "auto"; "auto" -> "off"; else -> "ask" }

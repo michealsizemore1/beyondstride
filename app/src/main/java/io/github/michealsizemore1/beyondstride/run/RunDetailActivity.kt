@@ -94,6 +94,16 @@ class RunDetailActivity : Activity() {
                 nb.forEach { (k, v) -> addView(RunUi.text(ctx, io.github.michealsizemore1.beyondstride.Insights.pbName(k) + "  " + io.github.michealsizemore1.beyondstride.Insights.clock(v), Color.WHITE, 15f, true)) }
             })
         }
+        // 🏁 A hard run of 3+ miles with power: offer to set Critical Power from it (race / time trial).
+        io.github.michealsizemore1.beyondstride.CriticalPower.fromRace(run.optDouble("distance"), run.optInt("avgPower"))?.let { r ->
+            val cur = RunSettings.cp(this)
+            if (run.optInt("avgPower") >= cur * 0.97 && kotlin.math.abs(r.cp - cur) >= 3) col.addView(RunUi.card(this).apply {
+                addView(RunUi.text(ctx, "🏁 Race or time trial?", RunUi.POWER, 16f, true))
+                addView(RunUi.text(ctx, "If this was all-out, your Critical Power is about ${r.cp} W (now $cur W).", Color.WHITE, 13f))
+                addView(RunUi.button(ctx, "Set CP to ${r.cp} W…", RunUi.POWER) { CpUpdate.confirmRace(this@RunDetailActivity, run) { recreate() } }
+                    .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
+            })
+        }
         // Zone 2.
         io.github.michealsizemore1.beyondstride.Insights.zone2(run, RunSettings.hrMax(this), RunSettings.hrRest(this))?.let { z ->
             col.addView(RunUi.section(this, "ZONE 2"))

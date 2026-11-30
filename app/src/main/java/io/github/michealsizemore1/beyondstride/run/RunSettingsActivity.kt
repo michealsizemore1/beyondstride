@@ -189,6 +189,9 @@ class RunSettingsActivity : Activity() {
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
         }) }
 
+        col.addView(RunUi.button(this, "🏁 Set CP from a race or time trial…", RunUi.CARD, android.graphics.Color.WHITE) {
+            CpUpdate.pickRace(this@RunSettingsActivity) { cp.setText(RunSettings.cp(this@RunSettingsActivity).toString()) }
+        }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
         col.addView(RunUi.button(this, "Save zones", RunUi.ACCENT) {
             val mh = maxHr.text.toString().toDoubleOrNull(); val rh = restHr.text.toString().toDoubleOrNull()
             val c = cp.text.toString().toIntOrNull(); val k = cal.text.toString().toDoubleOrNull()
