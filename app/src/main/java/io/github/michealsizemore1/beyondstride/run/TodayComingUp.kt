@@ -17,7 +17,6 @@ object TodayComingUp {
     const val REQ = 90
     class Src(val pkg: String, val perm: String, val uri: Uri, val name: String, val icon: String)
     val SOURCES = listOf(
-        Src("com.sizemore.dates", "com.sizemore.dates.READ_SUMMARY", Uri.parse("content://com.sizemore.dates.summary/plan"), "Dates & Docs", "📅"),
         Src("com.sizemore.upkeep", "com.sizemore.upkeep.READ_SUMMARY", Uri.parse("content://com.sizemore.upkeep.summary/plan"), "Vehicle Upkeep", "🔧"),
         Src("com.sizemore.range", "com.sizemore.range.READ_SUMMARY", Uri.parse("content://com.sizemore.range.summary/plan"), "Range Log", "🎯"))
 

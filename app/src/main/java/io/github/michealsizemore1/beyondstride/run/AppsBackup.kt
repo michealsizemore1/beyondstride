@@ -20,7 +20,7 @@ object AppsBackup {
     val APPS = listOf(
         App("com.sizemore.mcmoney", "M&C Money"), App("com.sizemore.retirement", "Retirement Planner"), App("com.sizemore.msiz", "MSIZ Terminal"),
         App("com.sizemore.ebay", "MCS Treasures"), App("com.sizemore.spanish", "Luma Spanish"), App("com.sizemore.health", "Health Records", true),
-        App("com.sizemore.dates", "Dates & Docs"), App("com.sizemore.upkeep", "Vehicle Upkeep"), App("com.sizemore.range", "Range Log"),
+        App("com.sizemore.upkeep", "Vehicle Upkeep"), App("com.sizemore.range", "Range Log"),
         App("com.sizemore.pets", "Pet Care"), App("com.sizemore.cookbook", "Cindy's Cookbook"), App("com.sizemore.books", "Cindy's Books"),
         App("com.sizemore.records", "Cindy's Records"), App("com.sizemore.whodunit", "Whodunit"),
         App("com.sizemore.yahtzee", "Yahtzee"), App("com.sizemore.minigolf", "Mini Golf"), App("com.sizemore.trivia", "Trivia Wheel"), App("com.sizemore.runstudio", "Run Studio"), App("com.sizemore.words", "Word Puzzles"), App("com.sizemore.top25", "Saturday Top 25"),

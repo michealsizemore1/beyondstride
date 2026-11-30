@@ -98,6 +98,6 @@ class RunsProvider : ContentProvider() {
     companion object {
         const val CALLER = "com.sizemore.runstudio"
         private val REFS = listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.yahtzee", "com.sizemore.trivia",
-            "com.sizemore.words", "com.sizemore.whodunit", "com.sizemore.pets", "com.sizemore.dates", "com.sizemore.upkeep", "com.sizemore.health", "com.sizemore.msiz")
+            "com.sizemore.words", "com.sizemore.whodunit", "com.sizemore.pets", "com.sizemore.upkeep", "com.sizemore.health", "com.sizemore.msiz")
     }
 }

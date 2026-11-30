@@ -163,7 +163,7 @@ class AppsActivity : Activity() {
     private val APP_GROUPS = listOf(
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
         "❤️ Health" to listOf("com.sizemore.health"),
-        "🗂 Life Admin" to listOf("com.sizemore.dates", "com.sizemore.upkeep"),
+        "🗂 Life Admin" to listOf("com.sizemore.upkeep"),
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.spanish", "com.sizemore.range", "com.sizemore.pets"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
@@ -187,7 +187,6 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.books", "Cindy's Books", "📚"),
         Triple("com.sizemore.records", "Cindy's Records", "💿"),
         Triple("com.sizemore.health", "Health Records", "❤️"),
-        Triple("com.sizemore.dates", "Dates & Docs", "📅"),
         Triple("com.sizemore.upkeep", "Vehicle Upkeep", "🔧"),
         Triple("com.sizemore.range", "Range Log", "🎯"),
         Triple("com.sizemore.pets", "Pet Care", "🐾"),
