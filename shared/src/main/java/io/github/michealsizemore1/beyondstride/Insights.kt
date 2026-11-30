@@ -58,7 +58,7 @@ object Insights {
 
     /**
      * A race that measured a hair short (a 5K at 3.10 mi / 4,990 m) still counts (Nov 29 2026): when the whole run is
-     * within 1.5% under a race distance, its moving time scaled up to the full distance is that distance's effort.
+     * within 1.5% under a race distance, it counts as that race at its own moving time (3.1 mi is a 5K).
      */
     private fun withNearRace(run: JSONObject, found: Map<String, Int>): Map<String, Int> {
         val total = run.optDouble("distance", 0.0); val sec = run.optInt("movingSeconds")
@@ -66,7 +66,7 @@ object Insights {
         val out = LinkedHashMap(found)
         for ((key, dist) in PB_DISTANCES) {
             if (key == "1mi" || out.containsKey(key) || total >= dist || total < dist * 0.985) continue
-            out[key] = Math.round(sec * dist / total).toInt()
+            out[key] = sec
         }
         return PB_DISTANCES.mapNotNull { (k, _) -> out[k]?.let { k to it } }.toMap()
     }
