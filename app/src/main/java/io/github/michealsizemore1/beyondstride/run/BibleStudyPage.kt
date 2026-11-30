@@ -221,11 +221,22 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
         val left = RunUi.text(act, "", RunUi.MUTED, 12f, true); val mid = RunUi.text(act, "", RunUi.MUTED, 11f).apply { gravity = Gravity.CENTER }; val right = RunUi.text(act, "", RunUi.MUTED, 12f, true)
         times.addView(left); times.addView(mid, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); times.addView(right)
         box.addView(title); box.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, d(14)).apply { topMargin = d(6) }); box.addView(times)
+        // ⏯ Audible controls: back 30 s, play / pause, ahead 30 s.
+        val ctl = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; setPadding(0, d(8), 0, 0) }
+        val back = RunUi.button(act, "⏪ 30s", 0xFF2A3446.toInt(), Color.WHITE) { AudibleNow.skip(act, -30_000) }
+        val play = RunUi.button(act, "▶ Play", 0xFFF5A623.toInt(), 0xFF1B2230.toInt()) { AudibleNow.playPause(act) }
+        val fwd = RunUi.button(act, "30s ⏩", 0xFF2A3446.toInt(), Color.WHITE) { AudibleNow.skip(act, 30_000) }
+        ctl.addView(back, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = d(6) })
+        ctl.addView(play, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1.4f).apply { marginEnd = d(6) })
+        ctl.addView(fwd, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        box.addView(ctl)
         val tick = object : Runnable { override fun run() {
             if (!box.isAttachedToWindow && box.tag != null) return
             box.tag = 1
             val a = AudibleNow.read(act)
-            if (a == null || a.durMs <= 0) { title.text = "🎧 Audible isn't playing right now"; bar.progress = 0; left.text = ""; right.text = ""; mid.text = "Start today's reading in Audible and it shows here" }
+            play.text = if (a != null && a.playing) "⏸ Pause" else if (a == null) "▶ Open Audible" else "▶ Play"
+            back.alpha = if (a != null && a.durMs > 0) 1f else 0.4f; fwd.alpha = back.alpha
+            if (a == null || a.durMs <= 0) { title.text = "🎧 Audible isn't playing right now"; bar.progress = 0; left.text = ""; right.text = ""; mid.text = "Tap ▶ to start today's reading in Audible" }
             else {
                 title.text = "🎧 " + a.title + if (a.playing) "" else "  ·  paused"
                 bar.progress = (a.posMs * 1000 / a.durMs).toInt()
@@ -241,8 +252,11 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
     private fun drawRead(j: JSONObject) {
         val done = j.optJSONObject("done") ?: JSONObject()
         body.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(6), 0, 0)
-            addView(RunUi.button(act, if (reading) "⏹ Stop" else "🎧 Read aloud", 0xFF7C3AED.toInt(), Color.WHITE) { if (reading) stopReading() else readAloud(); sig = ""; state?.let { draw(it) } },
+            addView(RunUi.button(act, if (reading) "⏸ Pause" else if (pausedAt >= 0) "▶ Resume" else "🎧 Read aloud", 0xFF7C3AED.toInt(), Color.WHITE) {
+                    if (reading) pauseReading() else if (pausedAt >= 0) resumeReading() else readAloud(); sig = ""; state?.let { draw(it) } },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = d(8) })
+            if (reading || pausedAt >= 0) addView(RunUi.button(act, "⏹", 0xFF2A3446.toInt(), Color.WHITE) { stopReading(); sig = ""; state?.let { draw(it) } },
+                LinearLayout.LayoutParams(d(56), WRAP_CONTENT).apply { marginEnd = d(8) })
             addView(RunUi.button(act, if (done.optBoolean("audio")) "✓ Listened" else "✓ I listened", RunUi.ACCENT) { stopReading(); call("bibleStudy.nListenedApp()") { sig = ""; refresh() } },
                 LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
         body.addView(RunUi.text(act, "Read in the NLT ↗", 0xFFA78BFA.toInt(), 13f, true).apply { setPadding(0, d(10), 0, 0); setOnClickListener { link(j.optString("nlt")) } })
@@ -417,7 +431,19 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
         show(i)
         if (ws < 0) scrollTo(i)
     }
+    private var pausedAt = -1
+    /** ⏸ Pause the phone's reading; the verse stays shaded so ▶ Resume picks up from it. */
+    private fun pauseReading() {
+        if (!reading) return
+        pausedAt = current.coerceAtLeast(0); reading = false; try { tts?.stop() } catch (e: Exception) { }
+    }
+    private fun resumeReading() {
+        val at = pausedAt; pausedAt = -1
+        if (at < 0 || tts == null || !ttsReady) { readAloud(); return }
+        reading = true; speakFrom(at.coerceIn(0, verseViews.size - 1))
+    }
     fun stopReading() {
+        pausedAt = -1
         if (!reading && current < 0) return
         reading = false; try { tts?.stop() } catch (e: Exception) { }
         val c0 = current; current = -1; readWs = -1; readWe = -1; if (c0 in verseViews.indices) show(c0)

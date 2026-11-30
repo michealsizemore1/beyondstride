@@ -41,6 +41,24 @@ object AudibleNow {
         }
     } catch (e: Exception) { null }
 
+    private fun controller(ctx: Context): android.media.session.MediaController? = try {
+        if (!allowed(ctx)) null else (ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager)
+            .getActiveSessions(ComponentName(ctx, AudibleListener::class.java)).firstOrNull { it.packageName == PKG }
+    } catch (e: Exception) { null }
+
+    /** ⏯ Play or pause Audible, like the lock-screen button. If Audible isn't open yet, opens it. */
+    fun playPause(ctx: Context) {
+        val c = controller(ctx)
+        if (c == null) { ctx.packageManager.getLaunchIntentForPackage(PKG)?.let { try { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { } }; return }
+        val t = c.transportControls
+        if (c.playbackState?.state == PlaybackState.STATE_PLAYING) t.pause() else t.play()
+    }
+    /** ⏪ / ⏩ Jump back or ahead in Audible by [ms]. */
+    fun skip(ctx: Context, ms: Long) {
+        val c = controller(ctx) ?: return; val a = read(ctx) ?: return
+        c.transportControls.seekTo((a.posMs + ms).coerceIn(0, if (a.durMs > 0) a.durMs else Long.MAX_VALUE))
+    }
+
     fun clock(ms: Long): String { val s = ms / 1000; return if (s >= 3600) String.format("%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60) else String.format("%02d:%02d", s / 60, s % 60) }
 }
 
