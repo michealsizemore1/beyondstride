@@ -63,6 +63,7 @@
         <package android:name="com.sizemore.pets" />
         <package android:name="com.sizemore.whodunit" />
         <package android:name="com.sizemore.yahtzee" />
+        <package android:name="com.sizemore.minigolf" />
         <package android:name="com.sizemore.trivia" />
         <package android:name="com.sizemore.runstudio" />
         <package android:name="com.sizemore.words" />
