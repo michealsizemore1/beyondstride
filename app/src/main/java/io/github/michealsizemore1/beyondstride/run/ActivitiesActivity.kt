@@ -242,14 +242,37 @@ class ActivitiesActivity : Activity() {
     // ---------------------------------------------------------------- 📅 calendar
     private var calMonth: java.time.YearMonth = java.time.YearMonth.now()
 
-    private fun planDay(plans: JSONObject, date: String): String = listOf("current", "upcoming").firstNotNullOfOrNull { k ->
-        plans.optJSONObject(k)?.optJSONObject("days")?.optString(date)?.takeIf { it.isNotBlank() } }
-        ?: plans.optJSONArray("archived")?.let { a -> (0 until a.length()).firstNotNullOfOrNull { a.optJSONObject(it)?.optJSONObject("days")?.optString(date)?.takeIf { t -> t.isNotBlank() } } } ?: ""
+    /**
+     * The planned workout for [date]. The plan's "days" list only runs from 3 days ago, so earlier days in the month
+     * come from the plan's own schedule (any date from its start on), with accepted adjustments on top.
+     */
+    private var adjCache: Map<String, String>? = null
+    private fun planDay(plans: JSONObject, date: String): String {
+        fun clean(w: String) = w.replace(Regex("(?m)^#+\\s*"), "").replace(Regex("\\*\\*([^*]+)\\*\\*"), "$1").replace(Regex("\\*([^*]+)\\*"), "$1").replace(Regex("(?m)^---+$"), "").trim()
+        fun fromPlan(pl: JSONObject?): String? {
+            pl ?: return null
+            pl.optJSONObject("days")?.optString(date)?.takeIf { it.isNotBlank() }?.let { return it }
+            val st = pl.optString("startDate"); if (st.isEmpty() || date < st) return null
+            val s = pl.optJSONObject("schedule")?.takeIf { it.length() > 0 } ?: return null
+            if (date > s.keys().asSequence().maxOrNull().orEmpty()) return null
+            return clean(s.optString(date).ifBlank { "Rest Day / No workout scheduled." })
+        }
+        val cur = plans.optJSONObject("current")
+        if (cur != null) {
+            val adj = adjCache ?: (try { PlanAdjust.accepted(this, cur) } catch (e: Exception) { emptyMap() }).also { adjCache = it }
+            adj[date]?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+        fromPlan(cur)?.let { return it }
+        fromPlan(plans.optJSONObject("upcoming"))?.let { return it }
+        plans.optJSONArray("archived")?.let { a -> for (i in 0 until a.length()) fromPlan(a.optJSONObject(i))?.let { return it } }
+        return ""
+    }
 
     /** Month calendar: miles run each day (green = plan met, yellow = short, red = missed), planned miles in grey. Tap a day for its run. */
     private fun calendar(col: LinearLayout, all: List<JSONObject>, plans: JSONObject) {
         val ctx = this
         val byDay = all.filter { S.str(it, "type") != "Rest Day" }.groupBy { S.str(it, "date").take(10) }
+        adjCache = null
         val today = java.time.LocalDate.now()
         val first = calMonth.atDay(1)
         val start = first.minusDays((first.dayOfWeek.value % 7).toLong())   // Sunday first, like the plan weeks
