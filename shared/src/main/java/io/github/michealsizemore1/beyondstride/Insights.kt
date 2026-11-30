@@ -52,7 +52,26 @@ object Insights {
 
     /** Fastest time (s) for each distance inside this run. */
     fun bestEfforts(run: JSONObject): Map<String, Int> {
-        run.optJSONObject("bests")?.let { o -> return o.keys().asSequence().associateWith { o.optInt(it) } }
+        val found = run.optJSONObject("bests")?.let { o -> o.keys().asSequence().associateWith { o.optInt(it) } } ?: bestEffortsRaw(run)
+        return withNearRace(run, found)
+    }
+
+    /**
+     * A race that measured a hair short (a 5K at 3.10 mi / 4,990 m) still counts (Nov 29 2026): when the whole run is
+     * within 1.5% under a race distance, its moving time scaled up to the full distance is that distance's effort.
+     */
+    private fun withNearRace(run: JSONObject, found: Map<String, Int>): Map<String, Int> {
+        val total = run.optDouble("distance", 0.0); val sec = run.optInt("movingSeconds")
+        if (total <= 0 || sec <= 0) return found
+        val out = LinkedHashMap(found)
+        for ((key, dist) in PB_DISTANCES) {
+            if (key == "1mi" || out.containsKey(key) || total >= dist || total < dist * 0.985) continue
+            out[key] = Math.round(sec * dist / total).toInt()
+        }
+        return PB_DISTANCES.mapNotNull { (k, _) -> out[k]?.let { k to it } }.toMap()
+    }
+
+    private fun bestEffortsRaw(run: JSONObject): Map<String, Int> {
         val a = run.optJSONArray("samples") ?: return emptyMap()
         val n = a.length()
         if (n < 60) return emptyMap()
