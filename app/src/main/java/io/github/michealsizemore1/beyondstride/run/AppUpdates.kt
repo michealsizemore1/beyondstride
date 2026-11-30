@@ -24,7 +24,7 @@ object AppUpdates {
         Rel("com.sizemore.range", "Range Log", "range-app-", "Range-Log.apk"), Rel("com.sizemore.pets", "Pet Care", "pets-app-", "Pet-Care.apk"),
         Rel("com.sizemore.cookbook", "Cindy's Cookbook", "cookbook-app-", "Cindys-Cookbook.apk"), Rel("com.sizemore.books", "Cindy's Books", "books-app-", "Cindys-Books.apk"),
         Rel("com.sizemore.records", "Cindy's Records", "records-app-", "Cindys-Records.apk"), Rel("com.sizemore.whodunit", "Whodunit", "whodunit-app-", "Whodunit.apk"),
-        Rel("com.sizemore.yahtzee", "Yahtzee", "yahtzee-app-", "Yahtzee.apk"), Rel("com.sizemore.minigolf", "Mini Golf", "minigolf-app-", "Mini-Golf.apk"), Rel("com.sizemore.trivia", "Trivia Wheel", "trivia-app-", "TriviaWheel.apk"), Rel("com.sizemore.runstudio", "Run Studio", "runstudio-app-", "Run-Studio.apk"),
+        Rel("com.sizemore.yahtzee", "Yahtzee", "yahtzee-app-", "Yahtzee.apk"), Rel("com.sizemore.minigolf", "Mini Golf", "minigolf-app-", "Mini-Golf.apk"), Rel("com.sizemore.racing", "Road Racer", "racer-app-", "Road-Racer.apk"), Rel("com.sizemore.trivia", "Trivia Wheel", "trivia-app-", "TriviaWheel.apk"), Rel("com.sizemore.runstudio", "Run Studio", "runstudio-app-", "Run-Studio.apk"),
         Rel("com.sizemore.words", "Word Puzzles", "words-app-", "Word-Puzzles.apk"), Rel("com.sizemore.top25", "Saturday Top 25", "top25-app-", "Saturday-Top-25.apk"),
         Rel("com.sizemore.thew", "The W", "thew-app-", "The-W.apk"), Rel("com.sizemore.nfl", "NFL Gameday", "nfl-app-", "NFL-Gameday.apk"),
         Rel("com.sizemore.nhl", "NHL Faceoff", "nhl-app-", "NHL-Faceoff.apk"), Rel("com.sizemore.trackfield", "Track & Field", "trackfield-app-", "Track-Field.apk"),

@@ -164,7 +164,7 @@ class AppsActivity : Activity() {
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
         "❤️ Health" to listOf("com.sizemore.health"),
         "🗂 Life Admin" to listOf("com.sizemore.upkeep"),
-        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
+        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.spanish", "com.sizemore.range", "com.sizemore.pets"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.runstudio", "com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
@@ -193,6 +193,7 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.whodunit", "Whodunit", "🔍"),
         Triple("com.sizemore.yahtzee", "Yahtzee", "🎲"),
         Triple("com.sizemore.minigolf", "Mini Golf", "⛳"),
+        Triple("com.sizemore.racing", "Road Racer", "🏎️"),
         Triple("com.sizemore.words", "Word Puzzles", "✏️"),
         Triple("com.sizemore.trivia", "Trivia Wheel", "🥧"),
         Triple("com.sizemore.runstudio", "Run Studio", "🎥"))
