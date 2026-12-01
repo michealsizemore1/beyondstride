@@ -1647,7 +1647,7 @@ function aiCall(prompt,maxTok,onResult,onErr){
   if(!journalAIAvailable()){alert('Add your Anthropic API key in Settings first.');return false;}
   const context=journalAIContext();
   const enrichedPrompt=(context?context+'\n\n':'')+prompt;
-  journalProtectedFunction({model:'claude-haiku-4-5-20251001',max_tokens:maxTok,messages:[{role:'user',content:enrichedPrompt}]}).then(data=>{
+  journalProtectedFunction({model:'claude-haiku-5-5',max_tokens:maxTok,messages:[{role:'user',content:enrichedPrompt}]}).then(data=>{
     if(data.error){onErr&&onErr(data.error.message);return;}
     onResult((data.content[0].text||'').trim());
   }).catch(e=>{onErr&&onErr(e.message);});
@@ -2273,7 +2273,7 @@ function aiDailyBread(){
   const books=['Genesis','Exodus','Psalms','Proverbs','Isaiah','Jeremiah','Matthew','Mark','Luke','John','Acts','Romans','1 Corinthians','2 Corinthians','Galatians','Ephesians','Philippians','Colossians','1 Thessalonians','Hebrews','James','1 Peter','1 John','Revelation'];
   const book=books[Math.floor(Math.random()*books.length)];
   const prompt='Today is '+today_str+'. Random seed: '+seed+'. Theme for today: "'+theme+'".\n\nSuggest one specific Bible verse from '+book+' or any other book that fits this theme. IMPORTANT: Do NOT suggest John 3:16, Jeremiah 29:11, Philippians 4:13, Romans 8:28, or any other extremely common/overused verse. Pick something meaningful but less frequently cited. Reply with ONLY the reference in this exact format: Book Chapter:Verse (or Chapter:StartVerse-EndVerse for a short range). Example: Proverbs 3:5-6. Nothing else — just the reference.';
-  fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:60,messages:[{role:'user',content:prompt}]})})
+  fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:60,messages:[{role:'user',content:prompt}]})})
   .then(r=>r.json()).then(data=>{
     if(btn){btn.textContent='✨ Suggest';btn.disabled=false;}
     if(data.error){alert('AI error: '+data.error.message);return;}

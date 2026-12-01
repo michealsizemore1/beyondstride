@@ -372,7 +372,7 @@ async function aiTranscriptFill(){
   if(status){status.style.display='inline';status.textContent='AI is reading the transcript...';}
   var maxChars=60000;
   var excerpt=transcript.length>maxChars?transcript.slice(0,maxChars)+'...[truncated]':transcript;
-  var requestBody={model:'claude-haiku-4-5-20251001',max_tokens:1800,
+  var requestBody={model:'claude-haiku-5-5',max_tokens:1800,
     messages:[{role:'user',content:'You are a sermon analysis assistant. Read the following sermon or Bible-study transcript and fill every applicable journal field. Return ONLY a valid JSON object with these exact keys:\n{\n  "sermonTitle": "a concise title taken from or accurately inferred from the message",\n  "speaker": "the speaker or teacher; if not stated, write Not identified in transcript",\n  "sermonNotes": "a clear 3-5 sentence summary of the key points and main message",\n  "scripture": "all principal scripture passages referenced; if none are clear, write Not clearly identified in transcript",\n  "keyVerse": "the most central verse or passage; if no exact verse is stated, identify the closest clearly discussed passage",\n  "mainTheme": "the central theme in 3-6 words",\n  "studyNotes": "important biblical insights, context, or interpretation in 2-4 sentences",\n  "application": "2-4 specific, practical life-application statements"\n}\n\nEvery value must contain useful text. Do not leave any value blank. Do not invent a speaker name or an exact verse citation that the transcript does not support. Return only the JSON, with no markdown or additional text.\n\nTranscript:\n'+excerpt}]};
   try{
     var d;
@@ -1084,7 +1084,7 @@ async function submitAskJournal(){
   if(!_ajKey){if(_ajEl)_ajEl.textContent='Add your Anthropic API key in Settings to use Ask AI.';if(_ajBtn){_ajBtn.disabled=false;_ajBtn.textContent='Ask';}return;}
   if(_ajBtn){_ajBtn.disabled=true;_ajBtn.textContent='Asking...';}
   try{
-    var data=await journalProtectedFunction({model:'claude-haiku-4-5-20251001',max_tokens:3000,messages:_ajMsgs});
+    var data=await journalProtectedFunction({model:'claude-haiku-5-5',max_tokens:3000,messages:_ajMsgs});
     if(data.error)throw new Error(data.error.message||'The AI request could not be completed.');
     var reply=(data.content[0].text||'').trim();
     _askJournalCtx.push({role:'assistant',content:reply});
@@ -1650,7 +1650,7 @@ async function submitAskJournalFollowUp(){
   const followEl=document.getElementById('askJournalResult');
   if(followEl){followEl.style.display='block';followEl.textContent='⏳ Thinking...';}
   try{
-    const data=await journalProtectedFunction({model:'claude-haiku-4-5-20251001',max_tokens:2000,messages:_askJournalCtx});
+    const data=await journalProtectedFunction({model:'claude-haiku-5-5',max_tokens:2000,messages:_askJournalCtx});
     if(data.error)throw new Error(data.error.message||'The AI request could not be completed.');
     const reply=(data.content[0].text||'').trim();
     _askJournalCtx.push({role:'assistant',content:reply});
@@ -2221,7 +2221,7 @@ function aiAutoFillNote(bookId){
   fetch('https://api.anthropic.com/v1/messages',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify({model:'claude-haiku-4-5-20251001',max_tokens:2500,
+    body:JSON.stringify({model:'claude-haiku-5-5',max_tokens:2500,
       messages:[{role:'user',content:'You are a reading notes assistant. For the following book and chapter, provide concise reading notes. Return ONLY valid JSON with these keys: "quote" (one powerful key quote or passage), "summary" (2-3 sentence summary of the main idea), "insights" (3 bullet-point key insights/takeaways, each on its own line starting with "• ").\n\n'+context+'\n\nReturn only the JSON object, no other text.'}]})
   }).then(function(r){return r.json();}).then(function(d){
     var text=(d.content&&d.content[0]&&d.content[0].text)||'';

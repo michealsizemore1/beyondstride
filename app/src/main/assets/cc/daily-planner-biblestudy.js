@@ -65,8 +65,9 @@
 
   // ── AI ──
   function ai(prompt,maxTok){
-    var body={model:'claude-sonnet-4-5',max_tokens:maxTok||2500,messages:[{role:'user',content:prompt}]};
-    return journalProtectedFunction(body).then(function(d){if(d&&d.error){body.model='claude-haiku-4-5-20251001';return journalProtectedFunction(body);}return d;})
+    var body={model:'claude-sonnet-5-5',max_tokens:maxTok||2500,messages:[{role:'user',content:prompt}]};
+    var retry=function(){body.model='claude-haiku-5-5';return journalProtectedFunction(body);};
+    return journalProtectedFunction(body).then(function(d){if(d&&d.error)return retry();return d;},retry)
       .then(function(d){if(!d||d.error)throw new Error((d&&d.error&&d.error.message)||'AI unavailable');return String((d.content&&d.content[0]&&d.content[0].text)||'').trim();});
   }
   function json(t){var m=String(t).match(/\{[\s\S]*\}/);return JSON.parse(m?m[0]:t);}
