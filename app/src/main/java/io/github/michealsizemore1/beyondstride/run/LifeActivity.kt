@@ -183,6 +183,12 @@ class LifeActivity : Activity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
     private fun openToolsIfAsked() {
         if (intent?.getBooleanExtra("tools", false) == true) { intent.removeExtra("tools"); toolsFromSettings = true; showPage(4); moreScroll.scrollTo(0, 0) }
+        // Today's checks tiles (Nov 30 2026): tapping Bible / Meditation / Listening / Wellness on Today opens that Life area.
+        intent?.getStringExtra("section")?.let { name ->
+            intent.removeExtra("section")
+            val title = when (name) { "bible" -> "📖 Bible"; "meditate" -> "🧘 Meditate"; "library" -> "📚 Library"; "wellness" -> "❤️ Wellness"; else -> null }
+            if (title != null) ui.post { try { openSection(name, title) } catch (e: Exception) { } }
+        }
     }
     override fun onResume() { super.onResume(); openToolsIfAsked(); CcEngine.get(this); web.onResume(); CcEngine.pushWellness(this); Thread { try { CalendarReminders.refresh(applicationContext) } catch (e: Exception) { } }.start(); web.evaluateJavascript("window.ccSync&&ccSync.now()", null); if (!full) { ui.removeCallbacks(reload); ui.postDelayed(reload, 300) } }
     // Upload anything not yet sent before the app goes to the background.

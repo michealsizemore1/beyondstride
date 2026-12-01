@@ -51,8 +51,9 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
             setPadding(0, d(12), 0, 0); setOnClickListener { openLife() } })
     }
 
-    private fun openLife() {
-        act.startActivity(Intent(act, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+    private fun openLife(section: String? = null) {
+        act.startActivity(Intent(act, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .apply { if (section != null) putExtra("section", section) })
         @Suppress("DEPRECATION") act.overridePendingTransition(0, 0)
     }
 
@@ -149,12 +150,14 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
                                 background = RunUi.rounded(if (all) 0xFF14532D.toInt() else 0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(10), d(8), d(10), d(8))
                                 addView(RunUi.text(act, icon(g) + " " + g.replace(Regex("^Daily\\s+"), ""), Color.WHITE, 13f, true).apply { isSingleLine = true }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                                 addView(RunUi.text(act, "$dn/${l.size}", if (all) 0xFF4ADE80.toInt() else RunUi.MUTED, 13f, true))
-                                setOnClickListener { openLife() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i == 0) marginEnd = d(6) })
+                                setOnClickListener { openLife(sectionFor(g)) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i == 0) marginEnd = d(6) })
                         }
                         if (row.size == 1) addView(View(act), LinearLayout.LayoutParams(0, 1, 1f)) })
                 }
             }
         }
     }
+    /** Which Life area a check group opens: Bible → Bible, Meditation → Meditate, Listening → Library, Wellness → Wellness. */
+    private fun sectionFor(g: String): String? = when { g.contains("Bible") -> "bible"; g.contains("Meditation") -> "meditate"; g.contains("Listening") -> "library"; g.contains("Wellness") -> "wellness"; else -> null }
     private fun icon(g: String) = when { g.contains("Bible") -> "📖"; g.contains("Meditation") -> "🧘"; g.contains("Listening") -> "🎧"; g.contains("Wellness") -> "❤️"; g.contains("Movement") || g.contains("Exercise") -> "🏃"; else -> "•" }
 }
