@@ -52,7 +52,17 @@ class RunService : Service(), SensorEventListener, LocationListener {
         fun stop(ctx: Context) { ctx.stopService(Intent(ctx, RunService::class.java)) }
 
         fun has(ctx: Context, p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+
+        // ⏻ Idle close (Dec 4 2026, moved here from the screen): the service holds a wake lock and ticks every second even with
+        // the screen off or dimmed, so it is the reliable place to notice that the app has been left open with no run going.
+        // After 5 min untouched it buzzes (at 4:30), then stops itself (the Stryd pod disconnects) and closes the start screen.
+        @Volatile var lastTouch = System.currentTimeMillis()
+        const val IDLE_MS = 5 * 60_000L
+        /** Set by the start screen: closes it when the service gives up for being idle. */
+        @Volatile var onIdleClose: (() -> Unit)? = null
+        fun touched() { lastTouch = System.currentTimeMillis() }
     }
+    private var idleWarned = false
 
     private val handler = Handler(Looper.getMainLooper())
     private var stryd: Stryd? = null
@@ -74,8 +84,22 @@ class RunService : Service(), SensorEventListener, LocationListener {
             if (Run.isActive && ++saveCounter % 30 == 0) {
                 try { RunStore.saveCurrent(this@RunService, Run.toJson()) } catch (e: Exception) { }
             }
+            idleTick()
             handler.postDelayed(this, 1000)
         }
+    }
+
+    private fun idleTick() {
+        if (Run.isActive) { lastTouch = System.currentTimeMillis(); idleWarned = false; return }
+        val idle = System.currentTimeMillis() - lastTouch
+        if (idle >= IDLE_MS) {
+            try { onIdleClose?.invoke() } catch (e: Exception) { }
+            running = false; stopSelf(); return
+        }
+        if (idle >= IDLE_MS - 30_000 && !idleWarned) {
+            idleWarned = true
+            try { (getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 150, 120, 150), -1)) } catch (e: Exception) { }
+        } else if (idle < IDLE_MS - 30_000) idleWarned = false
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -84,6 +108,7 @@ class RunService : Service(), SensorEventListener, LocationListener {
         super.onCreate()
         running = true
         instance = this
+        lastTouch = System.currentTimeMillis()
         try { goForeground() } catch (e: Exception) {
             // Android refuses a foreground service with no granted sensor permissions.
             running = false; instance = null; stopSelf(); return

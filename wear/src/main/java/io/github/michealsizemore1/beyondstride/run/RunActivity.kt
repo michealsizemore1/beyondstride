@@ -167,7 +167,8 @@ class RunActivity : Activity() {
         if (!RunService.running && screen != Screen.SUMMARY) RunService.start(this)
         if (screen == Screen.START && !showSettings && !overlayOpen && !Run.isActive) startBuilt = false   // fresh readiness after a check
         render()
-        lastTouch = System.currentTimeMillis(); idleWarned = false; handler.removeCallbacks(idleCheck); handler.postDelayed(idleCheck, 10_000)
+        lastTouch = System.currentTimeMillis(); RunService.touched(); idleWarned = false; handler.removeCallbacks(idleCheck); handler.postDelayed(idleCheck, 5_000)
+        RunService.onIdleClose = { runOnUiThread { if (!isFinishing && !Run.isActive) { flash("Closed — not used for 5 min (saves the Stryd battery)"); finishAndRemoveTask() } } }
         // New BeyondStride build out? (asks GitHub at most every 3 hours; never during a run)
         if (!Run.isActive) Thread {
             val had = io.github.michealsizemore1.beyondstride.Updater.available(this)?.build
@@ -181,21 +182,14 @@ class RunActivity : Activity() {
     private var idleWarned = false
     private val IDLE_MS = 5 * 60_000L
     private val idleCheck = object : Runnable { override fun run() {
+        // The real timer is in RunService (it keeps ticking with the screen off); this only shows the 30 s note on screen.
         if (isFinishing) return
-        val idle = System.currentTimeMillis() - lastTouch
-        if (Run.isActive || screen == Screen.LIVE || wrongDevice) { lastTouch = System.currentTimeMillis(); idleWarned = false }
-        else if (idle >= IDLE_MS) {
-            try { RunService.stop(this@RunActivity) } catch (e: Exception) { }
-            flash("Closed — not used for 5 min (saves the Stryd battery)")
-            finishAndRemoveTask(); return
-        } else if (idle >= IDLE_MS - 30_000 && !idleWarned) {
-            idleWarned = true
-            flash("Closing in 30 s to save the Stryd battery — tap to stay")
-            try { (getSystemService(android.content.Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(android.os.VibrationEffect.createOneShot(120, 180)) } catch (e: Exception) { }
-        }
-        handler.postDelayed(this, 10_000)
+        if (Run.isActive || wrongDevice) { RunService.touched(); idleWarned = false }
+        else { val idle = System.currentTimeMillis() - RunService.lastTouch
+            if (idle >= RunService.IDLE_MS - 30_000 && !idleWarned) { idleWarned = true; flash("Closing in 30 s to save the Stryd battery — tap to stay") } }
+        handler.postDelayed(this, 5_000)
     } }
-    override fun onUserInteraction() { super.onUserInteraction(); lastTouch = System.currentTimeMillis(); idleWarned = false }
+    override fun onUserInteraction() { super.onUserInteraction(); lastTouch = System.currentTimeMillis(); RunService.touched(); idleWarned = false }
 
     override fun onPause() {
         RunTileService.refresh(this)
@@ -228,6 +222,7 @@ class RunActivity : Activity() {
         stoppedAt = System.currentTimeMillis()
         wasVisible = false
         handler.removeCallbacksAndMessages(null)
+        RunService.onIdleClose = null
         if (wrongDevice) return
         // Leaving the start screen without running: turn the sensors back off.
         if (!Run.isActive && screen != Screen.LIVE && !isChangingConfigurations) RunService.stop(this)
@@ -2364,7 +2359,7 @@ class RunActivity : Activity() {
 
     /** Turning the bezel also flips pages. */
     override fun onGenericMotionEvent(ev: MotionEvent): Boolean {
-        lastTouch = System.currentTimeMillis(); idleWarned = false
+        lastTouch = System.currentTimeMillis(); RunService.touched(); idleWarned = false
         if (wrongDevice) return super.onGenericMotionEvent(ev)
         val ed = editorRotary
         if (ed != null && ev.action == MotionEvent.ACTION_SCROLL && ev.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) {

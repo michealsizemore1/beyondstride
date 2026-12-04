@@ -33,7 +33,8 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## Run fixes (Dec 3 2026)
 - 📏 Fix distance (RunDetail, `RunTrim.fixDistance`/`undoDistance`): for when the Stryd died and GPS measured the run. Scales the per-second distance and speed in `samples`, laps, stride; recomputes best efforts and Zone 2; keeps the recorded distance in `distFix.orig` (undo puts it back, marked `distUnfix`). The watch accepts a `/torun/` copy that has `distFix`/`distUnfix`.
-- ⏻ Watch idle close (wear RunActivity `idleCheck`): with no run going, the app closes itself after 5 min untouched (buzz + note at 4:30), stopping RunService so the Stryd pod disconnects.
+- ⏻ Watch idle close (Dec 4 2026: the timer lives in `RunService.idleTick`, which keeps ticking with the screen off under its wake lock; the screen's `idleCheck` only shows the 30 s note): with no run going, 5 min untouched (`RunService.lastTouch`, set by `RunService.touched()` on any touch/rotary/key and on resume) → buzz at 4:30, then the service stops (Stryd disconnects) and `RunService.onIdleClose` closes the start screen.
+- Apps tab: Run Studio sits in its own 💪 Fitness group.
 
 ## AI (Dec 3 2026)
 - The 5.5 models think before answering unless told not to, and that thinking counts against `max_tokens` (it caused blank Coach answers and unreadable Day Reviews). Every request sets `thinking`: Haiku 5.5 `disabled`, Sonnet 5.5 `between_tools` (it rejects `disabled`); Opus 5.5 always thinks (give it room). Kotlin: `AiFood.withThinking`; Life tab JS: `aiPrep` in daily-planner-storage-qol.js (also applied to direct `fetch` calls by a wrapper that joins text blocks). An empty answer is an error, never a blank reply; blank Coach turns are dropped.
