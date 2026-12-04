@@ -164,7 +164,7 @@ class AppsActivity : Activity() {
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
         "❤️ Health" to listOf("com.sizemore.health"),
         "💪 Fitness" to listOf("com.sizemore.runstudio"),
-        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
+        "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.spanish", "com.sizemore.range", "com.sizemore.pets"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
@@ -195,6 +195,7 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.minigolf", "Mini Golf", "⛳"),
         Triple("com.sizemore.racing", "Road Racer", "🏎️"),
         Triple("com.sizemore.frostbite", "Frostbite Rally", "🏔️"),
+        Triple("com.sizemore.skypacer", "Sky Pacer", "🚁"),
         Triple("com.sizemore.words", "Word Puzzles", "✏️"),
         Triple("com.sizemore.trivia", "Trivia Wheel", "🥧"),
         Triple("com.sizemore.runstudio", "Run Studio", "🎥"))
