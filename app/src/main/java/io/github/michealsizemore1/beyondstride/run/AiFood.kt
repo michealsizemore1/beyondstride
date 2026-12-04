@@ -42,34 +42,51 @@ object AiFood {
         return o
     }
 
+    /** The 5.5 models think before answering unless told not to, and that thinking uses up max_tokens, which left
+     *  empty answers (Dec 2026). Haiku 5.5 turns it off with "disabled", Sonnet 5.5 with "between_tools"; Opus 5.5 always thinks. */
+    fun withThinking(body: JSONObject): JSONObject {
+        val m = body.optString("model")
+        when { m.startsWith("claude-sonnet-5-5") -> body.put("thinking", JSONObject().put("type", "between_tools"))
+            m.startsWith("claude-haiku-5") || m.startsWith("claude-sonnet-5") -> body.put("thinking", JSONObject().put("type", "disabled")) }
+        return body
+    }
+    /** A reply with no text: say why instead of showing a blank answer. */
+    private fun emptyWhy(o: JSONObject) = Exception(if (o.optString("stop_reason") == "max_tokens") "The AI ran out of room before answering. Please try again."
+        else if (o.optString("stop_reason") == "refusal") "The AI declined to answer that." else "The AI sent back an empty answer (${o.optString("stop_reason")}). Please try again.")
+
     /** All the text blocks of a reply joined (newer models can answer in several blocks, not always text first). */
     private fun textOf(o: JSONObject): String = o.optJSONArray("content")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
         .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") } }?.trim() ?: ""
 
     /** Sends [content] to Claude and returns the reply text (or throws with a readable message). */
-    private fun ask(ctx: Context, model: String, maxTokens: Int, content: JSONArray): String {
+    private fun ask(ctx: Context, model: String, maxTokens: Int, content: JSONArray): String = tracked(ctx) { askRaw(ctx, model, maxTokens, content) }
+    /** Notes each call's result for Settings → System health → AI check. */
+    private inline fun <T> tracked(ctx: Context, block: () -> T): T = try { block().also { AiCheck.note(ctx, "app", true) } }
+        catch (e: Exception) { AiCheck.note(ctx, "app", false, e.message ?: e.javaClass.simpleName); throw e }
+    private fun askRaw(ctx: Context, model: String, maxTokens: Int, content: JSONArray): String {
         val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true; connectTimeout = 20_000; readTimeout = 60_000
             setRequestProperty("x-api-key", key(ctx)); setRequestProperty("anthropic-version", "2023-06-01"); setRequestProperty("content-type", "application/json")
         }
-        val body = JSONObject().put("model", model).put("max_tokens", maxTokens)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content)))
+        val body = withThinking(JSONObject().put("model", model).put("max_tokens", maxTokens)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", content))))
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val ok = c.responseCode in 200..299
         val txt = (if (ok) c.inputStream else c.errorStream).bufferedReader().readText()
         val o = JSONObject(txt)
         if (!ok) throw Exception(o.optJSONObject("error")?.optString("message") ?: "HTTP ${c.responseCode}")
-        return textOf(o)
+        return textOf(o).ifEmpty { throw emptyWhy(o) }
     }
 
     /** A long answer (a whole training plan): (text, stop reason). "max_tokens" means it was cut off. Call off the main thread. */
-    fun askLong(ctx: Context, prompt: String, maxTokens: Int = 32000): Pair<String, String> {
+    fun askLong(ctx: Context, prompt: String, maxTokens: Int = 32000): Pair<String, String> = tracked(ctx) { askLongRaw(ctx, prompt, maxTokens) }
+    private fun askLongRaw(ctx: Context, prompt: String, maxTokens: Int): Pair<String, String> {
         val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"; doOutput = true; connectTimeout = 20_000; readTimeout = 400_000
             setRequestProperty("x-api-key", key(ctx)); setRequestProperty("anthropic-version", "2023-06-01"); setRequestProperty("content-type", "application/json")
         }
-        val body = JSONObject().put("model", "claude-haiku-5-5").put("max_tokens", maxTokens)
-            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+        val body = withThinking(JSONObject().put("model", "claude-haiku-5-5").put("max_tokens", maxTokens)
+            .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt))))
         c.outputStream.use { it.write(body.toString().toByteArray()) }
         val ok = c.responseCode in 200..299
         val o = JSONObject((if (ok) c.inputStream else c.errorStream).bufferedReader().readText())
@@ -78,19 +95,25 @@ object AiFood {
     }
 
     /** A conversation (Coach AI): [messages] are {role, content} pairs; returns the reply. Tries Sonnet, falls back to Haiku. Call off the main thread. */
-    fun askChat(ctx: Context, system: String, messages: JSONArray, maxTokens: Int = 4000): String {
+    fun askChat(ctx: Context, system: String, messages: JSONArray, maxTokens: Int = 4000): String = tracked(ctx) { askChatRaw(ctx, system, messages, maxTokens) }
+    private fun askChatRaw(ctx: Context, system: String, messages: JSONArray, maxTokens: Int): String {
         var last: Exception? = null
         for (model in listOf("claude-sonnet-5-5", "claude-haiku-5-5")) try {
             val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"; doOutput = true; connectTimeout = 20_000; readTimeout = 180_000
                 setRequestProperty("x-api-key", key(ctx)); setRequestProperty("anthropic-version", "2023-06-01"); setRequestProperty("content-type", "application/json")
             }
-            c.outputStream.use { it.write(JSONObject().put("model", model).put("max_tokens", maxTokens).put("system", system).put("messages", messages).toString().toByteArray()) }
+            // Blank turns (from the empty answers of early Dec 2026) make the API refuse the whole conversation: leave them out.
+            val clean = JSONArray(); for (i in 0 until messages.length()) messages.optJSONObject(i)?.let { m -> val ct = m.opt("content")
+                if (!(ct is String && ct.isBlank())) clean.put(m) }
+            while (clean.length() > 0 && clean.optJSONObject(0)?.optString("role") != "user") clean.remove(0)
+            c.outputStream.use { it.write(withThinking(JSONObject().put("model", model).put("max_tokens", maxTokens).put("system", system).put("messages", clean)).toString().toByteArray()) }
             val ok = c.responseCode in 200..299
             val o = JSONObject((if (ok) c.inputStream else c.errorStream).bufferedReader().readText())
             if (!ok) { val msg = o.optJSONObject("error")?.optString("message") ?: "HTTP ${c.responseCode}"
                 if (c.responseCode == 401) throw Exception(msg); last = Exception(msg); continue }
-            return o.optJSONArray("content")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("text") }.joinToString("") }?.trim() ?: ""
+            val t = textOf(o); if (t.isEmpty()) { last = emptyWhy(o); continue }
+            return t
         } catch (e: Exception) { last = e; if (e.message?.contains("api key", true) == true || e.message?.contains("authentication", true) == true) break }
         throw last ?: Exception("No answer")
     }

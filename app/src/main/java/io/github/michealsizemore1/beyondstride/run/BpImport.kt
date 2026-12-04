@@ -32,6 +32,11 @@ object BpImport {
         JSONObject(p(ctx).getString("days", "{}") ?: "{}").optJSONObject(date)?.let { Triple(it.optString("bp"), it.optInt("pulse"), it.optInt("n")) }?.takeIf { it.first.isNotEmpty() }
     } catch (e: Exception) { null }
 
+    /** The day's single readings from the cuff, oldest first: ["6:42 AM 124/80", …] (empty if none). */
+    fun readings(ctx: Context, date: String): List<String> = try {
+        JSONObject(p(ctx).getString("days", "{}") ?: "{}").optJSONObject(date)?.optString("times").orEmpty().split(", ").filter { it.isNotBlank() }
+    } catch (e: Exception) { emptyList() }
+
     /** Reads the last [days] days of readings. Returns true when something changed. Call off the main thread. */
     fun sync(ctx: Context, days: Int = 3): Boolean {
         if (!enabled(ctx) || !granted(ctx)) return false

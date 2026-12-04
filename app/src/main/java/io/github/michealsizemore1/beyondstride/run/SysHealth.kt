@@ -37,11 +37,12 @@ object SysHealth {
 
     enum class St { OK, LATE, BAD, OFF }
     /** One line on the page. [warnH] = hours before it counts as late (red at 3×). [important] items raise the warnings. */
-    class Check(val icon: String, val name: String, val at: Long, val warnH: Double, val important: Boolean, val off: String? = null, val fix: String = "") {
+    class Check(val icon: String, val name: String, val at: Long, val warnH: Double, val important: Boolean, val off: String? = null, val fix: String = "", val failing: Boolean = false) {
         /** Never worked yet: measured from when this page first started watching (so a fresh install isn't all red). */
         var start = 0L
         fun status(now: Long = System.currentTimeMillis()): St { val t = if (at > 0L) at else start; return when {
             off != null -> St.OFF
+            failing -> St.BAD
             t <= 0L -> St.BAD
             now - t > warnH * 3 * 3_600_000 -> St.BAD
             now - t > warnH * 3_600_000 -> St.LATE
@@ -62,7 +63,12 @@ object SysHealth {
             Check("🌤", "Weather", sp("todayweather").getLong("at", 0L), 6.0, false, fix = "Pull Today's weather card to refresh."),
             Check("📈", "Markets", sp("markets").getLong("at", 0L), 72.0, false, fix = "Tap the Markets card on Today."),
             Check("⬆️", "App update check", sp("updater").getLong("checked", 0L), 48.0, false, fix = "Settings → About → Check for updates."),
-            Check("🔄", "Sync button last used", Local.lastSyncNow(ctx), 24.0 * 30, false))
+            Check("🔄", "Sync button last used", Local.lastSyncNow(ctx), 24.0 * 30, false),
+            // 🤖 AI: red when the most recent call failed (the error is shown as the fix line).
+            Check("🤖", "AI · Coach, Day Review, food", AiCheck.lastOk(ctx, "app"), 24.0 * 14, false, if (!AiFood.hasKey(ctx)) "No key" else null,
+                AiCheck.lastErr(ctx, "app").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "app")),
+            Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
+                AiCheck.lastErr(ctx, "life").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "life")))
         // Your other apps: when each last shared its numbers (only if installed).
         if (TodaySpending.installed(ctx)) list += Check("💳", "Spending from M&C Money", TodaySpending.read(ctx)?.second ?: 0L, 24.0 * 7, false,
             fix = "Save a transaction in M&C Money, or open it once.")
@@ -150,6 +156,7 @@ object SysHealth {
 
 /** Settings → 🩺 System health. */
 class SystemHealthActivity : Activity() {
+    private var aiTesting = false
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); render() }
     override fun onResume() { super.onResume(); render() }
 
@@ -186,6 +193,25 @@ class SystemHealthActivity : Activity() {
             android.widget.Toast.makeText(ctx, "Syncing…", android.widget.Toast.LENGTH_SHORT).show()
             Thread { try { Local.syncNow(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()
         }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(10) } })
+
+        // 🤖 AI check: a tiny question to each model and to the Life tab's AI.
+        col.addView(RunUi.text(this, "🤖 AI check", Color.WHITE, 16f, true).apply { setPadding(0, d(20), 0, d(4)) })
+        val ac = RunUi.card(this).apply { orientation = LinearLayout.VERTICAL }
+        val (testAt, tests) = AiCheck.lastTest(this)
+        ac.addView(RunUi.text(this, when { testAt == 0L -> "Not tested yet — tap below (takes up to a minute; costs a fraction of a cent)."
+            tests.all { it.ok } -> "✅ All AI working · tested ${ago(testAt)}"
+            else -> "${tests.count { !it.ok }} not working · tested ${ago(testAt)}" },
+            if (testAt == 0L) RunUi.MUTED else if (tests.all { it.ok }) 0xFF4ADE80.toInt() else 0xFFF87171.toInt(), 14f, true))
+        tests.forEach { r ->
+            ac.addView(RunUi.text(this, (if (r.ok) "✅  " else "❌  ") + r.name + (if (r.ms > 0) " · ${"%.1f".format(r.ms / 1000.0)} s" else ""), Color.WHITE, 13.5f).apply { setPadding(0, d(10), 0, 0) })
+            if (!r.ok) ac.addView(RunUi.text(this, r.detail, 0xFFFCA5A5.toInt(), 12f).apply { setPadding(d(24), d(2), 0, 0) })
+        }
+        col.addView(ac)
+        col.addView(RunUi.button(this, if (aiTesting) "Testing…" else "🤖 Test AI now", RunUi.CARD, Color.WHITE) {
+            if (aiTesting) return@button
+            aiTesting = true; render()
+            Thread { AiCheck.test(this) { aiTesting = false; if (!isFinishing) render() } }.start()
+        }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) } })
 
         // 🔍 Weekly self-check (see SelfCheck).
         col.addView(RunUi.text(this, "🔍 Weekly self-check", Color.WHITE, 16f, true).apply { setPadding(0, d(20), 0, d(4)) })

@@ -47,7 +47,10 @@ object CoachAi {
     fun setScopes(ctx: Context, s: Set<String>) = p(ctx).edit().putStringSet("scopes", s).apply()
     fun runIds(ctx: Context): MutableList<String> = (p(ctx).getString("runs", "") ?: "").split(",").filter { it.isNotBlank() }.toMutableList()
     fun setRunIds(ctx: Context, ids: List<String>) = p(ctx).edit().putString("runs", ids.joinToString(",")).apply()
-    fun chat(ctx: Context): JSONArray = try { JSONArray(p(ctx).getString("chat", "[]")) } catch (e: Exception) { JSONArray() }
+    fun chat(ctx: Context): JSONArray = try { val all = JSONArray(p(ctx).getString("chat", "[]"))
+        // Blank coach answers (thinking used up the reply, early Dec 2026) are dropped.
+        JSONArray().also { out -> for (i in 0 until all.length()) all.optJSONObject(i)?.let { m -> if (!(m.optString("role") == "assistant" && m.optString("content").isBlank())) out.put(m) } }
+    } catch (e: Exception) { JSONArray() }
     fun saveChat(ctx: Context, a: JSONArray) {
         val keep = JSONArray(); val from = Math.max(0, a.length() - 40); for (i in from until a.length()) keep.put(a.get(i))
         p(ctx).edit().putString("chat", keep.toString()).apply()

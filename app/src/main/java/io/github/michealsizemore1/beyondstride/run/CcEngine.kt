@@ -74,6 +74,8 @@ object CcEngine {
                         if (CalendarReminders.saveEvents(app, json)) Thread { try { CalendarReminders.refresh(app) } catch (e: Exception) { } }.start() }
                     // 📅 The next two weeks of the calendar for Today's Calendar card.
                     @JavascriptInterface fun upcoming(json: String) { val app = context.applicationContext; TodayCalendar.save(app, json) }
+                    // 🤖 Each Life-tab AI call's result, for System health → AI check (never the key or the text).
+                    @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) }
                 }, "BSNative")
             }.also { web = it }
         }

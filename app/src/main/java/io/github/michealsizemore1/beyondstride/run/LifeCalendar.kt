@@ -132,6 +132,13 @@ class LifeCalendar(private val act: Activity, private val web: WebView, private 
         val timeBtn = RunUi.text(act, "", 0xFFA78BFA.toInt(), 15f, true).apply { setPadding(0, d(12), 0, d(12)) }
         fun showTime() { timeBtn.text = if (time.isEmpty()) "🕒 All day (tap to set a time)" else "🕒 " + LocalDateTimeFmt(time) }
         showTime()
+        // 📅 Move to another day (Dec 3 2026): pick a new date instead of deleting and adding it again.
+        var evDate = e?.optString("date")?.takeIf { it.length == 10 } ?: selected
+        val dateBtn = RunUi.text(act, "", 0xFFA78BFA.toInt(), 15f, true).apply { setPadding(0, d(12), 0, 0) }
+        fun showDate() { dateBtn.text = "📅 " + LocalDate.parse(evDate).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)) + (if (e != null) "  (tap to move)" else "  (tap to change)") }
+        showDate()
+        dateBtn.setOnClickListener { val dd = LocalDate.parse(evDate)
+            android.app.DatePickerDialog(act, { _, y, m, day -> evDate = LocalDate.of(y, m + 1, day).toString(); showDate() }, dd.year, dd.monthValue - 1, dd.dayOfMonth).show() }
         val note = EditText(act).apply { hint = "Note (optional)"; setText(e?.optString("note") ?: "") }
         val rem = Spinner(act).apply { adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, REM.map { it.second })
             setSelection(REM.indexOfFirst { it.first == (e?.optInt("reminder", 60) ?: 60) }.coerceAtLeast(0)) }
@@ -141,14 +148,16 @@ class LifeCalendar(private val act: Activity, private val web: WebView, private 
                 setButton(AlertDialog.BUTTON_NEUTRAL, "All day") { _, _ -> time = ""; showTime() }
             }.show()
         }
-        box.addView(t); box.addView(timeBtn); box.addView(note)
+        box.addView(t); box.addView(dateBtn); box.addView(timeBtn); box.addView(note)
         box.addView(RunUi.text(act, "Reminder (timed events)", Color.GRAY, 12f).apply { setPadding(0, d(10), 0, 0) }); box.addView(rem)
         val dlg = AlertDialog.Builder(act).setTitle((if (e == null) "New event · " else "Edit event · ") + LocalDate.parse(selected).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.US)))
             .setView(box)
             .setPositiveButton(if (e == null) "Save" else "Update") { _, _ ->
                 if (t.text.isBlank()) return@setPositiveButton
                 val id = e?.optString("id") ?: ""
-                web.evaluateJavascript("window.ccNative&&ccNative.saveEvent(${JSONObject.quote(id)},${JSONObject.quote(selected)},${JSONObject.quote(t.text.toString())},${JSONObject.quote(time)},${JSONObject.quote(note.text.toString())},${REM[rem.selectedItemPosition].first})") { load(); resched() }
+                val moved = evDate != selected
+                web.evaluateJavascript("window.ccNative&&ccNative.saveEvent(${JSONObject.quote(id)},${JSONObject.quote(evDate)},${JSONObject.quote(t.text.toString())},${JSONObject.quote(time)},${JSONObject.quote(note.text.toString())},${REM[rem.selectedItemPosition].first})") { load(); resched()
+                    if (moved) android.widget.Toast.makeText(act, "📅 ${if (e == null) "Added to" else "Moved to"} " + LocalDate.parse(evDate).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)), android.widget.Toast.LENGTH_SHORT).show() }
             }
             .setNegativeButton("Cancel", null)
         if (e != null) dlg.setNeutralButton("Delete") { _, _ ->

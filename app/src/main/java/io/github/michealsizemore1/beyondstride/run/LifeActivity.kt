@@ -558,7 +558,22 @@ class LifeActivity : Activity() {
                 }
                 LifeUi.bulletStyle(et); edits[id] = et; view.addView(et)
             }
-            view.addView(save, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = d(10) })
+            // 🧹 Clear (Dec 3 2026): empties the four boxes for the day shown (asks first).
+            val clear = RunUi.button(this@LifeActivity, "🧹 Clear", RunUi.CARD, Color.WHITE) {
+                if (edits.values.all { it.text.isBlank() }) return@button
+                android.app.AlertDialog.Builder(this@LifeActivity).setTitle("Clear this review?")
+                    .setMessage("Empties Wins, Improve, Focus and Lessons for ${date().format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US))}.")
+                    .setPositiveButton("Clear") { _, _ ->
+                        edits.forEach { (id, et) -> et.clearFocus(); et.setText("")
+                            js(if (off == 0L) "ccNative.setReview(${JSONObject.quote(id)},'')" else "ccNative.setReviewDay(${JSONObject.quote(date().toString())},${JSONObject.quote(id)},'')") }
+                        if (off == 0L) js("ccNative.saveReview()")
+                        android.widget.Toast.makeText(this@LifeActivity, "Review cleared", android.widget.Toast.LENGTH_SHORT).show()
+                    }.setNegativeButton("Cancel", null).show()
+            }
+            view.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL
+                addView(clear, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { rightMargin = d(8) })
+                addView(save, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 2f)) },
+                LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = d(10) })
             view.addView(RunUi.text(this@LifeActivity, "Typing saves on its own. After ✨ AI Fill, read it over and tap Save Review. It's still filled in automatically at night if you haven't. ‹ › shows earlier days.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
             paintDay()
         }
@@ -1198,6 +1213,14 @@ class LifeActivity : Activity() {
         private fun d(v: Int) = RunUi.dp(this@LifeActivity, v)
         private val RED = 0xFFF87171.toInt(); private val GREEN = 0xFF4ADE80.toInt()
         private val sleepHrText = RunUi.text(this@LifeActivity, "", Color.WHITE, 15f)
+        // 🩺 Today's single cuff readings (Health Connect) under BP, which shows their average (Dec 3 2026).
+        private val bpReadings = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 13f)
+        private fun fillBpReadings() {
+            val r = BpImport.readings(this@LifeActivity, java.time.LocalDate.now().toString())
+            bpReadings.visibility = if (r.isEmpty()) View.GONE else View.VISIBLE
+            bpReadings.text = r.mapIndexed { i, s -> val sp = s.lastIndexOf(' '); "${i + 1}.  ${s.substring(sp + 1)}   ·  ${s.substring(0, sp.coerceAtLeast(0))}" }.joinToString("\n") +
+                (if (r.size > 1) "\nBP above is the average of these ${r.size}." else "")
+        }
         private fun fillSleepHr() {
             val day = java.time.LocalDate.now().toString()
             val low = SleepLowHr.get(this@LifeActivity, day)
@@ -1247,6 +1270,7 @@ class LifeActivity : Activity() {
         private fun build() {
             built = true
             row("wBP", "BP:", Color.WHITE, "wBPVal", "120/80")
+            card.addView(bpReadings.apply { setPadding(d(38), 0, 0, d(4)) })
             row(null, "💓 Pulse:", RunUi.MUTED, "wPulseVal", "bpm", true)
             row(null, "🫀 Morning HR:", RunUi.MUTED, "wRestHRVal", "bpm", true)
             // 💤 Sleeping HR: last night's lowest reading (filled in from the watch's sleep; tap for the details).
@@ -1278,7 +1302,7 @@ class LifeActivity : Activity() {
                 for (i in 0 until f.length()) { val o = f.getJSONObject(i); edits[o.optString("id")]?.let { if (!it.hasFocus() && it.text.toString() != o.optString("value")) it.setText(o.optString("value")) } }
             }
             moveCount.text = "${listOf("exDogWalk", "exStepsCheck").count { states[it] == "green" }}/2"
-            fillSleepHr()
+            fillSleepHr(); fillBpReadings()
             val sd = j.optString("sleepDetail"); sleepDetail.text = sd; sleepDetail.visibility = if (sd.isBlank()) View.GONE else View.VISIBLE
             if (System.currentTimeMillis() - chartsAt > 60_000) { chartsAt = System.currentTimeMillis(); loadCharts() }
         }

@@ -1,5 +1,27 @@
 var journalCloudClient=null,journalCloudUser=null,journalCloudTimer=null,journalCloudApplying=false,journalCloudBusy=false,journalCloudReady=false,journalCloudPreparedFor='',journalCloudChangeSeq=0;
 var journalOriginalFetch=window.fetch.bind(window);
+// The 5.5 models think before answering unless told not to, and the thinking uses up max_tokens: answers came back
+// empty (Dec 2026). Haiku 5.5 turns it off with "disabled", Sonnet 5.5 with "between_tools"; Opus 5.5 always thinks.
+// 🤖 Tells BeyondStride whether each AI call worked (System health → AI check). Never the key or the text.
+function aiReport(ok,msg){try{if(window.BSNative&&BSNative.aiResult)BSNative.aiResult(!!ok,String(msg||'').slice(0,200));}catch(e){}}
+function aiPrep(body){try{if(body&&!body.thinking&&typeof body.model==='string'){var m=body.model;
+  if(m.indexOf('claude-sonnet-5-5')===0)body.thinking={type:'between_tools'};
+  else if(m.indexOf('claude-haiku-5')===0||m.indexOf('claude-sonnet-5')===0)body.thinking={type:'disabled'};}}catch(e){}return body;}
+// Every direct call to the Anthropic API (a few pages call fetch themselves) gets the same treatment, and the reply's
+// text blocks are joined so code reading content[0].text sees the answer.
+window.fetch=function(url,opts){
+  if(typeof url==='string'&&url.indexOf('https://api.anthropic.com/v1/messages')===0&&opts&&typeof opts.body==='string'){
+    try{opts=Object.assign({},opts,{body:JSON.stringify(aiPrep(JSON.parse(opts.body)))});}catch(e){}
+    return journalOriginalFetch(url,opts).then(function(r){return r.clone().json().then(function(d){
+      if(d&&Array.isArray(d.content)){var t=d.content.filter(function(b){return b&&b.type==='text';}).map(function(b){return b.text||'';}).join('');
+        if(!t&&!d.error)d.error={message:d.stop_reason==='max_tokens'?'The AI ran out of room before answering. Please try again.':'The AI sent back an empty answer. Please try again.'};
+        d.content=[{type:'text',text:t}];}
+      aiReport(r.ok&&!(d&&d.error),d&&d.error&&d.error.message||(r.ok?'':'HTTP '+r.status));
+      return new Response(JSON.stringify(d),{status:r.status,statusText:r.statusText,headers:{'Content-Type':'application/json'}});
+    }).catch(function(){return r;});});
+  }
+  return journalOriginalFetch(url,opts);
+};
 function journalCloudWithTimeout(promise,ms,message){
   var timer;
   return Promise.race([
@@ -88,12 +110,15 @@ async function journalProtectedFunction(body){
   var response=await journalCloudWithTimeout(journalOriginalFetch('https://api.anthropic.com/v1/messages',{
     method:'POST',
     headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
-    body:JSON.stringify(body||{})
+    body:JSON.stringify(aiPrep(body||{}))
   }),45000,'The Anthropic request timed out. Please try again.');
   var data=await response.json().catch(function(){return{};});
+  if(!response.ok)aiReport(false,(data.error&&data.error.message)||('HTTP '+response.status));
   if(!response.ok)throw new Error((data.error&&data.error.message)||('Anthropic returned error '+response.status+'.'));
   // Newer models can answer in more than one block (and may put a non-text block first): join every text block into one.
-  if(data&&Array.isArray(data.content)){var joined=data.content.filter(function(b){return b&&b.type==='text';}).map(function(b){return b.text||'';}).join('');data.content=[{type:'text',text:joined}];}
+  if(data&&Array.isArray(data.content)){var joined=data.content.filter(function(b){return b&&b.type==='text';}).map(function(b){return b.text||'';}).join('');data.content=[{type:'text',text:joined}];
+    if(!joined){var em=data.stop_reason==='max_tokens'?'The AI ran out of room before answering. Please try again.':'The AI sent back an empty answer. Please try again.';aiReport(false,em);throw new Error(em);}}
+  aiReport(true);
   return data;
 }
 // Read the JSON object out of an AI answer even when it is wrapped in ``` fences, has text around it,
