@@ -12,7 +12,7 @@ import java.security.MessageDigest
 
 /**
  * 🎥 Recent activities for Run Studio (Nov 29 2026), so a filmed shoot can fill in its miles and time from that day's run.
- * Only Run Studio may read it: the caller must be com.sizemore.runstudio AND be signed with the same key as the other
+ * Only Run Studio and Stride Strength may read it: the caller must be one of CALLERS AND be signed with the same key as the other
  * Sizemore apps (compared with any other Sizemore app on the phone). Shares only date, title, type, miles, time, pace,
  * elevation gain and the source — nothing else (no health data, no keys).
  */
@@ -29,7 +29,7 @@ class RunsProvider : ContentProvider() {
 
     private fun callerOk(ctx: Context): Boolean {
         val caller = callingPackage ?: return false
-        if (caller != CALLER) return false
+        if (caller !in CALLERS) return false
         val pm = ctx.getPackageManager()
         val mine = certs(pm, caller).ifEmpty { return false }
         // Same signing key as another Sizemore app that's installed (they all share one key).
@@ -97,6 +97,8 @@ class RunsProvider : ContentProvider() {
 
     companion object {
         const val CALLER = "com.sizemore.runstudio"
+        /** Run Studio, and Stride Strength (Dec 4 2026: suggests strength days around hard runs, shows runs on its calendar). */
+        val CALLERS = setOf(CALLER, "com.sizemore.strength")
         private val REFS = listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.yahtzee", "com.sizemore.trivia",
             "com.sizemore.words", "com.sizemore.whodunit", "com.sizemore.pets", "com.sizemore.upkeep", "com.sizemore.health", "com.sizemore.msiz")
     }
