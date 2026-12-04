@@ -138,6 +138,7 @@ object RunUi {
         memoMap[key]?.let { if (it.first == sig) return it.second as T }
         val v = f(); memoMap[key] = sig to v; return v
     }
+    fun memoHas(key: String, sig: String) = memoMap[key]?.first == sig
     /** Changes when a run is added, removed or changed on the phone (fix distance, trim…). */
     fun runsSig(ctx: Context): String = PhoneRuns.list(ctx).take(200).joinToString(",") { it.name + ":" + it.lastModified() }.hashCode().toString()
     /** What the main screens are drawn from: activities, runs, the plan, the day, settings. */

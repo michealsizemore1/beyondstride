@@ -17,8 +17,50 @@ import io.github.michealsizemore1.beyondstride.RunMath
 class FitnessActivity : Activity() {
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
     override fun onResume() {
-        super.onResume(); if (shownOnce) RunUi.resumeRender(this) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
+        super.onResume()
+        if (shownOnce) RunUi.resumeRender(this) { render() }
+        else {
+            // ⚡ First visit: if the heavy numbers aren't ready yet, show a light "loading" page at once and work them out in
+            // the background, then draw (the Today screen also warms them up in the background).
+            shownOnce = true
+            if (warm(this)) { render(); RunUi.drawn(this) }
+            else {
+                setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG)
+                    addView(LinearLayout(this@FitnessActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(RunUi.dp(this@FitnessActivity, 16), RunUi.dp(this@FitnessActivity, 40), RunUi.dp(this@FitnessActivity, 16), 0)
+                        addView(RunUi.text(this@FitnessActivity, "Fitness", Color.WHITE, 26f, true))
+                        addView(RunUi.text(this@FitnessActivity, "Working out your training load, Zone 2, power and best efforts…", RunUi.MUTED, 13f).apply { setPadding(0, RunUi.dp(this@FitnessActivity, 12), 0, 0) }) }) }, RunUi.TAB_FITNESS))
+                val app = applicationContext
+                Thread { prewarm(app); runOnUiThread { if (!isFinishing && !isDestroyed) { render(); RunUi.drawn(this) } } }.start()
+            }
+        }
         Thread { if (NutritionSync.refreshIfStale(this, 60_000L)) runOnUiThread { if (!isFinishing) render() } }.start()
+    }
+
+    /** The heavy per-second calculations, shared by the screen and the background warm-up (kept until a run or setting changes). */
+    companion object {
+        data class DecP(val start: Long, val pct: Double, val quality: Boolean)
+        private val I = io.github.michealsizemore1.beyondstride.Insights
+        fun runs(ctx: android.content.Context) = PhoneRuns.list(ctx).take(200).mapNotNull { PhoneRuns.read(it) }
+        fun sig(ctx: android.content.Context) = RunUi.runsSig(ctx) + "|" + RunSettings.hrMax(ctx) + "|" + RunSettings.hrRest(ctx) + "|" + RunSettings.cp(ctx) + "|" + java.time.LocalDate.now()
+        fun z2t(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.z2t", s) { I.z2Trend(runs, RunSettings.hrMax(ctx), RunSettings.hrRest(ctx)) }
+        fun dec(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.dec", s) { val now = System.currentTimeMillis(); val D = io.github.michealsizemore1.beyondstride.Decoupling
+            runs.take(120).filter { now - it.optLong("start") < 28 * 86_400_000L }.mapNotNull { r -> D.of(r)?.takeIf { it.steady && it.minutes >= 30 && it.main != null }?.main } }
+        fun cp(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.cp", s) { io.github.michealsizemore1.beyondstride.CriticalPower.estimate(runs, currentCp = RunSettings.cp(ctx)) }
+        fun rec(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.rec", s) { I.records(runs) }
+        fun load(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.load", s) { I.load(runs) }
+        fun z2(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.z2", s) { val hm = RunSettings.hrMax(ctx); val hr = RunSettings.hrRest(ctx)
+            runs.mapNotNull { r -> I.zone2(r, hm, hr)?.let { r.optLong("start") to it } }.take(12) }
+        fun decAll(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.decAll", s) { val D = io.github.michealsizemore1.beyondstride.Decoupling
+            runs.take(150).mapNotNull { r ->
+                val d = D.of(r) ?: return@mapNotNull null; val m = d.main ?: return@mapNotNull null
+                if (d.minutes < 20) return@mapNotNull null
+                val q = D.isQuality(r)
+                if (q || !d.steady) return@mapNotNull null   // easy, steady runs only
+                DecP(r.optLong("start"), m, q) } }
+        /** True when everything for the current runs is already worked out. */
+        fun warm(ctx: android.content.Context) = try { RunUi.memoHas("fit.decAll", sig(ctx)) } catch (e: Exception) { false }
+        /** Works everything out in the background (from Today, and on the first Fitness visit). */
+        fun prewarm(ctx: android.content.Context) { try { val r = runs(ctx); val s = sig(ctx); z2t(ctx, r, s); dec(r, s); cp(ctx, r, s); rec(r, s); load(r, s); z2(ctx, r, s); decAll(r, s) } catch (e: Exception) { } }
     }
 
     private val panels = HashSet<String>()
@@ -28,21 +70,20 @@ class FitnessActivity : Activity() {
         val dp = { v: Int -> RunUi.dp(ctx, v) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
         col.addView(RunUi.text(this, "Fitness", Color.WHITE, 26f, true))
-        val runs = PhoneRuns.list(this).take(200).mapNotNull { PhoneRuns.read(it) }
-        val rSig = RunUi.runsSig(this) + "|" + RunSettings.hrMax(this) + "|" + RunSettings.hrRest(this) + "|" + RunSettings.cp(this) + "|" + java.time.LocalDate.now()
+        val runs = runs(this)
+        val rSig = sig(this)
         val I = io.github.michealsizemore1.beyondstride.Insights
         val hrMax = RunSettings.hrMax(this); val hrRest = RunSettings.hrRest(this)
         col.addView(RunUi.section(this, "OVERVIEW"))
         // Overview tiles (charts below).
         if (runs.isNotEmpty()) {
-            val (z2now, z2before) = RunUi.memo("fit.z2t", rSig) { I.z2Trend(runs.take(200), hrMax, hrRest) }
+            val (z2now, z2before) = z2t(this, runs, rSig)
             val D = io.github.michealsizemore1.beyondstride.Decoupling
             val now = System.currentTimeMillis()
-            val dec = RunUi.memo("fit.dec", rSig) { runs.take(120).filter { now - it.optLong("start") < 28 * 86_400_000L }
-                .mapNotNull { r -> D.of(r)?.takeIf { it.steady && it.minutes >= 30 && it.main != null }?.main } }
+            val dec = dec(runs, rSig)
             val cpNow = RunSettings.cp(this)
-            val cpE = RunUi.memo("fit.cp", rSig) { io.github.michealsizemore1.beyondstride.CriticalPower.estimate(runs.take(200), currentCp = cpNow) }
-            val rec = RunUi.memo("fit.rec", rSig) { I.records(runs.take(200)) }
+            val cpE = cp(this, runs, rSig)
+            val rec = rec(runs, rSig)
             val latestPb = rec.maxByOrNull { it.value.start }
             fun tile(label: String, value: String, sub: String, color: Int, onClick: () -> Unit) = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -117,11 +158,11 @@ class FitnessActivity : Activity() {
 
         // Training load, Zone 2 fitness, personal bests.
         run {
-            val all = PhoneRuns.list(this).take(200).mapNotNull { PhoneRuns.read(it) }
+            val all = runs
             if (all.isNotEmpty()) {
                 val hrMax = RunSettings.hrMax(this); val hrRest = RunSettings.hrRest(this)
                 // Training load.
-                val ld = io.github.michealsizemore1.beyondstride.Insights.load(all)
+                val ld = load(all, rSig)
                 col.addView(RunUi.section(this, "TRAINING LOAD"))
                 col.addView(RunUi.card(this).apply {
                     addView(RunUi.text(ctx, ld.status, ld.color, 18f, true))
@@ -152,7 +193,7 @@ class FitnessActivity : Activity() {
                     val today = io.github.michealsizemore1.beyondstride.Readiness.today()
                     val checks = io.github.michealsizemore1.beyondstride.ReadinessSync.checks(this)
                     val hv = C.hrvStatus(checks, today)
-                    val (zn, zb) = io.github.michealsizemore1.beyondstride.Insights.z2Trend(all, hrMax, hrRest)
+                    val (zn, zb) = z2t(this, all, rSig)
                     val race = try { PlanStore.data(this).optJSONObject("current")?.let { PlanEngine.race(it) }?.takeIf { it.length == 10 } } catch (e: Exception) { null }
                     val toRace = race?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), java.time.LocalDate.parse(it)) }?.takeIf { it >= 0 }
                     val ts = C.trainingStatus(ld.ratio, hv, zn, zb, toRace)
@@ -176,9 +217,9 @@ class FitnessActivity : Activity() {
                     })
                 } catch (e: Exception) { }
                 // Zone 2 fitness: pace while HR is in Zone 2, run by run.
-                val z2 = RunUi.memo("fit.z2", rSig) { all.mapNotNull { r -> io.github.michealsizemore1.beyondstride.Insights.zone2(r, hrMax, hrRest)?.let { r.optLong("start") to it } }.take(12) }
+                val z2 = z2(this, all, rSig)
                 if (z2.isNotEmpty()) {
-                    val (nowP, beforeP) = RunUi.memo("fit.z2t2", rSig) { io.github.michealsizemore1.beyondstride.Insights.z2Trend(all, hrMax, hrRest) }
+                    val (nowP, beforeP) = z2t(this, all, rSig)
                     col.addView(RunUi.section(this, "ZONE 2 FITNESS"))
                     col.addView(RunUi.card(this).apply {
                         nowP?.let { n ->
@@ -206,7 +247,7 @@ class FitnessActivity : Activity() {
                     })
                 }
                 // Personal bests.
-                val rec = io.github.michealsizemore1.beyondstride.Insights.records(all)
+                val rec = rec(all, rSig)
                 if (rec.isNotEmpty()) {
                     col.addView(RunUi.section(this, "FASTEST EFFORTS"))
                     col.addView(RunUi.card(this).apply {
@@ -227,14 +268,7 @@ class FitnessActivity : Activity() {
         // 🎯 Aerobic decoupling vs your goal: easy / long runs ≤ 5%. Quality runs aren't included (reference only on their own page).
         run {
             val D = io.github.michealsizemore1.beyondstride.Decoupling
-            data class P(val start: Long, val pct: Double, val quality: Boolean)
-            val all = RunUi.memo("fit.decAll", rSig) { PhoneRuns.list(this).take(150).mapNotNull { f -> PhoneRuns.read(f) }.mapNotNull { r ->
-                val d = D.of(r) ?: return@mapNotNull null; val m = d.main ?: return@mapNotNull null
-                if (d.minutes < 20) return@mapNotNull null
-                val q = D.isQuality(r)
-                if (q || !d.steady) return@mapNotNull null   // easy, steady runs only
-                P(r.optLong("start"), m, q)
-            } }
+            val all = decAll(runs, rSig)
             if (all.isNotEmpty()) {
                 col.addView(RunUi.section(this, "AEROBIC DECOUPLING"))
                 col.addView(RunUi.card(this).apply {
