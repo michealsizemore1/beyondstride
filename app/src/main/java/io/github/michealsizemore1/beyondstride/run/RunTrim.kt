@@ -128,6 +128,49 @@ object RunTrim {
         return true
     }
 
+    // ── 📏 Fix distance (Dec 3 2026): when the Stryd pod died and the watch fell back on GPS, or GPS was off. Sets the run's
+    //    distance to what you know it was and scales everything that comes from distance: the distance at every second (so mile
+    //    splits, pace and best efforts follow), speed, laps. Time, heart rate, power and the GPS route stay as recorded.
+    //    The recorded distance is kept in "distFix" so it can be put back.
+
+    /** The run with its distance set to [meters]. Null if it has no distance to scale. */
+    fun withDistance(run: JSONObject, meters: Double): JSONObject? {
+        val old = run.optDouble("distance", 0.0); if (old <= 0 || meters <= 0) return null
+        val f = meters / old
+        val r = JSONObject(run.toString())
+        r.optJSONArray("samples")?.let { all -> val ns = JSONArray()
+            for (i in 0 until all.length()) { val s = all.optJSONArray(i) ?: continue; val c = JSONArray(s.toString())
+                if (c.length() > 1) c.put(1, (c.optInt(1) * f).roundToInt()); if (c.length() > 3) c.put(3, (c.optInt(3) * f).roundToInt()); ns.put(c) }
+            r.put("samples", ns) }
+        r.optJSONArray("laps")?.let { laps -> for (i in 0 until laps.length()) laps.optJSONObject(i)?.let { l -> if (l.has("m")) l.put("m", Math.round(l.optDouble("m") * f * 10) / 10.0) } }
+        listOf("maxSpeed", "avgSpeed", "avgStride").forEach { k -> if (r.has(k)) r.put(k, r.optDouble(k) * f) }
+        r.put("distance", meters)
+        // Best efforts (fastest mile, 5K…) and the Zone 2 pace come from distance: work them out again.
+        r.remove("bests"); r.remove("newBests"); r.remove("z2")
+        try { val G = io.github.michealsizemore1.beyondstride.Insights
+            G.bestEfforts(r).takeIf { it.isNotEmpty() }?.let { r.put("bests", G.bestsJson(it)) }
+            G.zone2(r, r.optDouble("hrMax", 0.0), r.optDouble("hrRest", 0.0))?.let { r.put("z2", G.z2Json(it)) } } catch (e: Exception) { }
+        return r
+    }
+
+    /** Sets the run's distance (miles) and updates Activities, the watch and today's totals. */
+    fun fixDistance(ctx: Context, start: Long, miles: Double): Boolean {
+        val run = PhoneRuns.read(ctx, start) ?: return false
+        val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: run.optDouble("distance", 0.0)
+        val r = withDistance(run, miles * 1609.344) ?: return false
+        r.put("distFix", JSONObject().put("orig", orig).put("at", System.currentTimeMillis())); r.remove("distUnfix")
+        PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
+    }
+
+    /** Back to the distance the watch recorded. */
+    fun undoDistance(ctx: Context, start: Long): Boolean {
+        val run = PhoneRuns.read(ctx, start) ?: return false
+        val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: return false
+        val r = withDistance(run, orig) ?: return false
+        r.remove("distFix"); r.put("distUnfix", System.currentTimeMillis())
+        PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
+    }
+
     private fun afterChange(ctx: Context, start: Long) {
         val app = ctx.applicationContext
         Thread {

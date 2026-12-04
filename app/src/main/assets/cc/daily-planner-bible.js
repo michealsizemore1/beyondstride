@@ -385,7 +385,7 @@ async function aiTranscriptFill(){
     var text=(d.content&&d.content[0]&&d.content[0].text)||'';
     var jsonMatch=text.match(/\{[\s\S]*\}/);
     if(!jsonMatch)throw new Error('No JSON found in response');
-    var fields=JSON.parse(jsonMatch[0]);
+    var fields=aiJsonParse(jsonMatch[0]);
     fields.sermonTitle=fields.sermonTitle||'Sermon or Bible Study';
     fields.speaker=fields.speaker||'Not identified in transcript';
     fields.scripture=fields.scripture||'Not clearly identified in transcript';
@@ -2227,7 +2227,7 @@ function aiAutoFillNote(bookId){
     var text=(d.content&&d.content[0]&&d.content[0].text)||'';
     var jsonMatch=text.match(/\{[\s\S]*\}/);
     if(!jsonMatch){throw new Error('No JSON in response');}
-    var notes=JSON.parse(jsonMatch[0]);
+    var notes=aiJsonParse(jsonMatch[0]);
     if(notes.quote)document.getElementById('rnQuote').value=notes.quote;
     if(notes.summary)document.getElementById('rnSummary').value=notes.summary;
     if(notes.insights)document.getElementById('rnInsights').value=notes.insights;

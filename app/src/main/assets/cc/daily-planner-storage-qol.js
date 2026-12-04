@@ -92,7 +92,27 @@ async function journalProtectedFunction(body){
   }),45000,'The Anthropic request timed out. Please try again.');
   var data=await response.json().catch(function(){return{};});
   if(!response.ok)throw new Error((data.error&&data.error.message)||('Anthropic returned error '+response.status+'.'));
+  // Newer models can answer in more than one block (and may put a non-text block first): join every text block into one.
+  if(data&&Array.isArray(data.content)){var joined=data.content.filter(function(b){return b&&b.type==='text';}).map(function(b){return b.text||'';}).join('');data.content=[{type:'text',text:joined}];}
   return data;
+}
+// Read the JSON object out of an AI answer even when it is wrapped in ``` fences, has text around it,
+// has raw line breaks inside the strings, or was cut off at the end (Dec 2026).
+function aiJsonParse(text){
+  var s=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```\s*$/,'');
+  var a=s.indexOf('{'),b=s.lastIndexOf('}');var body=a>=0?(b>a?s.slice(a,b+1):s.slice(a)):s;
+  try{return JSON.parse(body);}catch(e1){}
+  // escape raw control characters inside strings
+  var out='',inStr=false,esc=false;for(var i=0;i<body.length;i++){var ch=body[i];
+    if(inStr){if(esc){esc=false;out+=ch;continue;}if(ch==='\\'){esc=true;out+=ch;continue;}if(ch==='"'){inStr=false;out+=ch;continue;}
+      if(ch==='\n'){out+='\\n';continue;}if(ch==='\r'){continue;}if(ch==='\t'){out+='\\t';continue;}out+=ch;}
+    else{if(ch==='"')inStr=true;out+=ch;}}
+  try{return JSON.parse(out);}catch(e2){}
+  // last resort: pull "key":"value" pairs one by one (handles a cut-off answer)
+  var res={},re=/"([A-Za-z_]+)"\s*:\s*"((?:[^"\\]|\\.)*)/g,m,n=0;
+  while((m=re.exec(out))){try{res[m[1]]=JSON.parse('"'+m[2].replace(/\\$/,'')+'"');}catch(e3){res[m[1]]=m[2].replace(/\\n/g,'\n').replace(/\\"/g,'"');}n++;}
+  if(n)return res;
+  throw new Error('Could not read the AI answer');
 }
 function journalCloudCanSyncKey(k){
   if(!k)return false;

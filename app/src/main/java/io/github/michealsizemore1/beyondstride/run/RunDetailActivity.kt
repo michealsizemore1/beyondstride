@@ -357,6 +357,21 @@ class RunDetailActivity : Activity() {
             setOnClickListener { trimDialog(run) }
         })
 
+        // 📏 Fix distance: when the Stryd pod died and GPS (or nothing) measured the run.
+        run.optJSONObject("distFix")?.let { fx ->
+            col.addView(RunUi.text(ctx, "📏 Distance fixed · the watch recorded ${RunMath.miles(fx.optDouble("orig"))} mi", RunUi.MUTED, 12f).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) })
+            col.addView(RunUi.text(ctx, "Undo distance fix", RunUi.ACCENT, 14f, true).apply {
+                gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
+                setOnClickListener { AlertDialog.Builder(ctx).setTitle("Put the recorded distance back?").setMessage("The run goes back to ${RunMath.miles(fx.optDouble("orig"))} mi.")
+                    .setPositiveButton("Undo") { _, _ -> if (RunTrim.undoDistance(ctx, start)) PhoneRuns.read(ctx, start)?.let { render(it) } }
+                    .setNegativeButton("Cancel", null).show() } })
+        }
+        if (run.optDouble("distance", 0.0) > 0) col.addView(RunUi.text(this, "📏 Fix distance", RunUi.ACCENT, 15f, true).apply {
+            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0)
+            setOnClickListener { distanceDialog(run) }
+        })
+
         col.addView(RunUi.text(this, "Delete this run", 0xFFE5484D.toInt(), 14f, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(24), 0, 0)
@@ -375,6 +390,30 @@ class RunDetailActivity : Activity() {
     }
 
     /** ✂️ Pick where the run really ended: a speed chart with the cut line, a slider and what's left. */
+    /** 📏 Type the real distance; splits, pace, laps and best efforts follow. Time, HR, power and the map stay. */
+    private fun distanceDialog(run: JSONObject) {
+        val ctx = this
+        val cur = run.optDouble("distance", 0.0) / 1609.344
+        val fb = run.optInt("gpsFallbackSeconds")
+        val input = android.widget.EditText(ctx).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText(String.format(java.util.Locale.US, "%.2f", cur)); setSelectAllOnFocus(true); hint = "Miles"
+        }
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
+            addView(android.widget.TextView(ctx).apply { text = "Recorded: ${RunMath.miles(run.optDouble("distance"))} mi" +
+                (if (fb > 0) " (GPS for ${RunMath.clock(fb)} after the Stryd dropped)" else "") +
+                ".\nEnter the real distance in miles. Pace, splits, laps and best efforts are worked out again; time, heart rate, power and the map stay as recorded." })
+            addView(input) }
+        AlertDialog.Builder(ctx).setTitle("📏 Fix distance").setView(box)
+            .setPositiveButton("Save") { _, _ ->
+                val mi = input.text.toString().trim().replace(',', '.').toDoubleOrNull()
+                if (mi == null || mi <= 0.05 || mi > 200) { android.widget.Toast.makeText(ctx, "Enter miles, like 6.2", android.widget.Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                if (RunTrim.fixDistance(ctx, start, mi)) { PhoneRuns.read(ctx, start)?.let { render(it) }
+                    android.widget.Toast.makeText(ctx, "Distance set to ${String.format(java.util.Locale.US, "%.2f", mi)} mi", android.widget.Toast.LENGTH_SHORT).show() }
+            }.setNegativeButton("Cancel", null).show()
+        input.requestFocus()
+    }
+
     private fun trimDialog(run: JSONObject) {
         val ctx = this; fun dp(v: Int) = RunUi.dp(ctx, v)
         val samples = run.optJSONArray("samples") ?: return

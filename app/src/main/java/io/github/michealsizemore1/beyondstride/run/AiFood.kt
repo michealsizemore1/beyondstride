@@ -22,6 +22,30 @@ object AiFood {
         "vitB12" to "Vitamin B12 mcg", "zinc" to "Zinc mg", "addedSugar" to "Added sugars g (the label's \"Includes Xg Added Sugars\" line; leave it out if the label doesn't show it)")
     private fun schema() = Food.MICROS.joinToString("\n") { "- \"$it\": ${LABELS[it]} per serving as a plain number" }
 
+    /** The JSON object in an AI answer, tolerating ``` fences, text around it, raw line breaks inside strings and a cut-off end. */
+    fun jsonLoose(text: String): JSONObject {
+        var t = text.trim().removePrefix("```json").removePrefix("```").trim().removeSuffix("```").trim()
+        val a = t.indexOf('{'); val b = t.lastIndexOf('}')
+        if (a >= 0) t = if (b > a) t.substring(a, b + 1) else t.substring(a)
+        try { return JSONObject(t) } catch (e: Exception) { }
+        val sb = StringBuilder(); var inStr = false; var esc = false
+        for (ch in t) {
+            if (inStr) { when { esc -> { esc = false; sb.append(ch) }; ch == '\\' -> { esc = true; sb.append(ch) }; ch == '"' -> { inStr = false; sb.append(ch) }
+                ch == '\n' -> sb.append("\\n"); ch == '\r' -> {}; ch == '\t' -> sb.append("\\t"); else -> sb.append(ch) } }
+            else { if (ch == '"') inStr = true; sb.append(ch) }
+        }
+        try { return JSONObject(sb.toString()) } catch (e: Exception) { }
+        val o = JSONObject()
+        Regex("\"([A-Za-z_]+)\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)").findAll(sb).forEach { m ->
+            o.put(m.groupValues[1], m.groupValues[2].replace("\\n", "\n").replace("\\\"", "\"").replace("\\\\", "\\")) }
+        if (o.length() == 0) throw Exception("Couldn't read the AI answer")
+        return o
+    }
+
+    /** All the text blocks of a reply joined (newer models can answer in several blocks, not always text first). */
+    private fun textOf(o: JSONObject): String = o.optJSONArray("content")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+        .filter { it.optString("type") == "text" }.joinToString("") { it.optString("text") } }?.trim() ?: ""
+
     /** Sends [content] to Claude and returns the reply text (or throws with a readable message). */
     private fun ask(ctx: Context, model: String, maxTokens: Int, content: JSONArray): String {
         val c = (URL("https://api.anthropic.com/v1/messages").openConnection() as HttpURLConnection).apply {
@@ -35,7 +59,7 @@ object AiFood {
         val txt = (if (ok) c.inputStream else c.errorStream).bufferedReader().readText()
         val o = JSONObject(txt)
         if (!ok) throw Exception(o.optJSONObject("error")?.optString("message") ?: "HTTP ${c.responseCode}")
-        return o.optJSONArray("content")?.optJSONObject(0)?.optString("text")?.trim() ?: ""
+        return textOf(o)
     }
 
     /** A long answer (a whole training plan): (text, stop reason). "max_tokens" means it was cut off. Call off the main thread. */
@@ -50,7 +74,7 @@ object AiFood {
         val ok = c.responseCode in 200..299
         val o = JSONObject((if (ok) c.inputStream else c.errorStream).bufferedReader().readText())
         if (!ok) throw Exception(o.optJSONObject("error")?.optString("message") ?: "HTTP ${c.responseCode}")
-        return (o.optJSONArray("content")?.optJSONObject(0)?.optString("text")?.trim() ?: "") to o.optString("stop_reason")
+        return textOf(o) to o.optString("stop_reason")
     }
 
     /** A conversation (Coach AI): [messages] are {role, content} pairs; returns the reply. Tries Sonnet, falls back to Haiku. Call off the main thread. */

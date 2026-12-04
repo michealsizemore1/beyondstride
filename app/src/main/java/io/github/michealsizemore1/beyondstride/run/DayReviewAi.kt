@@ -98,9 +98,8 @@ object DayReviewAi {
             "no lights-out / bedtime times, no bedtime or recovery snack, no drinking before bed, no laying out gear. Focus for tomorrow is about the day itself " +
             "(training, eating habits), not tonight. Prefer patterns and lessons over restating numbers.\n\n" +
             "TODAY (BeyondStride):\n$day\n\nEVENING REPORT (already seen — don't repeat):\n$evening"
-        val text = AiFood.askChat(ctx, "You write short, specific, encouraging daily reviews for a runner.", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)), 1500)
-        val s = text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").let { val a = it.indexOf('{'); val b = it.lastIndexOf('}'); if (a >= 0 && b > a) it.substring(a, b + 1) else it }
-        val j = JSONObject(s)
+        val text = AiFood.askChat(ctx, "You write short, specific, encouraging daily reviews for a runner.", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)), 3000)
+        val j = AiFood.jsonLoose(text)
         val out = JSONObject().put("wins", clean(j.optString("wins"))).put("improve", clean(j.optString("improve"))).put("focus", clean(j.optString("focus")))
             .put("lessons", clean(j.optString("lessons"))).put("at", System.currentTimeMillis()).put("source", "BeyondStride")
         val c = (URL(Live.db(ctx) + "/nutrition/" + NutritionSync.key(ctx) + "/beyondstride/review/$date.json").openConnection() as HttpURLConnection).apply {

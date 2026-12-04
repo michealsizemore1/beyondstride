@@ -1930,11 +1930,11 @@ function aiFillEntireReview(btn){
     +'Use numbers exactly as written; never guess or calculate a score that is not given. When the journal and BeyondStride differ, BeyondStride is the watch / app measurement for sleep, HRV, heart rate, runs and food logged.\n\n'
     +'WEEKLY STATISTICS:\n'+(stats||'No statistics available')+'\n\nINJURY REPORT WEEKLY ROLL-UP:\n'+injuries+'\n\nDAILY JOURNAL:\n'+(journal||'No written daily notes available')+'\n\nTRAINING, NUTRITION & RECOVERY BY DAY (BeyondStride app):\n'+(bsText||'Not available')+'\n\nEXISTING REVIEW NOTES:\n'+(current||'None');
   const original=btn.innerHTML;btn.disabled=true;btn.innerHTML='&#x23F3; Filling Review...';
-  aiCall(prompt,2400,function(text){
+  aiCall(prompt,4000,function(text){
     try{
       var cleaned=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
       var start=cleaned.indexOf('{'),end=cleaned.lastIndexOf('}');if(start>=0&&end>=start)cleaned=cleaned.slice(start,end+1);
-      var result=JSON.parse(cleaned),map={wins:'revWins',improve:'revImprove',focus:'revFocus',lessons:'revLessons'};
+      var result=aiJsonParse(text),map={wins:'revWins',improve:'revImprove',focus:'revFocus',lessons:'revLessons'};
       Object.keys(map).forEach(function(key){var el=document.getElementById(map[key]);if(el&&result[key]!=null){
         el.value=noTonightOutput(result[key]);el.dispatchEvent(new Event('input'));}});
       if(btn.__auto){saveReview();v26Toast('🗓️ Weekly Review filled and saved automatically');}
@@ -2148,11 +2148,11 @@ function aiFillEntireDayReview(btn){
     +'DAILY JOURNAL:\n'+(journal||'No written journal notes available for today')
     +'\n\nDAILY CHECKS (Wellness, Spiritual, Daily Movement, etc. — green = done, red = not done, partial, N/A, blank = not marked yet):\n'+(checksText||'Not available')+(studyText?'\n\nBIBLE STUDY TODAY (One Year Chronological Bible):\n'+studyText:'')+'\n\nTRAINING, NUTRITION & RECOVERY (BeyondStride app):\n'+(bsText||'Not available')+'\n\nEXISTING REVIEW NOTES:\n'+(current||'None');
   const original=btn.innerHTML;btn.disabled=true;btn.innerHTML='&#x23F3; Filling Review...';
-  aiCall(prompt,2000,function(text){
+  aiCall(prompt,3500,function(text){
     try{
       var cleaned=String(text||'').trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,'');
       var start=cleaned.indexOf('{'),end=cleaned.lastIndexOf('}');if(start>=0&&end>=start)cleaned=cleaned.slice(start,end+1);
-      var result=JSON.parse(cleaned),map={wins:'dayRevWins',improve:'dayRevImprove',focus:'dayRevFocus',lessons:'dayRevLessons'};
+      var result=aiJsonParse(text),map={wins:'dayRevWins',improve:'dayRevImprove',focus:'dayRevFocus',lessons:'dayRevLessons'};
       // The page moved to another day while the AI was writing (midnight rollover, or BeyondStride's Today screen):
       // never put this review — or its red checks — on that other day. An automatic review is saved to its own day.
       if(dk(today)!==revKey){
