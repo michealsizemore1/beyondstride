@@ -65,7 +65,7 @@ open class RunsActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.SEND_SMS), 31)
         }
         WorkoutStore.pushToWatch(this)   // keeps the watch's "today" plan current
-        if (shownOnce) RunUi.afterShown(this) { render() } else { shownOnce = true; render() }
+        if (shownOnce) RunUi.resumeRender(this, 30_000L) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
         todayLife?.start()
         // New BeyondStride build out? (asks GitHub at most every 3 hours)
         Thread {

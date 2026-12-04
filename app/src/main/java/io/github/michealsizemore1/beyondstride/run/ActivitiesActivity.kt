@@ -37,7 +37,7 @@ class ActivitiesActivity : Activity() {
 
     override fun onResume() {
         io.github.michealsizemore1.beyondstride.Theme.load(this, "runsettings")
-        super.onResume(); if (shownOnce) RunUi.afterShown(this) { render() } else { shownOnce = true; render() }
+        super.onResume(); if (shownOnce) RunUi.resumeRender(this) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
         Thread { val a = S.refresh(this); val b = PlanStore.refresh(this); PlanStore.syncWatchIfNeeded(applicationContext); if (a || b) runOnUiThread { if (!isFinishing) render() } }.start()
     }
 

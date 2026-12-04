@@ -63,7 +63,7 @@ class NutritionActivity : Activity() {
 
     override fun onResume() {
         io.github.michealsizemore1.beyondstride.Theme.load(this, "runsettings")
-        super.onResume(); if (shownOnce) RunUi.afterShown(this) { render() } else { shownOnce = true; render() }
+        super.onResume(); if (shownOnce) RunUi.resumeRender(this, 30_000L) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
         Thread { if (NutritionSync.refreshIfStale(this, 30_000L)) runOnUiThread { if (!isFinishing) render() } }.start()
     }
 
