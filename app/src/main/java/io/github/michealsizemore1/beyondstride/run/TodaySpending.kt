@@ -39,6 +39,10 @@ object TodaySpending {
         }
     } catch (e: Exception) { null }
 
+    /** A balance, always with cents ($12,345.67), minus sign when overdrawn. */
+    fun balText(v: Double) = (if (v < 0) "−" else "") + String.format("$%,.2f", Math.abs(v))
+    class Account(val name: String, val type: String, val bal: Double) { val owed get() = type == "credit" || type == "loan" }
+
     fun money(v: Double) = if (v >= 1000) String.format("$%,.0f", v) else String.format("$%,.2f", v)
 
     fun fill(act: Activity, card: LinearLayout) {
@@ -67,7 +71,9 @@ object TodaySpending {
         val m = model(data.first)
         TodayMarkets.addToHeader(head, RunUi.text(ctx, "This week ${money(m.weekTotal)}", GREEN, 13f, true))
         if (closed) {   // Collapsed: today and yesterday on one line.
-            card.addView(RunUi.text(ctx, "Today ${m.amt(m.today)?.let { money(it) } ?: "—"}  ·  Yesterday ${m.amt(m.today.minusDays(1))?.let { money(it) } ?: "—"}", Color.WHITE, 12f, true).apply { setPadding(0, d(6), 0, 0) })
+            val chk = m.accounts.filter { it.type == "checking" }.takeIf { it.isNotEmpty() }?.sumOf { it.bal }
+            card.addView(RunUi.text(ctx, "Today ${m.amt(m.today)?.let { money(it) } ?: "—"}  ·  Yesterday ${m.amt(m.today.minusDays(1))?.let { money(it) } ?: "—"}" +
+                (chk?.let { "  ·  Checking ${balText(it)}" } ?: ""), Color.WHITE, 12f, true).apply { setPadding(0, d(6), 0, 0) })
             return
         }
 
@@ -80,6 +86,19 @@ object TodaySpending {
                 }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
             }
         })
+
+        // 🏦 Account balances (Dec 3 2026): checking and savings first, then cards and loans (what's owed).
+        if (m.accounts.isNotEmpty()) {
+            card.addView(View(ctx).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).apply { topMargin = d(10) })
+            card.addView(RunUi.text(ctx, "🏦 Balances", RunUi.MUTED, 11f, true).apply { setPadding(0, d(8), 0, d(2)) })
+            m.accounts.forEach { a ->
+                card.addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, d(3), 0, d(3))
+                    addView(RunUi.text(ctx, a.name, Color.WHITE, 14f).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    if (a.owed) addView(RunUi.text(ctx, "${money(Math.abs(a.bal))} owed", 0xFFF87171.toInt(), 14f, true).apply { setPadding(d(10), 0, 0, 0) })
+                    else addView(RunUi.text(ctx, balText(a.bal), if (a.bal < 0) 0xFFF87171.toInt() else Color.WHITE, 15f, true).apply { setPadding(d(10), 0, 0, 0) })
+                })
+            }
+        }
 
         // Sunday → Saturday bars.
         card.addView(Bars(ctx, m.weekVals, m.week.indexOf(m.today)) { i -> showDay(act, m, m.week[i]) }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, d(118)).apply { topMargin = d(10) })
@@ -107,6 +126,10 @@ object TodaySpending {
         val tx: JSONObject? = root.optJSONObject("tx")
         /** Monthly totals ("2026-11" → $), last 6 months with this month so far; null with an older M&C Money. */
         val months: JSONObject? = root.optJSONObject("months")
+        /** 🏦 Each account's balance (name, type, balance), checking/savings first; empty with an older M&C Money. */
+        val accounts: List<Account> = root.optJSONArray("accounts")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+            .map { Account(it.optString("n"), it.optString("t"), it.optDouble("b", 0.0)) } }.orEmpty()
+            .sortedBy { when (it.type) { "checking" -> 0; "savings" -> 1; "credit" -> 3; "loan" -> 4; else -> 2 } }
         // Spending can only be added inside M&C Money, and it sends new totals the moment you save, so a day after its
         // last send had nothing added: $0.
         private val lastDay = days.keys().asSequence().maxOrNull() ?: ""
