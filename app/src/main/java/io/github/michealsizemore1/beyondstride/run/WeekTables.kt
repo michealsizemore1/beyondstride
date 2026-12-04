@@ -140,7 +140,7 @@ object WeekTables {
         val view = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         private var off = 0
         init { draw() }
-        private class B { var mi = 0.0; var pace = 0; var paceN = 0; var w = 0.0; var wN = 0; var sec = 0.0 }
+        private class B { var mi = 0.0; var plan = 0.0; var pace = 0; var paceN = 0; var w = 0.0; var wN = 0; var sec = 0.0 }
         private fun fmtT(s: Double): String { val r = Math.round(s).toInt(); val h = r / 3600; val m = (r % 3600) / 60; val ss = r % 60
             return if (h > 0) "${h}h ${m}m ${ss}s" else if (m > 0) "${m}m ${ss}s" else "${ss}s" }
         fun draw() {
@@ -169,13 +169,24 @@ object WeekTables {
             val covered = all.filter { S.num(it, "distance") > 0 }.map { S.str(it, "date").take(10) }.toSet()
             exMiles.forEach { (ds, m) -> if (ds !in covered) { val dt = try { LocalDate.parse(ds) } catch (e: Exception) { return@forEach }
                 periods.forEachIndexed { i, (_, s, e) -> if (!dt.isBefore(s) && !dt.isAfter(e)) bs[i].mi += m } } }
+            // 📅 Scheduled miles from the training plan (Dec 4 2026), shown next to what was run, with the total at the bottom.
+            periods.forEachIndexed { i, (_, s, e) -> var dt = s; while (!dt.isAfter(e)) { bs[i].plan += try { Insights.plannedMiles(Insights.planText(act, dt.toString())) } catch (ex: Exception) { 0.0 }; dt = dt.plusDays(1) } }
+            val anyPlan = bs.any { it.plan > 0 }
             view.addView(nav(act, "", label, Color.WHITE) { s -> off = if (s == 0) 0 else minOf(0, off + s); draw() })
             fun p(x: B) = if (x.paceN > 0) (x.pace / x.paceN).let { "${it / 60}:${String.format(Locale.US, "%02d", it % 60)}" } else "-"
-            val rows = periods.mapIndexed { i, (l, _, _) -> val x = bs[i]
-                l to listOf(cell(Line(if (x.mi > 0) String.format(Locale.US, "%.1f", x.mi) else "-")), cell(Line(p(x))), cell(Line(if (x.wN > 0) "${Math.round(x.w / x.wN)}" else "-")), cell(Line(if (x.sec > 0) fmtT(x.sec) else "-"))) }
-            val t = B(); bs.forEach { x -> t.mi += x.mi; t.pace += x.pace; t.paceN += x.paceN; t.w += x.w; t.wN += x.wN; t.sec += x.sec }
-            view.addView(table(act, listOf("Period" to null, "Miles" to null, "Pace" to null, "Watts" to null, "Time" to null),
-                rows + ("TOTAL/AVG" to listOf(cell(Line(String.format(Locale.US, "%.1f", t.mi))), cell(Line(p(t))), cell(Line(if (t.wN > 0) "${Math.round(t.w / t.wN)}" else "-")), cell(Line(if (t.sec > 0) fmtT(t.sec) else "-"))))))
+            fun f1(v: Double) = if (v > 0) String.format(Locale.US, "%.1f", v) else "-"
+            // Miles run, coloured against the plan once that day/period is over (green = hit it, amber = close, red = short).
+            fun runCell(x: B, ended: Boolean): List<Line> { if (!anyPlan || x.plan <= 0 || !ended) return cell(Line(f1(x.mi)))
+                val r = x.mi / x.plan; return cell(Line(f1(x.mi), if (r >= 0.95) GREEN else if (r >= 0.8) AMBER else RED, true)) }
+            val rows = periods.mapIndexed { i, (l, _, e) -> val x = bs[i]
+                l to (if (anyPlan) listOf(cell(Line(f1(x.plan), RunUi.MUTED))) else emptyList()) + listOf(runCell(x, e.isBefore(today)), cell(Line(p(x))), cell(Line(if (x.wN > 0) "${Math.round(x.w / x.wN)}" else "-")), cell(Line(if (x.sec > 0) fmtT(x.sec) else "-"))) }
+            val t = B(); bs.forEach { x -> t.mi += x.mi; t.plan += x.plan; t.pace += x.pace; t.paceN += x.paceN; t.w += x.w; t.wN += x.wN; t.sec += x.sec }
+            val ended = periods.last().third.isBefore(today)
+            view.addView(table(act, listOf("Period" to null) + (if (anyPlan) listOf("Plan" to null) else emptyList()) + listOf("Run" to null, "Pace" to null, "Watts" to null, "Time" to null),
+                rows + ("TOTAL/AVG" to (if (anyPlan) listOf(cell(Line(f1(t.plan)))) else emptyList()) + listOf(runCell(t, ended), cell(Line(p(t))), cell(Line(if (t.wN > 0) "${Math.round(t.w / t.wN)}" else "-")), cell(Line(if (t.sec > 0) fmtT(t.sec) else "-"))))))
+            if (anyPlan) { val left = Math.max(0.0, t.plan - t.mi)
+                view.addView(RunUi.text(act, "📅 Scheduled ${f1(t.plan)} mi · run ${f1(t.mi)} mi" + (if (t.plan > 0) " (${Math.round(t.mi / t.plan * 100)}%)" else "") +
+                    (if (!ended && left > 0.05) " · ${f1(left)} mi to go" else if (ended && t.mi < t.plan) " · ${f1(left)} mi short" else ""), RunUi.MUTED, 12f).apply { setPadding(d(4), d(6), 0, d(4)) }) }
         }
     }
 
