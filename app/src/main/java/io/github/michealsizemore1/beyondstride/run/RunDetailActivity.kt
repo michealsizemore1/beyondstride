@@ -399,7 +399,7 @@ class RunDetailActivity : Activity() {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER or android.text.InputType.TYPE_NUMBER_FLAG_DECIMAL
             setText(String.format(java.util.Locale.US, "%.2f", cur)); setSelectAllOnFocus(true); hint = "Miles"
         }
-        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(8), dp(20), 0)
+        val box = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; setPadding(RunUi.dp(ctx, 20), RunUi.dp(ctx, 8), RunUi.dp(ctx, 20), 0)
             addView(android.widget.TextView(ctx).apply { text = "Recorded: ${RunMath.miles(run.optDouble("distance"))} mi" +
                 (if (fb > 0) " (GPS for ${RunMath.clock(fb)} after the Stryd dropped)" else "") +
                 ".\nEnter the real distance in miles. Pace, splits, laps and best efforts are worked out again; time, heart rate, power and the map stay as recorded." })
