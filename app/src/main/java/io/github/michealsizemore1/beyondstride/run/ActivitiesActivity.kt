@@ -296,12 +296,12 @@ class ActivitiesActivity : Activity() {
                 (listOf("S", "M", "T", "W", "T", "F", "S", "Wk")).forEach { addView(txt(it, RunUi.MUTED, 11f, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) } })
             var d = start
             while (d <= calMonth.atEndOfMonth()) {
-                val r = row(); var wk = 0.0
+                val r = row(); var wk = 0.0; var wkPlan = 0.0
                 for (i in 0 until 7) {
                     val day = d; val key = day.toString(); val inMonth = day.month == calMonth.month
                     val acts = byDay[key].orEmpty()
                     val done = acts.filter { S.isRun(S.str(it, "type").ifEmpty { "run" }) }.sumOf { S.num(it, "distance") }; wk += done
-                    val pt = planDay(plans, key); val planned = if (pt.isNotEmpty()) Insights.plannedMiles(pt) else 0.0
+                    val pt = planDay(plans, key); val planned = if (pt.isNotEmpty()) Insights.plannedMiles(pt) else 0.0; wkPlan += planned
                     val past = day < today
                     val (txtMi, c) = when {
                         done > 0 && planned > 0 -> String.format(Locale.US, "%.1f", done) to (if (done >= planned * 0.9) GREEN else YELLOW)
@@ -321,10 +321,14 @@ class ActivitiesActivity : Activity() {
                     }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
                     d = d.plusDays(1)
                 }
-                r.addView(txt(if (wk > 0) String.format(Locale.US, "%.1f", wk) else "", 0xFFE67E22.toInt(), 11f, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
+                // Week column (Dec 4 2026): miles run on top, the week's scheduled miles underneath ("of 29").
+                r.addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
+                    addView(txt(if (wk > 0) String.format(Locale.US, "%.1f", wk) else if (wkPlan > 0) "–" else "", 0xFFE67E22.toInt(), 11f, true).apply { gravity = Gravity.CENTER })
+                    if (wkPlan > 0) addView(txt("of " + fmtNum(Math.round(wkPlan * 10) / 10.0), RunUi.MUTED, 10f).apply { gravity = Gravity.CENTER })
+                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { gravity = Gravity.CENTER_VERTICAL })
                 addView(r)
             }
-            addView(txt("Miles run: green = plan met · yellow = short · blue = no plan · ✗ missed · grey = planned. Tap a day.", RunUi.DIM, 10f).apply { setPadding(0, dp(6), 0, 0) })
+            addView(txt("Miles run: green = plan met · yellow = short · blue = no plan · ✗ missed · grey = planned. Wk = miles run, \"of\" = miles scheduled that week. Tap a day.", RunUi.DIM, 10f).apply { setPadding(0, dp(6), 0, 0) })
         })
     }
 
