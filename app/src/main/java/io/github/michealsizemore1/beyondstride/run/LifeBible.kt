@@ -26,7 +26,25 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     private val heroStatus = RunUi.text(act, "", Color.WHITE, 13f)
     private val heroPassages = RunUi.text(act, "", Color.WHITE, 13f)
     private val heroMemory = RunUi.text(act, "", Color.WHITE, 13f)
-    private val heroGo = LifeUi.pill(act, "Start study ›", Color.WHITE, 0xFF4C1D95.toInt(), 14f) { startStudy() }
+    private val heroGo = LifeUi.pill(act, "Start study ›", Color.WHITE, 0xFF4C1D95.toInt(), 14f) { heroDay?.let { openStudy(it) } ?: startStudy() }
+    // ‹ Today · Fri, Dec 4, 2026 › — step back through days with a saved study (like the Daily AI Review).
+    private var heroDay: String? = null            // null = today
+    private var heroDates = listOf<String>()
+    private val heroDayText = RunUi.text(act, "", Color.WHITE, 15f, true).apply { gravity = Gravity.CENTER }
+    private val heroPrev = RunUi.text(act, "‹", 0xFFF2C94C.toInt(), 26f, true).apply { setPadding(d(10), 0, d(14), 0); setOnClickListener { heroStep(-1) } }
+    private val heroNext = RunUi.text(act, "›", 0xFFF2C94C.toInt(), 26f, true).apply { setPadding(d(14), 0, d(10), 0); setOnClickListener { heroStep(1) } }
+    private fun heroStep(dir: Int) {
+        val t = java.time.LocalDate.now().toString(); val d0 = heroDay ?: t
+        val target = if (dir < 0) heroDates.lastOrNull { it < d0 } else (heroDates.firstOrNull { it > d0 && it < t } ?: if (d0 < t) t else null)
+        target ?: return
+        heroDay = if (target == t) null else target; load()
+    }
+    private fun paintHeroDay() {
+        val t = java.time.LocalDate.now().toString(); val d0 = heroDay ?: t
+        heroDayText.text = (if (d0 == t) "Today · " else "") + try { java.time.LocalDate.parse(d0).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", java.util.Locale.US)) } catch (e: Exception) { d0 }
+        heroPrev.alpha = if (heroDates.any { it < d0 }) 1f else 0.3f
+        heroNext.alpha = if (d0 < t) 1f else 0.3f
+    }
     private val heroRow = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     // Cards
     private val boxes = HashMap<String, TextView>(); private val states = HashMap<String, String>()
@@ -63,6 +81,8 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
             background = LifeUi.gradient(0xFF4C1D95.toInt(), 0xFF7C3AED.toInt(), d(14).toFloat()); setPadding(d(16), d(14), d(16), d(14))
             layoutParams = LifeUi.lp(d(8))
             addView(RunUi.text(act, "📖 Daily Bible Study", Color.WHITE, 18f, true))
+            addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, d(6), 0, d(4))
+                addView(heroPrev); addView(heroDayText, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); addView(heroNext) })
             addView(heroStatus.apply { setPadding(0, d(2), 0, 0) }); addView(heroPassages.apply { setPadding(0, d(2), 0, 0) })
             addView(heroGo, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = d(10) })
             addView(RunUi.text(act, "Prayer → Read & listen → Study (SOAP) → Worship → Prayer. Ticks your four checks below as you go.", Color.WHITE, 12f).apply { alpha = 0.9f; setPadding(0, d(8), 0, 0) })
@@ -99,15 +119,34 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     }
 
     fun load() {
+        web.evaluateJavascript("window.bibleStudy&&bibleStudy.nDates?bibleStudy.nDates():'[]'") { r ->
+            heroDates = try { org.json.JSONArray(LifeUi.str(r)).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (e: Exception) { emptyList() }
+            paintHeroDay() }
+        heroDay?.let { day -> fillPast(day) }
         web.evaluateJavascript("window.ccNative&&ccNative.biblePage?JSON.stringify({info:(window.bibleStudy&&bibleStudy.info?bibleStudy.info():null),page:JSON.parse(ccNative.biblePage())}):null") { r ->
             val j = LifeUi.obj(r) ?: return@evaluateJavascript
-            j.optJSONObject("info")?.let { fillHero(it) }
+            if (heroDay == null) j.optJSONObject("info")?.let { fillHero(it) }
             val p = j.optJSONObject("page") ?: return@evaluateJavascript
             p.optJSONObject("checks")?.let { c -> boxes.forEach { (k, b) -> val st = c.optString(k); states[k] = st; LifeUi.paintBox(b, st) } }
             verse.text = p.optString("verse"); LifeUi.setIfIdle(verseField, p.optString("text"))
             fun res(t: TextView, s: String) { t.text = s; t.visibility = if (s.isBlank()) View.GONE else View.VISIBLE }
             res(explain, p.optString("explain")); res(worship, p.optString("worship")); res(prayer, p.optString("prayer"))
         }
+    }
+    /** An earlier day's saved study on the card (from the Journal list): status, passages, Review study, Journal. */
+    private fun fillPast(day: String) = web.evaluateJavascript("(function(){try{return JSON.stringify(bibleStudy.nJournal().filter(function(o){return o.date===${JSONObject.quote(day)};})[0]||null);}catch(e){return '';}})()") { r ->
+        if (heroDay != day) return@evaluateJavascript
+        val o = try { JSONObject(LifeUi.str(r)) } catch (e: Exception) { null }
+        heroStatus.text = android.text.SpannableStringBuilder().apply {
+            val s = if (o?.optBoolean("finished") == true) "✓ Done" else "Started"
+            append(s); setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, s.length, 0)
+            o?.optString("theme")?.takeIf { it.isNotBlank() }?.let { append(" · $it") } }
+        heroPassages.text = o?.optString("ref").orEmpty()
+        heroGo.text = "Review study"
+        heroRow.removeAllViews()
+        heroRow.addView(LifeUi.pill(act, "🗂️ Journal", 0x29FFFFFF, Color.WHITE, 12f) { heroAction("journal") }.apply { setPadding(d(11), d(7), d(11), d(7)) },
+            LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT))
+        paintHeroDay()
     }
     private fun fillHero(b: JSONObject) {
         val st = b.optString("status")
@@ -118,7 +157,7 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
         heroGo.text = when (st) { "done" -> "Review study"; "progress" -> "Continue ›"; else -> "Start study ›" }
         val mem = b.optString("memory"); heroMemory.text = "🧠 Memory verse this week: $mem"; heroMemory.visibility = if (mem.isBlank()) View.GONE else View.VISIBLE
         heroRow.removeAllViews()
-        val btns = mutableListOf<Pair<String, String>>("‹ Past studies" to "past")
+        val btns = mutableListOf<Pair<String, String>>()
         if (b.optString("planType") == "oneyear") { btns += "📅 Day: ${b.optString("day")}" to "day"; btns += "✏️ Fix reading" to "fix" }
         btns += "📚 ${b.optString("planLabel").ifBlank { "Plan" }}" to "plan"; btns += "🗂️ Journal" to "journal"
         btns.chunked(3).forEach { row -> heroRow.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, d(6))
