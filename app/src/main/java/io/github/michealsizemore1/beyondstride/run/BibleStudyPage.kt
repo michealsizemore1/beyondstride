@@ -51,14 +51,15 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
     private var shown = ""                       // the date on screen
     private var dates = listOf<String>()         // days with a saved study
     private val dayText = RunUi.text(act, "", Color.WHITE, 14f, true).apply { gravity = Gravity.CENTER }
-    private val prevArrow = RunUi.text(act, "‹", RunUi.ACCENT, 24f, true).apply { setPadding(d(12), 0, d(12), 0); setOnClickListener { stepDay(-1) } }
-    private val nextArrow = RunUi.text(act, "›", RunUi.ACCENT, 24f, true).apply { setPadding(d(12), 0, d(12), 0); setOnClickListener { stepDay(1) } }
+    private val prevArrow = RunUi.text(act, "‹ Earlier", RunUi.ACCENT, 15f, true).apply { setPadding(d(10), d(8), d(10), d(8)); setOnClickListener { stepDay(-1) } }
+    private val nextArrow = RunUi.text(act, "Later ›", RunUi.ACCENT, 15f, true).apply { setPadding(d(10), d(8), d(10), d(8)); setOnClickListener { stepDay(1) } }
     private fun todayStr() = java.time.LocalDate.now().toString()
     private fun paintDay() {
         val t = todayStr(); val d0 = shown.ifEmpty { t }
         dayText.text = (if (d0 == t) "Today · " else "") + try { java.time.LocalDate.parse(d0).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US)) } catch (e: Exception) { d0 }
-        prevArrow.alpha = if (dates.any { it < d0 }) 1f else 0.25f
-        nextArrow.alpha = if (d0 < t) 1f else 0.25f
+        prevArrow.visibility = if (dates.any { it < d0 }) View.VISIBLE else View.INVISIBLE
+        nextArrow.text = if (dates.any { it > d0 && it < t }) "Later ›" else "Today ›"
+        nextArrow.visibility = if (d0 < t) View.VISIBLE else View.INVISIBLE
     }
     private fun loadDates(done: () -> Unit = {}) = web.evaluateJavascript("window.bibleStudy&&bibleStudy.nDates?bibleStudy.nDates():'[]'") { r ->
         dates = try { JSONArray(unwrap(r ?: "")).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (e: Exception) { emptyList() }; paintDay(); done() }
@@ -68,7 +69,7 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
         val target = if (dir < 0) dates.lastOrNull { it < d0 } else (dates.firstOrNull { it > d0 && it < t } ?: if (d0 < t) t else null)
         target ?: return
         stopReading()
-        open(if (target == t) null else target) { }
+        open(if (target == t) null else target) { r -> if (r != "ok") android.widget.Toast.makeText(act, if (r == "nokey") "Add your AI key to open studies" else "Couldn't open that study", android.widget.Toast.LENGTH_SHORT).show() }
     }
     private var sig = ""
     private var state: JSONObject? = null

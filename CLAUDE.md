@@ -44,6 +44,7 @@ Read this before you change anything. These are the owner's standing decisions.
 ## AI (Dec 3 2026)
 - The 5.5 models think before answering unless told not to, and that thinking counts against `max_tokens` (it caused blank Coach answers and unreadable Day Reviews). Every request sets `thinking`: Haiku 5.5 `disabled`, Sonnet 5.5 `between_tools` (it rejects `disabled`); Opus 5.5 always thinks (give it room). Kotlin: `AiFood.withThinking`; Life tab JS: `aiPrep` in daily-planner-storage-qol.js (also applied to direct `fetch` calls by a wrapper that joins text blocks). An empty answer is an error, never a blank reply; blank Coach turns are dropped.
 - 🤖 AI check (Settings → System health, `AiCheck.kt`): each AI call records ok/error (app: `AiFood.tracked`; Life tab: `BSNative.aiResult`), shown as two health lines; "Test AI now" asks Haiku, Sonnet and the Life tab's AI a tiny question. Never stores the key or the text.
+- Life → Bible: "‹ Past studies" on the Daily Bible Study card opens the latest earlier saved study; the study screen has "‹ Earlier" / "Later ›" (Today ›) to step through saved days (`bibleStudy.nDates`).
 - Life tab: 🧹 Clear on the Daily AI Review; calendar events can be moved to another day (📅 date in the edit dialog); Wellness shows today's single cuff readings under BP (`BpImport.readings`).
 
 ## Spending card (Dec 3 2026)

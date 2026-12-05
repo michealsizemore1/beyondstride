@@ -118,7 +118,7 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
         heroGo.text = when (st) { "done" -> "Review study"; "progress" -> "Continue ›"; else -> "Start study ›" }
         val mem = b.optString("memory"); heroMemory.text = "🧠 Memory verse this week: $mem"; heroMemory.visibility = if (mem.isBlank()) View.GONE else View.VISIBLE
         heroRow.removeAllViews()
-        val btns = mutableListOf<Pair<String, String>>()
+        val btns = mutableListOf<Pair<String, String>>("‹ Past studies" to "past")
         if (b.optString("planType") == "oneyear") { btns += "📅 Day: ${b.optString("day")}" to "day"; btns += "✏️ Fix reading" to "fix" }
         btns += "📚 ${b.optString("planLabel").ifBlank { "Plan" }}" to "plan"; btns += "🗂️ Journal" to "journal"
         btns.chunked(3).forEach { row -> heroRow.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, d(6))
@@ -130,7 +130,13 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     private fun msg(m: String) = android.app.AlertDialog.Builder(act).setMessage(m).setPositiveButton("OK", null).show()
     private fun bs(call: String, done: (String) -> Unit) = web.evaluateJavascript("(function(){try{var r=bibleStudy.$call;return typeof r==='string'?r:JSON.stringify(r);}catch(e){return '';}})()") { done(LifeUi.str(it)) }
     private fun after(r: String) { if (r == "ok") load() else if (r.isNotBlank()) msg(r) }
-    private fun heroAction(a: String) = bs("nCard()") { r ->
+    /** ‹ Past studies: opens the most recent earlier day's saved study; ‹ › on the study screen step through the rest. */
+    private fun pastStudy() = web.evaluateJavascript("window.bibleStudy&&bibleStudy.nDates?bibleStudy.nDates():'[]'") { r ->
+        val t = java.time.LocalDate.now().toString()
+        val last = try { org.json.JSONArray(LifeUi.str(r)).let { a -> (0 until a.length()).map { a.getString(it) } }.filter { it < t }.maxOrNull() } catch (e: Exception) { null }
+        if (last == null) msg("No earlier Bible studies saved yet.") else openStudy(last)
+    }
+    private fun heroAction(a: String) = if (a == "past") pastStudy() else bs("nCard()") { r ->
         val c = try { JSONObject(r) } catch (e: Exception) { msg("The Bible Study isn't ready yet — try again in a moment."); return@bs }
         when (a) {
             "day" -> {
