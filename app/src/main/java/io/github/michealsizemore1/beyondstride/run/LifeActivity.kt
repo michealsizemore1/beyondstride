@@ -350,6 +350,7 @@ class LifeActivity : Activity() {
                 if (tries == 0) LifeDaily.all(this, viewDate ?: java.time.LocalDate.now().toString())?.let { n -> focusCard?.fill(n); checksCard?.fill(n); bibleChecks?.fill(n) } ?: focusCard?.loading()
                 if (tries++ < 60) ui.postDelayed(reload, 700) ; return@evaluateJavascript }
             LifeDaily.check(this, viewDate ?: java.time.LocalDate.now().toString(), json)
+            LifeWellnessData.check(this, json)
             LifeReviewData.check(this, web)
             LifeCalendarData.check(this, web)
             tries = 0; CcEngine.ready(this@LifeActivity); focusCard?.fill(json); if (page == 0) calendar?.load(); scheduleCard?.fill(json); checksCard?.fill(json); bibleChecks?.fill(json); meditCard?.fill(json); wellCard?.fill(json); bibleCard?.fill(json); libCard?.fill(json); if (page == 6 && section == "habits2") habitsCard?.load(); if (page == 6 && section == "bible") lifeBible?.load(); if (page == 6 && section == "library") lifeLibrary?.load(); medHeader?.fill(json); reviewCard?.fill(json); journalCard?.fill(json); weekCard?.fill(json)
