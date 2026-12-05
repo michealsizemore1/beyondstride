@@ -41,7 +41,7 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
     fun load() {
         web.evaluateJavascript("window.ccNative&&ccNative.habitsPage?ccNative.habitsPage($off):null") { r ->
             val j = try { (JSONTokener(r).nextValue() as? String)?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-            data = j; draw()
+            data = j; draw(); LifeHabitsData.check(act, off, j)
         }
     }
     private fun act(js: String) = web.evaluateJavascript("window.ccNative&&$js") { load(); changed() }

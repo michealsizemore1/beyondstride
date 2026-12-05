@@ -71,6 +71,8 @@ object SysHealth {
                 fix = "Open the Life tab once; it checks the copy every 10 minutes while open."),
             Check("🌱", "Daily read from BeyondStride's copy" + LifeDaily.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeDaily.lastOk(ctx), 24.0 * 3, false,
                 fix = "Open Life → Daily; each load compares it with the Command Center.", failing = LifeDaily.failing(ctx)),
+            Check("🌱", "Habits from BeyondStride's copy" + LifeHabitsData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeHabitsData.lastOk(ctx), 24.0 * 7, false,
+                fix = "Open Life → 🌱 Habits; each load compares it with the Command Center.", failing = LifeHabitsData.failing(ctx)),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
                 AiCheck.lastErr(ctx, "life").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "life")))
         // Your other apps: when each last shared its numbers (only if installed).
