@@ -67,6 +67,8 @@ object SysHealth {
             // 🤖 AI: red when the most recent call failed (the error is shown as the fix line).
             Check("🤖", "AI · Coach, Day Review, food", AiCheck.lastOk(ctx, "app"), 24.0 * 14, false, if (!AiFood.hasKey(ctx)) "No key" else null,
                 AiCheck.lastErr(ctx, "app").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "app")),
+            Check("🌱", "Life data copy (BeyondStride's own)" + LifeStore.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeStore.lastOk(ctx), 24.0 * 3, false,
+                fix = "Open the Life tab once; it checks the copy every 10 minutes while open."),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
                 AiCheck.lastErr(ctx, "life").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "life")))
         // Your other apps: when each last shared its numbers (only if installed).

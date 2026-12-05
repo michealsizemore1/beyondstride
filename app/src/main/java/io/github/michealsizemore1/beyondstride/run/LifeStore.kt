@@ -1,0 +1,92 @@
+package io.github.michealsizemore1.beyondstride.run
+
+import android.app.Activity
+import android.content.Context
+import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.util.concurrent.Executors
+
+/**
+ * 🌱 BeyondStride's own copy of the Life data — stage 1 of making the Life tab independent of the Command Center code
+ * (owner's request, Dec 4 2026: "start the process, but don't remove anything yet").
+ *
+ * The Command Center (assets/cc, running hidden behind the Life tab) is still the one in charge: it keeps its data in its
+ * own storage and nothing about that changes. assets/life/life-mirror.js listens to every save it makes and sends it here;
+ * this keeps the same items as files on the phone (files/life_data, one file per item + index.json of length:hash).
+ * [sync] compares both sides by length+hash and re-copies anything missing or different, and drops items the Command
+ * Center no longer has, so the copy always matches. Never the AI key or secrets (same rule as the Life backup).
+ * Later stages will read from here instead of the Command Center, one area at a time.
+ */
+object LifeStore {
+    private val ex = Executors.newSingleThreadExecutor()
+    @Volatile private var index: MutableMap<String, String>? = null
+    private fun dir(ctx: Context) = File(ctx.applicationContext.filesDir, "life_data").apply { mkdirs() }
+    private fun idxFile(ctx: Context) = File(dir(ctx), "index.json")
+    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifestore", 0)
+    private fun name(k: String) = java.security.MessageDigest.getInstance("SHA-1").digest(k.toByteArray()).joinToString("") { "%02x".format(it) }
+    /** Same as the page's: length + Java/JS string hash (UTF-16), so both sides compare exactly. */
+    fun hc(s: String) = "${s.length}:${s.hashCode()}"
+
+    private fun idx(ctx: Context): MutableMap<String, String> = index ?: synchronized(this) {
+        index ?: (try { JSONObject(idxFile(ctx).readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap() } } catch (e: Exception) { HashMap() })
+            .also { index = it }
+    }
+    private fun saveIdx(ctx: Context) {
+        val tmp = File(dir(ctx), "index.json.tmp")
+        try { tmp.writeText(JSONObject(idx(ctx) as Map<*, *>).toString()); tmp.renameTo(idxFile(ctx)) } catch (e: Exception) { }
+    }
+    private fun write(ctx: Context, k: String, v: String?) {
+        val f = File(dir(ctx), name(k))
+        if (v == null) { f.delete(); idx(ctx).remove(k); return }
+        val tmp = File(dir(ctx), name(k) + ".tmp")
+        tmp.writeText(v); tmp.renameTo(f); idx(ctx)[k] = hc(v)
+    }
+
+    // ── From the page (BSNative) ──
+    fun put(ctx: Context, json: String) = ex.execute {
+        try { val o = JSONObject(json); o.keys().forEach { k -> write(ctx, k, if (o.isNull(k)) null else o.getString(k)) }; saveIdx(ctx)
+            p(ctx).edit().putLong("put", System.currentTimeMillis()).apply() } catch (e: Exception) { }
+    }
+    private var bigKey: String? = null; private val big = StringBuilder()
+    fun bigStart(k: String) = synchronized(big) { bigKey = k; big.setLength(0) }
+    fun bigPart(s: String) = synchronized(big) { big.append(s) }
+    fun bigEnd(ctx: Context, hash: String) { val (k, v) = synchronized(big) { (bigKey to big.toString()).also { bigKey = null; big.setLength(0) } }
+        if (k == null || hc(v) != hash) return   // a broken transfer: the next check copies it again
+        ex.execute { try { write(ctx, k, v); saveIdx(ctx) } catch (e: Exception) { } } }
+
+    // ── Reading (for later stages) ──
+    fun get(ctx: Context, k: String): String? = try { File(dir(ctx), name(k)).takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
+    fun keys(ctx: Context): Set<String> = idx(ctx).keys.toSet()
+    fun count(ctx: Context) = idx(ctx).size
+    fun bytes(ctx: Context) = dir(ctx).listFiles()?.sumOf { it.length() } ?: 0L
+    /** When the last check found both sides matching (or fixed them). */
+    fun lastOk(ctx: Context) = p(ctx).getLong("ok", 0L)
+    fun lastInfo(ctx: Context) = p(ctx).getString("info", "") ?: ""
+
+    // ── Hooking up and checking ──
+    private var syncAt = 0L
+    /** Installs the listener in the Command Center page (once per page load) and checks the copy (at most every 10 min unless [force]). */
+    fun sync(act: Activity, web: WebView, force: Boolean = false, done: (String) -> Unit = {}) {
+        val now = System.currentTimeMillis(); if (!force && now - syncAt < 10 * 60_000L) return; syncAt = now
+        val app = act.applicationContext
+        val js = try { act.assets.open("life/life-mirror.js").bufferedReader().readText() } catch (e: Exception) { return }
+        web.evaluateJavascript(js) { r ->
+            if (r?.contains("ok") != true && r?.contains("already") != true) { done("not ready"); return@evaluateJavascript }
+            web.evaluateJavascript("window.__bsmManifest?__bsmManifest():''") { mr ->
+                val m = try { JSONObject(LifeUi.str(mr)) } catch (e: Exception) { null } ?: run { done("no answer"); return@evaluateJavascript }
+                ex.execute {
+                    val have = idx(app)
+                    val need = JSONArray(); m.keys().forEach { k -> if (have[k] != m.getString(k)) need.put(k) }
+                    val gone = have.keys.filter { !m.has(it) }
+                    gone.forEach { write(app, it, null) }; if (gone.isNotEmpty()) saveIdx(app)
+                    val info = "${m.length()} items" + (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")
+                    p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info).apply()
+                    if (need.length() > 0) web.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
+                    web.post { done(info) }
+                }
+            }
+        }
+    }
+}

@@ -76,6 +76,11 @@ object CcEngine {
                     @JavascriptInterface fun upcoming(json: String) { val app = context.applicationContext; TodayCalendar.save(app, json) }
                     // 🤖 Each Life-tab AI call's result, for System health → AI check (never the key or the text).
                     @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) }
+                    // 🌱 BeyondStride's own copy of the Life data (LifeStore, assets/life/life-mirror.js).
+                    @JavascriptInterface fun lsPut(json: String) { LifeStore.put(context.applicationContext, json) }
+                    @JavascriptInterface fun lsBigStart(k: String) { LifeStore.bigStart(k) }
+                    @JavascriptInterface fun lsBigPart(s: String) { LifeStore.bigPart(s) }
+                    @JavascriptInterface fun lsBigEnd(h: String) { LifeStore.bigEnd(context.applicationContext, h) }
                 }, "BSNative")
             }.also { web = it }
         }
@@ -205,6 +210,7 @@ object CcEngine {
 
     fun ready(act: Activity) {
         checkStorage(act)
+        web?.let { LifeStore.sync(act, it) }
         flushMeditation(act.applicationContext)
         LifeReviewUpgrade.check(act)
         if (!lp(act).getBoolean("pending", false)) return
