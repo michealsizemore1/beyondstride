@@ -30,6 +30,7 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     // ‹ Today · Fri, Dec 4, 2026 › — step back through days with a saved study (like the Daily AI Review).
     private var heroDay: String? = null            // null = today
     private var heroDates = listOf<String>()
+    private var ccDates: List<String>? = null
     private val heroDayText = RunUi.text(act, "", Color.WHITE, 15f, true).apply { gravity = Gravity.CENTER }
     private val heroPrev = RunUi.text(act, "‹", 0xFFF2C94C.toInt(), 26f, true).apply { setPadding(d(10), 0, d(14), 0); setOnClickListener { heroStep(-1) } }
     private val heroNext = RunUi.text(act, "›", 0xFFF2C94C.toInt(), 26f, true).apply { setPadding(d(14), 0, d(10), 0); setOnClickListener { heroStep(1) } }
@@ -121,11 +122,12 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     fun load() {
         web.evaluateJavascript("window.bibleStudy&&bibleStudy.nDates?bibleStudy.nDates():'[]'") { r ->
             heroDates = try { org.json.JSONArray(LifeUi.str(r)).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (e: Exception) { emptyList() }
-            paintHeroDay() }
+            paintHeroDay(); ccDates = heroDates }
         heroDay?.let { day -> fillPast(day) }
         web.evaluateJavascript("window.ccNative&&ccNative.biblePage?JSON.stringify({info:(window.bibleStudy&&bibleStudy.info?bibleStudy.info():null),page:JSON.parse(ccNative.biblePage())}):null") { r ->
             val j = LifeUi.obj(r) ?: return@evaluateJavascript
             if (heroDay == null) j.optJSONObject("info")?.let { fillHero(it) }
+            LifeBibleData.check(act, j, ccDates)
             val p = j.optJSONObject("page") ?: return@evaluateJavascript
             p.optJSONObject("checks")?.let { c -> boxes.forEach { (k, b) -> val st = c.optString(k); states[k] = st; LifeUi.paintBox(b, st) } }
             verse.text = p.optString("verse"); LifeUi.setIfIdle(verseField, p.optString("text"))
