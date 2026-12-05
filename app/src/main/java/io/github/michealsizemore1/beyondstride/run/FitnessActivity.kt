@@ -40,7 +40,7 @@ class FitnessActivity : Activity() {
     companion object {
         data class DecP(val start: Long, val pct: Double, val quality: Boolean)
         private val I = io.github.michealsizemore1.beyondstride.Insights
-        fun runs(ctx: android.content.Context) = PhoneRuns.list(ctx).take(200).mapNotNull { PhoneRuns.read(it) }
+        fun runs(ctx: android.content.Context) = PhoneRuns.list(ctx).take(200).mapNotNull { PhoneRuns.light(ctx, it) }
         fun sig(ctx: android.content.Context) = RunUi.runsSig(ctx) + "|" + RunSettings.hrMax(ctx) + "|" + RunSettings.hrRest(ctx) + "|" + RunSettings.cp(ctx) + "|" + java.time.LocalDate.now()
         fun z2t(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.z2t", s) { I.z2Trend(runs, RunSettings.hrMax(ctx), RunSettings.hrRest(ctx)) }
         fun dec(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.dec", s) { val now = System.currentTimeMillis(); val D = io.github.michealsizemore1.beyondstride.Decoupling
@@ -60,7 +60,7 @@ class FitnessActivity : Activity() {
         /** True when everything for the current runs is already worked out. */
         fun warm(ctx: android.content.Context) = try { RunUi.memoHas("fit.decAll", sig(ctx)) } catch (e: Exception) { false }
         /** Works everything out in the background (from Today, and on the first Fitness visit). */
-        fun prewarm(ctx: android.content.Context) { try { val r = runs(ctx); val s = sig(ctx); z2t(ctx, r, s); dec(r, s); cp(ctx, r, s); rec(r, s); load(r, s); z2(ctx, r, s); decAll(r, s) } catch (e: Exception) { } }
+        @Synchronized fun prewarm(ctx: android.content.Context) { try { val r = runs(ctx); val s = sig(ctx); z2t(ctx, r, s); dec(r, s); cp(ctx, r, s); rec(r, s); load(r, s); z2(ctx, r, s); decAll(r, s) } catch (e: Exception) { } }
     }
 
     private val panels = HashSet<String>()
