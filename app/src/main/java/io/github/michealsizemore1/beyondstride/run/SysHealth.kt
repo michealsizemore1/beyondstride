@@ -79,6 +79,8 @@ object SysHealth {
                 fix = "Open the Life tab; it compares the reviews every 10 minutes while open.", failing = LifeReviewData.failing(ctx)),
             Check("🌱", "Calendar from BeyondStride's copy" + LifeCalendarData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeCalendarData.lastOk(ctx), 24.0 * 3, false,
                 fix = "Open the Life tab; it compares the calendar every 10 minutes while open.", failing = LifeCalendarData.failing(ctx)),
+            Check("🌱", "Library from BeyondStride's copy" + LifeLibraryData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeLibraryData.lastOk(ctx), 24.0 * 7, false,
+                fix = "Open Life → 📚 Library; each load compares it with the Command Center.", failing = LifeLibraryData.failing(ctx)),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
                 AiCheck.lastErr(ctx, "life").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "life")))
         // Your other apps: when each last shared its numbers (only if installed).

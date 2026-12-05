@@ -55,6 +55,7 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
         if (fresh) web.evaluateJavascript("window.ccNative&&ccNative.bookCoversReset&&ccNative.bookCoversReset()", null)
         web.evaluateJavascript("window.ccNative&&ccNative.libraryPage?ccNative.libraryPage(${JSONObject.quote(sort)}):null") { r ->
             data = LifeUi.obj(r) ?: return@evaluateJavascript
+            data?.let { LifeLibraryData.check(act, sort, it) }
             if (listOf(what, time, pBook, pAuthor, pHours, pMins, pStart, pEnd).any { it.hasFocus() }) return@evaluateJavascript   // don't pull the field out from under the keyboard
             draw(); loadCovers(3)
             if (fresh) checkCovers()
