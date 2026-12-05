@@ -28,6 +28,9 @@ object LifeStore {
     private fun name(k: String) = java.security.MessageDigest.getInstance("SHA-1").digest(k.toByteArray()).joinToString("") { "%02x".format(it) }
     /** Same as the page's: length + Java/JS string hash (UTF-16), so both sides compare exactly. */
     fun hc(s: String) = "${s.length}:${s.hashCode()}"
+    /** Items from the picture/file and journal stores (IndexedDB) start with this; their value is JSON [key, value]. */
+    const val IDB = "\u0001idb|"
+    @Volatile private var webRef: java.lang.ref.WeakReference<WebView>? = null
 
     private fun idx(ctx: Context): MutableMap<String, String> = index ?: synchronized(this) {
         index ?: (try { JSONObject(idxFile(ctx).readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap() } } catch (e: Exception) { HashMap() })
@@ -58,19 +61,35 @@ object LifeStore {
 
     // ── Reading (for later stages) ──
     fun get(ctx: Context, k: String): String? = try { File(dir(ctx), name(k)).takeIf { it.exists() }?.readText() } catch (e: Exception) { null }
-    fun keys(ctx: Context): Set<String> = idx(ctx).keys.toSet()
-    fun count(ctx: Context) = idx(ctx).size
+    fun keys(ctx: Context): Set<String> = idx(ctx).keys.filter { !it.startsWith(IDB) }.toSet()
+    /** Records of one IndexedDB store: key (as JSON) → the record's JSON [key, value]. */
+    fun idbKeys(ctx: Context, db: String, store: String): List<String> = "$IDB$db|$store|".let { pre -> idx(ctx).keys.filter { it.startsWith(pre) }.map { it.removePrefix(pre) } }
+    fun count(ctx: Context) = idx(ctx).keys.count { !it.startsWith(IDB) }
+    fun idbCount(ctx: Context) = idx(ctx).keys.count { it.startsWith(IDB) }
     fun bytes(ctx: Context) = dir(ctx).listFiles()?.sumOf { it.length() } ?: 0L
     /** When the last check found both sides matching (or fixed them). */
     fun lastOk(ctx: Context) = p(ctx).getLong("ok", 0L)
-    fun lastInfo(ctx: Context) = p(ctx).getString("info", "") ?: ""
+    fun lastInfo(ctx: Context) = listOf(p(ctx).getString("info", "") ?: "", p(ctx).getString("idbinfo", "") ?: "").filter { it.isNotBlank() }.joinToString(" · ")
+
+    /** The page's list of IndexedDB records (key → length:hash): drop what's gone, ask for what's new or changed. */
+    fun idbManifest(ctx: Context, json: String) = ex.execute {
+        val m = try { JSONObject(json) } catch (e: Exception) { p(ctx).edit().putString("idbinfo", "files: " + json.take(80)).apply(); return@execute }
+        val have = idx(ctx)
+        val need = JSONArray(); m.keys().forEach { k -> if (have[k] != m.getString(k)) need.put(k) }
+        val gone = have.keys.filter { it.startsWith(IDB) && !m.has(it) }
+        gone.forEach { write(ctx, it, null) }; if (gone.isNotEmpty()) saveIdx(ctx)
+        p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putString("idbinfo", "${m.length()} journal/picture/file records" +
+            (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")).apply()
+        val w = webRef?.get() ?: return@execute
+        w.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
+    }
 
     // ── Hooking up and checking ──
     private var syncAt = 0L
     /** Installs the listener in the Command Center page (once per page load) and checks the copy (at most every 10 min unless [force]). */
     fun sync(act: Activity, web: WebView, force: Boolean = false, done: (String) -> Unit = {}) {
         val now = System.currentTimeMillis(); if (!force && now - syncAt < 10 * 60_000L) return; syncAt = now
-        val app = act.applicationContext
+        val app = act.applicationContext; webRef = java.lang.ref.WeakReference(web)
         val js = try { act.assets.open("life/life-mirror.js").bufferedReader().readText() } catch (e: Exception) { return }
         web.evaluateJavascript(js) { r ->
             if (r?.contains("ok") != true && r?.contains("already") != true) { done("not ready"); return@evaluateJavascript }
@@ -79,12 +98,15 @@ object LifeStore {
                 ex.execute {
                     val have = idx(app)
                     val need = JSONArray(); m.keys().forEach { k -> if (have[k] != m.getString(k)) need.put(k) }
-                    val gone = have.keys.filter { !m.has(it) }
+                    val gone = have.keys.filter { !it.startsWith(IDB) && !m.has(it) }
                     gone.forEach { write(app, it, null) }; if (gone.isNotEmpty()) saveIdx(app)
                     val info = "${m.length()} items" + (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")
                     p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info).apply()
                     if (need.length() > 0) web.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
                     web.post { done(info) }
+                    // Then the picture/file and journal stores (heavier: at most every 30 minutes).
+                    if (force || now - p(app).getLong("idbAsk", 0L) > 30 * 60_000L) { p(app).edit().putLong("idbAsk", now).apply()
+                        web.post { web.evaluateJavascript("window.__bsmIdb?__bsmIdb():''", null) } }
                 }
             }
         }

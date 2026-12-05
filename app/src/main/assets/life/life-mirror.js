@@ -28,6 +28,31 @@
   // For the check: every key with its length and hash; BeyondStride asks again for any that differ.
   window.__bsmManifest=function(){var m={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(safe(k))m[k]=hc(localStorage.getItem(k)||'');}return JSON.stringify(m);};
   window.__bsmSend=function(keys){var o={};JSON.parse(keys).forEach(function(k){if(safe(k))o[k]=localStorage.getItem(k);});send(o);return 'ok';};
+  // ── Stage 1b: the picture/file and journal stores (IndexedDB). Read only: a store that doesn't exist yet is never created. ──
+  // Each record becomes one item "\u0001idb|<db>|<store>|<key as JSON>" whose value is JSON [key, value]; pictures kept as
+  // Blobs are turned into data: links ({__blob:type,data}). BeyondStride compares by length+hash and asks only for the rest.
+  var IDBS=['my_life_command_center_large_storage','BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'];
+  var idbCache=null;
+  function blob2(b){return new Promise(function(res){try{var fr=new FileReader();fr.onload=function(){res({__blob:b.type||'',data:fr.result});};fr.onerror=function(){res(null);};fr.readAsDataURL(b);}catch(e){res(null);}});}
+  async function plain(v){
+    if(typeof Blob!=='undefined'&&v instanceof Blob)return await blob2(v);
+    if(v&&typeof v==='object'&&!Array.isArray(v)){var o={},ks=Object.keys(v);for(var i=0;i<ks.length;i++){var x=v[ks[i]];o[ks[i]]=(typeof Blob!=='undefined'&&x instanceof Blob)?await blob2(x):x;}return o;}
+    return v;}
+  function dump(name){return new Promise(function(res0){var fin=false,res=function(v){if(!fin){fin=true;res0(v);}};setTimeout(function(){res(null);},8000);var made=false,r;
+    try{r=indexedDB.open(name);}catch(e){res(null);return;}
+    r.onupgradeneeded=function(){made=true;try{r.transaction.abort();}catch(e){}};r.onerror=function(){res(null);};
+    r.onsuccess=function(){var db=r.result,out={};if(made){db.close();res(null);return;}var names=[].slice.call(db.objectStoreNames);if(!names.length){db.close();res(null);return;}
+      var left=names.length;names.forEach(function(st){var rows=[],tx;try{tx=db.transaction(st,'readonly');}catch(e){if(--left===0){db.close();res(out);}return;}
+        var c=tx.objectStore(st).openCursor();c.onsuccess=function(){var cur=c.result;if(cur){rows.push([cur.key,cur.value]);cur.continue();}else{out[st]=rows;if(--left===0){db.close();res(out);}}};
+        c.onerror=function(){if(--left===0){db.close();res(out);}};});};});}
+  window.__bsmIdb=function(){(async function(){try{
+    var m={},cache={};
+    for(var j=0;j<IDBS.length;j++){var d=await dump(IDBS[j]);if(!d)continue;
+      for(var st in d){for(var i=0;i<d[st].length;i++){var kv=d[st][i],k='\u0001idb|'+IDBS[j]+'|'+st+'|'+JSON.stringify(kv[0]);
+        var v=JSON.stringify([kv[0],await plain(kv[1])]);cache[k]=v;m[k]=hc(v);}}}
+    idbCache=cache;BSNative.lsIdbManifest(JSON.stringify(m));
+  }catch(e){try{BSNative.lsIdbManifest('error: '+e);}catch(x){}}})();return 'started';};
+  window.__bsmIdbSend=function(keys){var o={};if(idbCache)JSON.parse(keys).forEach(function(k){if(k in idbCache)o[k]=idbCache[k];});idbCache=null;send(o);return 'ok';};
   window.addEventListener('pagehide',function(){if(t){clearTimeout(t);flush();}});
   document.addEventListener('visibilitychange',function(){if(document.hidden&&t){clearTimeout(t);flush();}});
   return 'ok';
