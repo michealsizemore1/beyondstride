@@ -163,7 +163,8 @@ class AppsActivity : Activity() {
     private val APP_GROUPS = listOf(
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
         "❤️ Health" to listOf("com.sizemore.health"),
-        "💪 Fitness" to listOf("com.sizemore.strength", "com.sizemore.runstudio"),
+        "💪 Fitness" to listOf("com.sizemore.strength"),
+        "🎬 Creator" to listOf("com.sizemore.runstudio"),
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.pets"),
         "🙏 Spirituality" to listOf("com.sizemore.chronicle", "com.sizemore.hiddenword"),
