@@ -67,6 +67,7 @@
         <package android:name="com.sizemore.skypacer" />
         <package android:name="com.sizemore.strength" />
         <package android:name="com.sizemore.droneacademy" />
+        <package android:name="com.sizemore.guitar" />
         <package android:name="com.sizemore.trivia" />
         <package android:name="com.sizemore.runstudio" />
         <package android:name="com.sizemore.words" />
