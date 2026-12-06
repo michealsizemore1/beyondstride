@@ -165,7 +165,8 @@ class AppsActivity : Activity() {
         "❤️ Health" to listOf("com.sizemore.health"),
         "💪 Fitness" to listOf("com.sizemore.strength", "com.sizemore.runstudio"),
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
-        "🏠 Home & Hobbies" to listOf("com.sizemore.droneacademy", "com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.spanish", "com.sizemore.range", "com.sizemore.pets"),
+        "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.pets"),
+        "🎓 Training" to listOf("com.sizemore.spanish", "com.sizemore.droneacademy", "com.sizemore.range"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
     /** Your other apps (package, name, fallback icon). Listed in the manifest's <queries> so Android lets us open them. */
