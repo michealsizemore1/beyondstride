@@ -292,6 +292,18 @@ ${context(ctx, question)}"""
     }
 
     /** Sends the conversation plus the new question; returns the answer. [hidden] = extra facts sent with it but not shown. Call off the main thread. */
+    /** 📌 Coach notes on a run (Dec 5 2026): a question you asked Coach AI and its answer, saved onto the activity you pick
+     *  ("coachNotes" = JSON array string of {q, a, at}), shown in Activities under that run. Newest last. */
+    fun coachNotes(a: JSONObject): List<JSONObject> = try { org.json.JSONArray(S.str(a, "coachNotes").ifEmpty { "[]" }).let { x -> (0 until x.length()).mapNotNull { x.optJSONObject(it) } } } catch (e: Exception) { emptyList() }
+    fun addCoachNote(ctx: Context, run: JSONObject, q: String, ans: String) {
+        val list = org.json.JSONArray(coachNotes(run).map { it }); list.put(JSONObject().put("q", q.take(2000)).put("a", ans.take(8000)).put("at", System.currentTimeMillis()))
+        S.save(ctx, JSONObject().put("id", run.get("id")).put("coachNotes", list.toString()))
+    }
+    fun removeCoachNote(ctx: Context, run: JSONObject, at: Long) {
+        val left = coachNotes(run).filter { it.optLong("at") != at }
+        if (left.isEmpty()) S.save(ctx, JSONObject().put("id", run.get("id")), listOf("coachNotes"))
+        else S.save(ctx, JSONObject().put("id", run.get("id")).put("coachNotes", org.json.JSONArray(left).toString()))
+    }
     /** Saves a Fuel AI answer onto the run (the longest one that day) so it shows in Activities. Returns the run's title, or null if there was no run. */
     fun attachFuel(ctx: Context, runDate: String, nutrDate: String, text: String): String? {
         val run = runs(ctx).filter { S.str(it, "date").take(10) == runDate }.maxByOrNull { S.num(it, "distance") } ?: return null

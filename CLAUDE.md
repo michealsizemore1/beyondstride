@@ -38,6 +38,8 @@ Read this before you change anything. These are the owner's standing decisions.
 
 - Fitness → Activities → Weekly/Monthly/Yearly mileage tables have a **Plan** column (scheduled miles from the training plan via `Insights.plannedMiles(planText)`), the Run column coloured against it once the period ends, and a "📅 Scheduled X mi · run Y mi" line under the TOTAL row (WeekTables `mileageSections`). The Activities calendar's Wk column shows miles run and "of N" scheduled for each week.
 
+- 📌 Coach notes (Dec 5 2026): under each Coach AI answer, "📌 Save to a run" picks one of the last 40 runs and saves the question + answer onto that activity (`coachNotes` = JSON array string of {q,a,at}, `CoachAi.addCoachNote/removeCoachNote`); Activities shows them as 💬 Coach AI boxes under the run (tap = full answer, Remove).
+
 ## Speed (Dec 4 2026)
 - Tab switches no longer rebuild the screen every time: Today/Fitness/Activities/Nutrition use `RunUi.resumeRender` (redraw only if `RunUi.dataSig` changed — activities, runs, plan, date, settings — or it's been 30–45 s; background syncs still call render()). Fitness reads 200 runs (not all) and keeps its heavy per-second results (Zone 2, CP, PBs, decoupling) in `RunUi.memo(key, runsSig…)` until a run or setting changes. New screens that re-render on resume should use `resumeRender` + `drawn`. Fitness's heavy numbers live in `FitnessActivity.Companion` (z2t, dec, cp, rec, load, z2, decAll); Today warms them in the background (`prewarm`) and a first Fitness visit shows a light loading page while they finish. Fitness reads `PhoneRuns.light()` copies (no samples/track/rr/logs; z2, bests, mmp, decoupling filled in), saved in files/runs_light and rebuilt when the run or HR settings change.
 

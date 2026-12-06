@@ -126,7 +126,13 @@ class CoachActivity : Activity() {
                 setOnClickListener { if (q.contains("runs I picked")) pickRuns { send(q) } else send(q) } }) }
         } else {
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
-            for (i in 0 until chat.length()) bubble(chat.getJSONObject(i))
+            for (i in 0 until chat.length()) { val m = chat.getJSONObject(i); bubble(m)
+                // 📌 Under each answer: save this question and answer onto a run (shows in Activities).
+                if (m.optString("role") != "user" && m.optString("content").isNotBlank()) {
+                    val q = (i - 1 downTo 0).map { chat.getJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.let { it.optString("show", it.optString("content")) }.orEmpty()
+                    col.addView(RunUi.text(this, "📌 Save to a run", RunUi.ACCENT, 12f, true).apply { setPadding(dp(4), dp(4), dp(4), dp(2))
+                        setOnClickListener { saveToRun(q, m.optString("content")) } })
+                } }
         }
         pending?.let { bubble(JSONObject().put("role", "user").put("content", it)) }
         if (busy) col.addView(RunUi.text(this, "🧠 Thinking… (a minute for a big comparison)", RunUi.ACCENT, 13f, true).apply { setPadding(dp(4), dp(10), 0, dp(10)) })
@@ -148,6 +154,17 @@ class CoachActivity : Activity() {
             background = RunUi.rounded(RunUi.CARD, dp(8).toFloat()) }, LinearLayout.LayoutParams(dp(56), dp(56)))
         preview.addView(RunUi.text(this, "Photo attached — ask about it (or just send)", RunUi.MUTED, 12f).apply { setPadding(dp(10), 0, dp(10), 0) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
         preview.addView(RunUi.text(this, "✕", Color.WHITE, 18f, true).apply { setPadding(dp(10), dp(6), dp(4), dp(6)); setOnClickListener { attached = null; showPreview() } })
+    }
+
+    /** Pick one of your recent runs and put this question + answer on it (Activities shows it under the run). */
+    private fun saveToRun(q: String, ans: String) {
+        val runs = CoachAi.runs(this).take(40)
+        if (runs.isEmpty()) { android.widget.Toast.makeText(this, "No runs in Activities yet", android.widget.Toast.LENGTH_SHORT).show(); return }
+        AlertDialog.Builder(this).setTitle("📌 Save to which run?")
+            .setItems(runs.map { CoachAi.runLabel(it) }.toTypedArray()) { _, i ->
+                CoachAi.addCoachNote(this, runs[i], q.ifBlank { "(question)" }, ans)
+                android.widget.Toast.makeText(this, "Saved to " + (ActivityStore.str(runs[i], "title").ifEmpty { "that run" }) + " in Activities", android.widget.Toast.LENGTH_LONG).show()
+            }.setNegativeButton("Cancel", null).show()
     }
 
     private fun bubble(m: JSONObject) {

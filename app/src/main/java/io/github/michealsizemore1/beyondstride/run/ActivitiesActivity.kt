@@ -490,6 +490,21 @@ class ActivitiesActivity : Activity() {
                     .setNeutralButton("Remove") { _, _ -> S.save(ctx, JSONObject().put("id", a.get("id")), listOf("fuelAi", "fuelAiDay", "fuelAiAt")); render() }.show() }
             })
         }
+        // 📌 Coach AI questions saved onto this run.
+        CoachAi.coachNotes(a).forEach { n ->
+            val plainA = n.optString("a").replace(Regex("\\*\\*|^#+\\s*", RegexOption.MULTILINE), "")
+            val when_ = try { java.time.Instant.ofEpochMilli(n.optLong("at")).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.US)) } catch (e: Exception) { "" }
+            body.addView(LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL; background = RunUi.rounded(0xFF1E2E3A.toInt(), dp(7).toFloat()); setPadding(dp(10), dp(8), dp(10), dp(8))
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) }
+                addView(txt("💬 Coach AI" + (if (when_.isNotEmpty()) " · $when_" else "") + "  ▸", 0xFF7DD3FC.toInt(), 12f, true))
+                addView(txt("Q: " + n.optString("q"), Color.WHITE, 13f, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
+                addView(txt(plainA.lines().filter { it.isNotBlank() }.take(3).joinToString("\n"), RunUi.MUTED, 13f).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
+                setOnClickListener { android.app.AlertDialog.Builder(ctx).setTitle("💬 " + n.optString("q").take(80))
+                    .setMessage(plainA).setPositiveButton("OK", null)
+                    .setNeutralButton("Remove") { _, _ -> CoachAi.removeCoachNote(ctx, a, n.optLong("at")); render() }.show() }
+            })
+        }
         S.str(a, "injuryReport").takeIf { it.isNotEmpty() }?.let { n ->
             body.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL; background = RunUi.rounded(0xFF3A1E1E.toInt(), dp(7).toFloat()); setPadding(dp(10), dp(8), dp(10), dp(8))
