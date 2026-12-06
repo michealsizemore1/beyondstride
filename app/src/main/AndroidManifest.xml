@@ -70,6 +70,7 @@
         <package android:name="com.sizemore.guitar" />
         <package android:name="com.sizemore.hiddenword" />
         <package android:name="com.sizemore.chronicle" />
+        <package android:name="com.sizemore.bibletrivia" />
         <package android:name="com.sizemore.trivia" />
         <package android:name="com.sizemore.runstudio" />
         <package android:name="com.sizemore.words" />
