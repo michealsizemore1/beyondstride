@@ -23,6 +23,9 @@ import android.webkit.WebViewClient
 object CcEngine {
     interface Listener { fun changed() {}; fun files(json: String) {}; fun file(name: String, type: String, b64: String) {} }
 
+    /** Main-thread runner for work on the hidden Life page. WebView.post/postDelayed wait until the page is on a
+     *  screen, so anything run while it's hidden (System health's AI test, backups, checks) must use this instead. */
+    val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val listeners = LinkedHashSet<Listener>()
     private var wrapper: MutableContextWrapper? = null
     private var web: WebView? = null
@@ -63,12 +66,12 @@ object CcEngine {
                 }
                 // The Command Center tells us when it saves, so every screen showing its data updates.
                 addJavascriptInterface(object {
-                    @JavascriptInterface fun changed() { post { listeners.toList().forEach { it.changed() } } }
-                    @JavascriptInterface fun files(json: String) { post { listeners.toList().forEach { it.files(json) } } }
-                    @JavascriptInterface fun file(name: String, type: String, b64: String) { post { listeners.toList().forEach { it.file(name, type, b64) } } }
+                    @JavascriptInterface fun changed() { ui.post { listeners.toList().forEach { it.changed() } } }
+                    @JavascriptInterface fun files(json: String) { ui.post { listeners.toList().forEach { it.files(json) } } }
+                    @JavascriptInterface fun file(name: String, type: String, b64: String) { ui.post { listeners.toList().forEach { it.file(name, type, b64) } } }
                     // 💾 Life data for BeyondStride's Backup, sent in parts.
                     @JavascriptInterface fun lifePart(part: String) { synchronized(lifeBuf) { lifeBuf.append(part) } }
-                    @JavascriptInterface fun lifeDone(msg: String) { post { lifeFinished(context.applicationContext, msg) } }
+                    @JavascriptInterface fun lifeDone(msg: String) { ui.post { lifeFinished(context.applicationContext, msg) } }
                     // 🔔 Calendar events, kept on the phone for reminders (the Life tab no longer syncs through the cloud).
                     @JavascriptInterface fun calendar(json: String) { val app = context.applicationContext
                         if (CalendarReminders.saveEvents(app, json)) Thread { try { CalendarReminders.refresh(app) } catch (e: Exception) { } }.start() }
@@ -107,7 +110,7 @@ object CcEngine {
             responseHeaders = mapOf("Cache-Control" to "no-store", "Access-Control-Allow-Origin" to "*") } } catch (e: Exception) { null }
     }
     /** Tell every screen showing Life data to refresh. */
-    fun notifyChanged() { web?.post { listeners.toList().forEach { it.changed() } } }
+    fun notifyChanged() { web?.let { ui.post { listeners.toList().forEach { it.changed() } } } }
 
     /** [act] is going away: take the page off its screen (it keeps running for the other screens). */
     fun release(act: Activity) {
@@ -131,8 +134,8 @@ object CcEngine {
             val w = try { DailySummary.build(app, date).optJSONObject("wellness") } catch (e: Exception) { null } ?: return@Thread
             fun tryPush(n: Int) {
                 val v = web ?: return
-                v.post { v.evaluateJavascript("(typeof bsFillWellnessNow==='function'&&typeof dk==='function'&&typeof today!=='undefined')?bsFillWellnessNow(${org.json.JSONObject.quote(date)},$w):'wait'") { r ->
-                    if (r?.contains("wait") == true && n > 0) v.postDelayed({ tryPush(n - 1) }, 1000) } }
+                ui.post { v.evaluateJavascript("(typeof bsFillWellnessNow==='function'&&typeof dk==='function'&&typeof today!=='undefined')?bsFillWellnessNow(${org.json.JSONObject.quote(date)},$w):'wait'") { r ->
+                    if (r?.contains("wait") == true && n > 0) ui.postDelayed({ tryPush(n - 1) }, 1000) } }
             }
             tryPush(30)
         }.start()
@@ -162,11 +165,11 @@ object CcEngine {
         // The page may still be starting (e.g. straight from Settings): wait for it, up to 40 seconds.
         fun attempt(n: Int) {
             w.evaluateJavascript("(window.ccNative&&ccNative.lifeBackup&&typeof load==='function'&&typeof getBooks==='function')?ccNative.lifeBackup():'wait'") { r ->
-                if (r == null || r.contains("wait")) { if (n > 0) w.postDelayed({ attempt(n - 1) }, 1000) else { lifeBusy = false; lifeFinished(act.applicationContext, "error: the Life tab didn't start") } }
+                if (r == null || r.contains("wait")) { if (n > 0) ui.postDelayed({ attempt(n - 1) }, 1000) else { lifeBusy = false; lifeFinished(act.applicationContext, "error: the Life tab didn't start") } }
             }
         }
         attempt(40)
-        w.postDelayed({ if (lifeBusy && System.currentTimeMillis() - lifeStarted >= 115_000L) { lifeBusy = false; lifeFinished(act.applicationContext, "error: took too long (no answer from the Life tab)") } }, 120_000L)
+        ui.postDelayed({ if (lifeBusy && System.currentTimeMillis() - lifeStarted >= 115_000L) { lifeBusy = false; lifeFinished(act.applicationContext, "error: took too long (no answer from the Life tab)") } }, 120_000L)
     }
     private fun lifeFinished(ctx: android.content.Context, msg: String) {
         val cb = lifeCb; lifeCb = null
@@ -179,7 +182,7 @@ object CcEngine {
                 if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", msg).apply() }
             } catch (e: Exception) { }
             lifeBusy = false
-            web?.post { cb?.invoke(msg) }
+            ui.post { cb?.invoke(msg) }
         }.start()
     }
     /** After a backup was restored: put the Life data back into the page (once), then it reloads. */
@@ -219,7 +222,7 @@ object CcEngine {
         val app = act.applicationContext; val w = web ?: return
         Thread {
             val txt = try { lifeFile(app).readText() } catch (e: Exception) { return@Thread }
-            w.post {
+            ui.post {
                 w.evaluateJavascript("window.ccNative&&ccNative.lifeRestoreStart()", null)
                 var i = 0; while (i < txt.length) { w.evaluateJavascript("ccNative.lifeRestorePart(${org.json.JSONObject.quote(txt.substring(i, minOf(txt.length, i + 400_000)))})", null); i += 400_000 }
                 w.evaluateJavascript("ccNative.lifeRestoreEnd()") { r -> android.widget.Toast.makeText(app, if (r?.contains("ok") == true) "🌱 Life data restored from the backup" else "Couldn't restore the Life data: $r", android.widget.Toast.LENGTH_LONG).show() }

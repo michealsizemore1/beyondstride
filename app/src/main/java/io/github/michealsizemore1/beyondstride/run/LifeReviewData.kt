@@ -52,7 +52,7 @@ object LifeReviewData {
         val app = ctx.applicationContext
         val js = "(function(){try{var t=(function(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();" +
             "var w=JSON.parse(ccNative.weekly());return JSON.stringify({past:JSON.parse(ccNative.pastReviews()),today:JSON.parse(ccNative.reviewDay(t)),week:w});}catch(e){return '';}})()"
-        web.postDelayed({ web.evaluateJavascript(js) { r ->
+        CcEngine.ui.postDelayed({ web.evaluateJavascript(js) { r ->
             val cc = try { JSONObject(LifeUi.str(r)) } catch (e: Exception) { null } ?: return@evaluateJavascript
             Thread { try {
                 val diffs = ArrayList<String>()

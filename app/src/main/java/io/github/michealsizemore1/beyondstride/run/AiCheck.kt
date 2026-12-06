@@ -69,11 +69,11 @@ object AiCheck {
                         ".then(function(d){var t=(d.content&&d.content[0]&&d.content[0].text)||'';window.__aiTest=t?'ok:'+t:'err:empty answer';})" +
                         ".catch(function(e){window.__aiTest='err:'+(e&&e.message||e);});window.__aiTest='';return 'started';})()") { r ->
                         when {
-                            r.contains("wait") && tries++ < 30 -> w.postDelayed({ go() }, 500)
+                            r.contains("wait") && tries++ < 30 -> CcEngine.ui.postDelayed({ go() }, 500)
                             r.contains("nokey") -> synchronized(lock) { life = Result("Life tab AI · Daily AI Review, Bible", false, "No AI key in the Life tab. Life → Settings → AI key.", 0); lock.notifyAll() }
                             r.contains("started") -> { var polls = 0
                                 fun poll() { w.evaluateJavascript("window.__aiTest||''") { v -> val s = v.trim('"')
-                                    if (s.isEmpty() && polls++ < 90) w.postDelayed({ poll() }, 500)
+                                    if (s.isEmpty() && polls++ < 90) CcEngine.ui.postDelayed({ poll() }, 500)
                                     else synchronized(lock) {
                                         life = Result("Life tab AI · Daily AI Review, Bible", s.startsWith("ok:"), if (s.startsWith("ok:")) "Answered" else s.removePrefix("err:").ifEmpty { "No answer within 45 s" }, System.currentTimeMillis() - t0)
                                         lock.notifyAll() } } }

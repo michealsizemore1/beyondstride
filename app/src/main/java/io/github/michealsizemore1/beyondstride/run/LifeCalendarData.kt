@@ -77,7 +77,7 @@ object LifeCalendarData {
         val app = ctx.applicationContext
         val days = (0 until 31).map { LocalDate.now().minusDays(7).plusDays(it.toLong()).toString() }
         val js = "(function(){try{var o={};" + JSONArray(days).toString() + ".forEach(function(d){o[d]=JSON.parse(ccNative.events(d)).filter(function(e){return e.kind!=='training';});});return JSON.stringify(o);}catch(e){return '';}})()"
-        web.postDelayed({ web.evaluateJavascript(js) { r ->
+        CcEngine.ui.postDelayed({ web.evaluateJavascript(js) { r ->
             val cc = try { JSONObject(LifeUi.str(r)) } catch (e: Exception) { null } ?: return@evaluateJavascript
             Thread { try {
                 val all = mine(app) + moneyEvents(app); val diffs = ArrayList<String>(); var n = 0

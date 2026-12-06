@@ -81,7 +81,7 @@ object LifeStore {
         p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putString("idbinfo", "${m.length()} journal/picture/file records" +
             (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")).apply()
         val w = webRef?.get() ?: return@execute
-        w.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
+        CcEngine.ui.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
     }
 
     // ── Hooking up and checking ──
@@ -102,11 +102,11 @@ object LifeStore {
                     gone.forEach { write(app, it, null) }; if (gone.isNotEmpty()) saveIdx(app)
                     val info = "${m.length()} items" + (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")
                     p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info).apply()
-                    if (need.length() > 0) web.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
-                    web.post { done(info) }
+                    if (need.length() > 0) CcEngine.ui.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
+                    CcEngine.ui.post { done(info) }
                     // Then the picture/file and journal stores (heavier: at most every 30 minutes).
                     if (force || now - p(app).getLong("idbAsk", 0L) > 30 * 60_000L) { p(app).edit().putLong("idbAsk", now).apply()
-                        web.post { web.evaluateJavascript("window.__bsmIdb?__bsmIdb():''", null) } }
+                        CcEngine.ui.post { web.evaluateJavascript("window.__bsmIdb?__bsmIdb():''", null) } }
                 }
             }
         }

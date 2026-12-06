@@ -28,7 +28,7 @@ object LifeSettings {
         load = {
             js("ccNative.settings()") { r ->
                 val j = LifeUi.obj(r)
-                if (j == null) { keyState.text = "Starting the Life tab…"; web.postDelayed({ load() }, 1500); return@js }
+                if (j == null) { keyState.text = "Starting the Life tab…"; CcEngine.ui.postDelayed({ load() }, 1500); return@js }
                 keyState.text = if (j.optBoolean("hasKey")) "🔑 Life tab AI key: saved ✓" else "🔑 Life tab AI key: not set (needed for AI Fill, Ask AI and Bible Study)"
                 aiContext = j.optBoolean("aiContext", true)
                 ctxToggle.text = (if (aiContext) "☑" else "☐") + "  Let the AI read your journal for answers and reviews"
