@@ -28,7 +28,8 @@ object CcEngine {
     val ui = android.os.Handler(android.os.Looper.getMainLooper())
     private val listeners = LinkedHashSet<Listener>()
     private var wrapper: MutableContextWrapper? = null
-    private var web: WebView? = null
+    var web: WebView? = null
+        private set
     private var loaded = false
     private var bundled: Set<String> = emptySet()
     /** The Life tab's file picker for the page's own upload buttons. */
@@ -216,6 +217,7 @@ object CcEngine {
         checkStorage(act)
         web?.let { LifeStore.sync(act, it) }
         flushMeditation(act.applicationContext)
+        ChronicleLink.sync(act.applicationContext)
         LifeReviewUpgrade.check(act)
         if (!lp(act).getBoolean("pending", false)) return
         lp(act).edit().putBoolean("pending", false).apply()

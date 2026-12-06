@@ -166,7 +166,7 @@ class AppsActivity : Activity() {
         "💪 Fitness" to listOf("com.sizemore.strength", "com.sizemore.runstudio"),
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.pets"),
-        "🙏 Spirituality" to listOf("com.sizemore.hiddenword"),
+        "🙏 Spirituality" to listOf("com.sizemore.chronicle", "com.sizemore.hiddenword"),
         "🎓 Training" to listOf("com.sizemore.spanish", "com.sizemore.droneacademy", "com.sizemore.guitar", "com.sizemore.range"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
@@ -202,6 +202,7 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.droneacademy", "Drone Academy", "🚁"),
         Triple("com.sizemore.guitar", "Six Strings", "🎸"),
         Triple("com.sizemore.hiddenword", "Hidden Word", "📜"),
+        Triple("com.sizemore.chronicle", "Chronicle", "📖"),
         Triple("com.sizemore.words", "Word Puzzles", "✏️"),
         Triple("com.sizemore.trivia", "Trivia Wheel", "🥧"),
         Triple("com.sizemore.runstudio", "Run Studio", "🎥"))
