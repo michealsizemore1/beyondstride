@@ -160,6 +160,12 @@ class RunActivity : Activity() {
             askedSms = true
             requestPermissions(arrayOf(android.Manifest.permission.SEND_SMS), 7)
         }
+        // ⏻ Back from the screen going off (wrist down) with no run: the 5-min idle timer kept counting in RunService.
+        // Waking the screen doesn't restart it (only a touch, the bezel or a button does); already past 5 min → close now.
+        val wokeFromOff = stoppedScreenOff; stoppedScreenOff = false
+        if (wokeFromOff && !Run.isActive && System.currentTimeMillis() - RunService.lastTouch >= RunService.IDLE_MS) {
+            RunService.stop(this); finishAndRemoveTask(); return
+        }
         if (!Run.isActive) { RunSync.loadSettings(this); RunSync.loadTrail(this) }
         loadScreens()
         Run.listen(onRunChanged)
@@ -167,7 +173,8 @@ class RunActivity : Activity() {
         if (!RunService.running && screen != Screen.SUMMARY) RunService.start(this)
         if (screen == Screen.START && !showSettings && !overlayOpen && !Run.isActive) startBuilt = false   // fresh readiness after a check
         render()
-        lastTouch = System.currentTimeMillis(); RunService.touched(); idleWarned = false; handler.removeCallbacks(idleCheck); handler.postDelayed(idleCheck, 5_000)
+        if (!wokeFromOff) { lastTouch = System.currentTimeMillis(); RunService.touched(); idleWarned = false }
+        handler.removeCallbacks(idleCheck); handler.postDelayed(idleCheck, 5_000)
         RunService.onIdleClose = { runOnUiThread { if (!isFinishing && !Run.isActive) { flash("Closed — not used for 5 min (saves the Stryd battery)"); finishAndRemoveTask() } } }
         // New BeyondStride build out? (asks GitHub at most every 3 hours; never during a run)
         if (!Run.isActive) Thread {
@@ -222,10 +229,25 @@ class RunActivity : Activity() {
         stoppedAt = System.currentTimeMillis()
         wasVisible = false
         handler.removeCallbacksAndMessages(null)
-        RunService.onIdleClose = null
         if (wrongDevice) return
+        // Screen went off (wrist down / timeout) with the app still open: keep the service ticking so the 5-min idle close
+        // still happens (it holds a wake lock). Before Dec 5 2026 this stopped the service, so the timer died with the screen
+        // and the app was still open every time the wrist came up.
+        if (!Run.isActive && !isFinishing && !isChangingConfigurations && screenOff()) { stoppedScreenOff = true; return }
+        RunService.onIdleClose = null
         // Leaving the start screen without running: turn the sensors back off.
         if (!Run.isActive && screen != Screen.LIVE && !isChangingConfigurations) RunService.stop(this)
+    }
+    private var stoppedScreenOff = false
+    private fun screenOff(): Boolean {
+        val pm = getSystemService(android.os.PowerManager::class.java)
+        if (pm != null && !pm.isInteractive) return true
+        val st = try { getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.state } catch (e: Exception) { null }
+        return st != null && st != android.view.Display.STATE_ON
+    }
+    override fun onDestroy() {
+        if (RunService.onIdleClose != null && !Run.isActive) RunService.onIdleClose = null
+        super.onDestroy()
     }
 
     // ---------------------------------------------------------------- permissions
