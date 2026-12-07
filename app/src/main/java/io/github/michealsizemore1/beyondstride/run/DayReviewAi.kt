@@ -26,8 +26,9 @@ object DayReviewAi {
         // The time changed (10:55 → 11:50 PM): drop the job booked for the old time.
         if (p(ctx).getInt("bookedFor", -1) != REVIEW_AT) { try { androidx.work.WorkManager.getInstance(ctx).cancelUniqueWork("dayReviewAi") } catch (e: Exception) { }
             p(ctx).edit().putInt("bookedFor", REVIEW_AT).apply() }
-        val now = LocalDateTime.now(); val m = REVIEW_AT
-        var at = now.toLocalDate().atTime(m / 60, m % 60)
+        // Zoned (audit N7): on a daylight-saving night the delay still lands at 11:50 PM local time.
+        val now = java.time.ZonedDateTime.now(java.time.ZoneId.systemDefault()); val m = REVIEW_AT
+        var at = now.toLocalDate().atTime(m / 60, m % 60).atZone(now.zone)
         if (!at.isAfter(now)) at = at.plusDays(1)
         try { androidx.work.WorkManager.getInstance(ctx).enqueueUniqueWork("dayReviewAi", androidx.work.ExistingWorkPolicy.KEEP,
             androidx.work.OneTimeWorkRequestBuilder<Work>().setInputData(androidx.work.workDataOf("date" to at.toLocalDate().toString())).setInitialDelay(java.time.Duration.between(now, at).toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS)
