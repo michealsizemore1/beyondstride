@@ -16,6 +16,7 @@ import io.github.michealsizemore1.beyondstride.RunMath
 /** Fitness details: training load, Zone 2 trend, personal bests, aerobic decoupling (from the home screen's Fitness card). */
 class FitnessActivity : Activity() {
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
+    private var warming = false     // the heavy numbers are being worked out in the background (loading page showing)
     override fun onResume() {
         super.onResume()
         if (shownOnce) RunUi.resumeRender(this) { render() }
@@ -23,15 +24,7 @@ class FitnessActivity : Activity() {
             // ⚡ First visit: if the heavy numbers aren't ready yet, show a light "loading" page at once and work them out in
             // the background, then draw (the Today screen also warms them up in the background).
             shownOnce = true
-            if (warm(this)) { render(); RunUi.drawn(this) }
-            else {
-                setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG)
-                    addView(LinearLayout(this@FitnessActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(RunUi.dp(this@FitnessActivity, 16), RunUi.dp(this@FitnessActivity, 40), RunUi.dp(this@FitnessActivity, 16), 0)
-                        addView(RunUi.text(this@FitnessActivity, "Fitness", Color.WHITE, 26f, true))
-                        addView(RunUi.text(this@FitnessActivity, "Working out your training load, Zone 2, power and best efforts…", RunUi.MUTED, 13f).apply { setPadding(0, RunUi.dp(this@FitnessActivity, 12), 0, 0) }) }) }, RunUi.TAB_FITNESS))
-                val app = applicationContext
-                Thread { prewarm(app); runOnUiThread { if (!isFinishing && !isDestroyed) { render(); RunUi.drawn(this) } } }.start()
-            }
+            render(); if (!warming) RunUi.drawn(this)
         }
         Thread { if (NutritionSync.refreshIfStale(this, 60_000L)) runOnUiThread { if (!isFinishing) render() } }.start()
     }
@@ -65,7 +58,24 @@ class FitnessActivity : Activity() {
 
     private val panels = HashSet<String>()
 
+    /**
+     * Draws at once when the heavy numbers (light run copies, Zone 2, PBs, decoupling…) are ready. Otherwise — first visit,
+     * a new run, or a new max/resting HR (which makes every light copy stale) — shows a light loading page and works them
+     * out in the background first, so the main thread never rebuilds 200 light copies (audit #11).
+     */
     private fun render() {
+        if (warm(this)) { draw(); return }
+        if (warming) return   // the background warm-up draws when it's done
+        warming = true
+        setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG)
+            addView(LinearLayout(this@FitnessActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(RunUi.dp(this@FitnessActivity, 16), RunUi.dp(this@FitnessActivity, 40), RunUi.dp(this@FitnessActivity, 16), 0)
+                addView(RunUi.text(this@FitnessActivity, "Fitness", Color.WHITE, 26f, true))
+                addView(RunUi.text(this@FitnessActivity, "Working out your training load, Zone 2, power and best efforts…", RunUi.MUTED, 13f).apply { setPadding(0, RunUi.dp(this@FitnessActivity, 12), 0, 0) }) }) }, RunUi.TAB_FITNESS))
+        val app = applicationContext
+        Thread { prewarm(app); runOnUiThread { warming = false; if (!isFinishing && !isDestroyed) { draw(); RunUi.drawn(this) } } }.start()
+    }
+
+    private fun draw() {
         val ctx = this
         val dp = { v: Int -> RunUi.dp(ctx, v) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
