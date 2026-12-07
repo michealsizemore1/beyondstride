@@ -93,6 +93,8 @@ object SysHealth {
         if (try { ctx.packageManager.getPackageInfo(TodayRetirement.PKG, 0); true } catch (e: Exception) { false })
             list += Check("🏖️", "Retirement Planner", TodayRetirement.read(ctx)?.second ?: 0L, 24.0 * 30, false, fix = "Open Retirement Planner once.")
         if (TodayHealth.installed(ctx)) list += Check("❤️", "Health Records", TodayHealth.read(ctx)?.second ?: 0L, 24.0 * 30, false, fix = "Open Health Records once.")
+        // 🌱 A Life restore from a backup that hasn't gone back in (shown only then; audit fix #8).
+        CcEngine.lifeRestoreErr(ctx).takeIf { it.isNotBlank() }?.let { err -> list += Check("🌱", "Life restore from backup", 0L, 24.0, false, fix = err, failing = true) }
 
         val start = p(ctx).getLong("start", 0L).let { if (it == 0L) System.currentTimeMillis().also { n -> p(ctx).edit().putLong("start", n).apply() } else it }
         list.forEach { it.start = start }

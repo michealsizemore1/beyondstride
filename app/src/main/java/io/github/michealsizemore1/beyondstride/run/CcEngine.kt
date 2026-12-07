@@ -186,6 +186,8 @@ object CcEngine {
         val txt = synchronized(lifeBuf) { lifeBuf.toString().also { lifeBuf.setLength(0) } }
         Thread {
             try {
+                // A backup was restored while this copy was being made: keep the restored file for the restore (audit fix #8).
+                if (lp(ctx).getBoolean("pending", false)) throw IllegalStateException("restore pending")
                 val tmp = java.io.File(ctx.filesDir, "life_backup.json.tmp"); tmp.writeText(txt)
                 if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", msg).apply() }
             } catch (e: Exception) { }
@@ -194,7 +196,7 @@ object CcEngine {
         }.start()
     }
     /** After a backup was restored: put the Life data back into the page (once), then it reloads. */
-    fun markLifeRestorePending(ctx: android.content.Context) = lp(ctx).edit().putBoolean("pending", true).apply()
+    fun markLifeRestorePending(ctx: android.content.Context) = lp(ctx).edit().putBoolean("pending", true).putInt("restoreTries", 0).remove("restoreErr").apply()
     // ── 🧘 Meditation timed on the watch (Nov 29 2026). The one Life thing the watch sends: date + minutes, nothing comes back. ──
     private fun mq(ctx: android.content.Context) = ctx.getSharedPreferences("ccmedit", 0)
     /** Keeps a watch session until the Life page is running, then adds it to the meditation log (see [flushMeditation]). */
@@ -226,18 +228,47 @@ object CcEngine {
         flushMeditation(act.applicationContext)
         ChronicleLink.sync(act.applicationContext)
         LifeReviewUpgrade.check(act)
-        if (!lp(act).getBoolean("pending", false)) return
-        lp(act).edit().putBoolean("pending", false).apply()
-        val app = act.applicationContext; val w = web ?: return
+        if (!lp(act).getBoolean("pending", false) || (restoring && System.currentTimeMillis() - restoringAt < 120_000L)) return
+        // Audit fix #8: "pending" is cleared only once the page says the restore worked. A failure keeps it pending, so the
+        // next time the page is ready it tries again (life_backup.json isn't overwritten meanwhile: exportLife waits);
+        // after 3 failed tries it gives up, keeps the restored file aside and shows the error in System health.
+        restoring = true; restoringAt = System.currentTimeMillis()
+        val app = act.applicationContext; val w = web ?: run { restoring = false; return }
         Thread {
-            val txt = try { lifeFile(app).readText() } catch (e: Exception) { return@Thread }
+            val txt = try { lifeFile(app).readText() } catch (e: Exception) { ui.post { restoreFailed(app, "couldn't read the backup's Life file (${e.message})") }; return@Thread }
             ui.post {
                 w.evaluateJavascript("window.ccNative&&ccNative.lifeRestoreStart()", null)
                 var i = 0; while (i < txt.length) { w.evaluateJavascript("ccNative.lifeRestorePart(${org.json.JSONObject.quote(txt.substring(i, minOf(txt.length, i + 400_000)))})", null); i += 400_000 }
-                w.evaluateJavascript("ccNative.lifeRestoreEnd()") { r -> android.widget.Toast.makeText(app, if (r?.contains("ok") == true) "🌱 Life data restored from the backup" else "Couldn't restore the Life data: $r", android.widget.Toast.LENGTH_LONG).show() }
+                w.evaluateJavascript("ccNative.lifeRestoreEnd()") { r ->
+                    if (r?.contains("ok") == true) {
+                        restoring = false
+                        lp(app).edit().putBoolean("pending", false).putInt("restoreTries", 0).remove("restoreErr").apply()
+                        android.widget.Toast.makeText(app, "🌱 Life data restored from the backup", android.widget.Toast.LENGTH_LONG).show()
+                    } else restoreFailed(app, "the Life page answered ${r ?: "nothing"}")
+                }
             }
         }.start()
     }
+    @Volatile private var restoring = false
+    private var restoringAt = 0L
+    /** A Life restore attempt failed: try again next time (up to 3 tries), then give up and say so in System health. */
+    private fun restoreFailed(app: android.content.Context, why: String) {
+        restoring = false
+        val tries = lp(app).getInt("restoreTries", 0) + 1
+        val stamp = java.text.SimpleDateFormat("EEE h:mm a", java.util.Locale.US).format(java.util.Date())
+        if (tries < 3) {
+            lp(app).edit().putInt("restoreTries", tries).putString("restoreErr", "$stamp: try $tries of 3 failed ($why); trying again when Life opens").apply()
+            android.widget.Toast.makeText(app, "Couldn't restore the Life data yet: $why. It will try again.", android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
+        // Give up, but keep the restored data aside so the next normal Life save can't wipe it.
+        try { lifeFile(app).takeIf { it.exists() }?.copyTo(java.io.File(app.filesDir, "life_backup_unrestored.json"), overwrite = true) } catch (e: Exception) { }
+        lp(app).edit().putBoolean("pending", false).putInt("restoreTries", 0)
+            .putString("restoreErr", "$stamp: gave up after 3 tries ($why). The backup's Life data is kept as life_backup_unrestored.json; restore the backup again to retry.").apply()
+        android.widget.Toast.makeText(app, "Couldn't restore the Life data: $why", android.widget.Toast.LENGTH_LONG).show()
+    }
+    /** What went wrong with the last Life restore from a backup ("" when nothing did). For System health. */
+    fun lifeRestoreErr(ctx: android.content.Context) = lp(ctx).getString("restoreErr", "") ?: ""
 
     // ── 💾 Storage heads-up: the Command Center's storage is about 10 MB; when full, new saves fail. ──
     fun storagePct(ctx: android.content.Context) = lp(ctx).getInt("pct", 0)
