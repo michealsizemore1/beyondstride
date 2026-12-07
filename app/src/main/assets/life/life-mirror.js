@@ -8,6 +8,8 @@
   window.__bsm=1;
   function safe(k){var l=String(k||'').toLowerCase();if(!l)return false;if(l==='ai_key'||l.indexOf('sb-')===0||l.indexOf('journal_cloud_')===0||l.indexOf('journal_google_')===0)return false;
     return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
+  // An Anthropic key inside a value (e.g. a settings object) is never copied either (audit fix N14).
+  function okV(v){return !(v&&String(v).indexOf('sk-ant-')>=0);}
   function hc(s){var h=0;for(var i=0;i<s.length;i++)h=(Math.imul(h,31)+s.charCodeAt(i))|0;return s.length+':'+h;}
   var MAX=400000;
   // Where a part that starts at i ends: never between the two halves of an emoji (a UTF-16 surrogate pair), or that
@@ -23,14 +25,14 @@
   }
   var q={},t=0;
   function flush(){t=0;var o=q;q={};try{send(o);}catch(e){}}
-  function mark(k,v){if(!safe(k))return;q[k]=v;if(!t)t=setTimeout(flush,700);}
+  function mark(k,v){if(!safe(k))return;q[k]=okV(v)?v:null;if(!t)t=setTimeout(flush,700);}
   var P=Storage.prototype,si=P.setItem,ri=P.removeItem,cl=P.clear;
   P.setItem=function(k,v){si.call(this,k,v);try{if(this===window.localStorage)mark(String(k),this.getItem(String(k)));}catch(e){}};
   P.removeItem=function(k){ri.call(this,k);try{if(this===window.localStorage)mark(String(k),null);}catch(e){}};
   P.clear=function(){var ks=[];try{if(this===window.localStorage)for(var i=0;i<this.length;i++)ks.push(this.key(i));}catch(e){}cl.call(this);ks.forEach(function(k){mark(k,null);});};
   // For the check: every key with its length and hash; BeyondStride asks again for any that differ.
-  window.__bsmManifest=function(){var m={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(safe(k))m[k]=hc(localStorage.getItem(k)||'');}return JSON.stringify(m);};
-  window.__bsmSend=function(keys){var o={};JSON.parse(keys).forEach(function(k){if(safe(k))o[k]=localStorage.getItem(k);});send(o);return 'ok';};
+  window.__bsmManifest=function(){var m={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(safe(k)){var v=localStorage.getItem(k)||'';if(okV(v))m[k]=hc(v);}}return JSON.stringify(m);};
+  window.__bsmSend=function(keys){var o={};JSON.parse(keys).forEach(function(k){if(safe(k)){var v=localStorage.getItem(k);o[k]=okV(v)?v:null;}});send(o);return 'ok';};
   // ── Stage 1b: the picture/file and journal stores (IndexedDB). Read only: a store that doesn't exist yet is never created. ──
   // Each record becomes one item "\u0001idb|<db>|<store>|<key as JSON>" whose value is JSON [key, value]; pictures kept as
   // Blobs are turned into data: links ({__blob:type,data}). BeyondStride compares by length+hash and asks only for the rest.
@@ -52,7 +54,7 @@
     var m={},cache={};
     for(var j=0;j<IDBS.length;j++){var d=await dump(IDBS[j]);if(!d)continue;
       for(var st in d){for(var i=0;i<d[st].length;i++){var kv=d[st][i],k='\u0001idb|'+IDBS[j]+'|'+st+'|'+JSON.stringify(kv[0]);
-        var v=JSON.stringify([kv[0],await plain(kv[1])]);cache[k]=v;m[k]=hc(v);}}}
+        var v=JSON.stringify([kv[0],await plain(kv[1])]);if(!okV(v))continue;cache[k]=v;m[k]=hc(v);}}}
     idbCache=cache;BSNative.lsIdbManifest(JSON.stringify(m));
   }catch(e){try{BSNative.lsIdbManifest('error: '+e);}catch(x){}}})();return 'started';};
   window.__bsmIdbSend=function(keys){var o={};if(idbCache)JSON.parse(keys).forEach(function(k){if(k in idbCache)o[k]=idbCache[k];});idbCache=null;send(o);return 'ok';};

@@ -49,9 +49,20 @@ object LifeStore {
         tmp.writeText(v); tmp.renameTo(f); idx(ctx)[k] = hc(v)
     }
 
+    // ── Never secrets (audit fix N14): the same name rule as the Life backup and life-mirror.js, plus any value holding an
+    // Anthropic key. Such an item is dropped from the copy instead of saved. (IndexedDB items are named by record, not by
+    // setting, so only their value is checked.)
+    private val SECRET = Regex("api[_-]?key|apikey|secret|token|password|service_role")
+    fun safeName(k: String): Boolean { if (k.startsWith(IDB)) return true
+        val l = k.lowercase(); if (l.isEmpty()) return false
+        if (l == "ai_key" || l.startsWith("sb-") || l.startsWith("journal_cloud_") || l.startsWith("journal_google_")) return false
+        return !SECRET.containsMatchIn(l) }
+    private fun safeValue(v: String?) = v == null || !v.contains("sk-ant-")
+
     // ── From the page (BSNative) ──
     fun put(ctx: Context, json: String) = ex.execute {
-        try { val o = JSONObject(json); o.keys().forEach { k -> write(ctx, k, if (o.isNull(k)) null else o.getString(k)) }; saveIdx(ctx)
+        try { val o = JSONObject(json); o.keys().forEach { k -> val v = if (o.isNull(k)) null else o.getString(k)
+                write(ctx, k, if (safeName(k) && safeValue(v)) v else null) }; saveIdx(ctx)
             p(ctx).edit().putLong("put", System.currentTimeMillis()).apply() } catch (e: Exception) { }
     }
     private var bigKey: String? = null; private val big = StringBuilder()
@@ -59,7 +70,7 @@ object LifeStore {
     fun bigPart(s: String) = synchronized(big) { big.append(s) }
     fun bigEnd(ctx: Context, hash: String) { val (k, v) = synchronized(big) { (bigKey to big.toString()).also { bigKey = null; big.setLength(0) } }
         if (k == null || hc(v) != hash) return   // a broken transfer: the next check copies it again
-        ex.execute { try { write(ctx, k, v); saveIdx(ctx) } catch (e: Exception) { } } }
+        ex.execute { try { write(ctx, k, if (safeName(k) && safeValue(v)) v else null); saveIdx(ctx) } catch (e: Exception) { } } }
 
     // ── Reading (for later stages) ──
     fun get(ctx: Context, k: String): String? = try { File(dir(ctx), name(k)).takeIf { it.exists() }?.readText() } catch (e: Exception) { null }

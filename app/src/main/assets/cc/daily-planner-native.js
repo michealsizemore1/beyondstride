@@ -430,6 +430,7 @@
     lifeBackup:function(){
       function safe(k){var l=String(k||'').toLowerCase();if(!l)return false;if(l==='ai_key'||l.indexOf('sb-')===0||l.indexOf('journal_cloud_')===0||l.indexOf('journal_google_')===0)return false;
         return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
+      function okV(v){return !(v&&String(v).indexOf('sk-ant-')>=0);}   // an Anthropic key inside a value stays out too (audit fix N14)
       function dump(name){return new Promise(function(res0){var fin=false,res=function(v){if(!fin){fin=true;res0(v);}};setTimeout(function(){if(!fin){skipped.push(name);res(null);}},5000);var made=false,r;try{r=indexedDB.open(name);}catch(e){res(null);return;}
         r.onupgradeneeded=function(){made=true;try{r.transaction.abort();}catch(e){}};r.onerror=function(){res(null);};
         r.onsuccess=function(){var db=r.result,out={};if(made){db.close();res(null);return;}var names=[].slice.call(db.objectStoreNames);if(!names.length){db.close();res(null);return;}
@@ -438,7 +439,7 @@
             c.onerror=function(){if(--left===0){db.close();res(out);}};});};});}
       var skipped=[];
       (async function(){try{
-        var ls={},n=0;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!safe(k))continue;ls[k]=localStorage.getItem(k);n++;}
+        var ls={},n=0;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!safe(k))continue;var lv=localStorage.getItem(k);if(!okV(lv))continue;ls[k]=lv;n++;}
         var names=['my_life_command_center_large_storage','BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'],idb={},files=0;
         for(var j=0;j<names.length;j++){var d=await dump(names[j]);if(d){idb[names[j]]=d;Object.keys(d).forEach(function(st){files+=d[st].length;});}}
         var json=JSON.stringify({format:'beyondstride-life-backup',version:1,createdAt:new Date().toISOString(),items:n,files:files,localStorage:ls,indexedDB:idb});
@@ -451,7 +452,10 @@
     lifeRestorePart:function(s){window.__bsLife.push(s);return true;},
     lifeRestoreEnd:function(){var o;try{o=JSON.parse((window.__bsLife||[]).join(''));}catch(e){return 'bad file';}window.__bsLife=null;
       if(!o||o.format!=='beyondstride-life-backup')return 'not a Life backup';
-      var n=0;Object.keys(o.localStorage||{}).forEach(function(k){var l=k.toLowerCase();if(l==='ai_key')return;try{localStorage.setItem(k,o.localStorage[k]);n++;}catch(e){}});
+      // Same secret rule as lifeBackup and the copy (audit fix N14): no AI key, tokens, passwords or a value holding an Anthropic key.
+      function safe(k){var l=String(k||'').toLowerCase();if(!l)return false;if(l==='ai_key'||l.indexOf('sb-')===0||l.indexOf('journal_cloud_')===0||l.indexOf('journal_google_')===0)return false;
+        return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
+      var n=0;Object.keys(o.localStorage||{}).forEach(function(k){var v=o.localStorage[k];if(!safe(k)||(v&&String(v).indexOf('sk-ant-')>=0))return;try{localStorage.setItem(k,v);n++;}catch(e){}});
       var jobs=[];Object.keys(o.indexedDB||{}).forEach(function(name){var stores=o.indexedDB[name];
         var opener=window.ccIdbOpen&&['BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'].indexOf(name)>=0?ccIdbOpen(name):new Promise(function(res,rej){var r=indexedDB.open(name);
           r.onupgradeneeded=function(){Object.keys(stores).forEach(function(st){if(!r.result.objectStoreNames.contains(st))r.result.createObjectStore(st);});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});
