@@ -33,8 +33,10 @@ object LifeStore {
     @Volatile private var webRef: java.lang.ref.WeakReference<WebView>? = null
 
     private fun idx(ctx: Context): MutableMap<String, String> = index ?: synchronized(this) {
-        index ?: (try { JSONObject(idxFile(ctx).readText()).let { o -> o.keys().asSequence().associateWith { o.getString(it) }.toMutableMap() } } catch (e: Exception) { HashMap() })
-            .also { index = it }
+        // Concurrent map (audit fix N4): the copy's thread writes it while screens on the main thread read and loop over it.
+        index ?: java.util.concurrent.ConcurrentHashMap<String, String>().also { m ->
+            try { JSONObject(idxFile(ctx).readText()).let { o -> o.keys().forEach { k -> m[k] = o.getString(k) } } } catch (e: Exception) { }
+            index = m }
     }
     private fun saveIdx(ctx: Context) {
         val tmp = File(dir(ctx), "index.json.tmp")
