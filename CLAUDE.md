@@ -51,6 +51,15 @@ Read this before you change anything. These are the owner's standing decisions.
 
 - 🎨 ThemeProvider.kt (Dec 6 2026, authority `<applicationId>.theme`): BeyondStride's current colours (bg, card, accent, edge, bar, line, light, season, falling effect) as JSON for Sizemore-signed apps (`com.sizemore.*`, key compared with another installed Sizemore app). Track & Field, NCAA Track & Field and Cross Country use it to match BeyondStride's look (CC repo android-app/bs-look.js). Only colours.
 
+## Audit fixes (Dec 7 2026)
+- Weekly audits live in audits/ (scheduled task, Sundays 11:55 PM MT; review only). The Dec 7 fixes are listed with their commits and how to undo each in audits/2026-12-07-fixes.md; branch `before-audit-fixes` = the code before them (build-512).
+- Google backup / phone-to-phone transfer exclude prefs `ai.xml` and `app_webview/` (res/xml/backup_rules.xml, data_extraction_rules.xml). `CcEngine.checkMovedPhone` (BsApp.onCreate, marker in noBackupFilesDir) restores Life from life_backup.json on a transferred phone. Never re-include those paths.
+- `run/SizemoreSig.kt`: companion apps are trusted only if signed with the Sizemore key (cert SHA-256 6c184e3b…caa87, the `mcmoney` key in the CC repo's android-signing/key.enc; BeyondStride itself is signed with top25.keystore). Used by AppsBackup (snapshot + restore, restore limited to APPS), ChronicleLink, the Today companion cards, ThemeProvider and RunsProvider. A new companion app must be signed with that key.
+- The Life WebView only keeps bundled pages (`CcEngine.isBundled`); other site pages open in the browser. Chart.js 4.4.1 and pdf.js 3.7.107 are bundled in assets/cc.
+- Calendar reminders use exact alarms (USE_EXACT_ALARM, receiver re-books after boot) and `setLocalOnly(true)`. Every Life notification must stay local.
+- build.yml ignores docs-only pushes (audits/**, *.md). `.github/workflows/branch-check.yml` compiles other branches without publishing; use a branch to compile-check risky changes.
+- Fastest efforts (phone) come from all light copies; Fitness/Readiness/Run Detail heavy work runs off the main thread (show the loading page, then draw).
+
 ## Speed (Dec 4 2026)
 - Tab switches no longer rebuild the screen every time: Today/Fitness/Activities/Nutrition use `RunUi.resumeRender` (redraw only if `RunUi.dataSig` changed — activities, runs, plan, date, settings — or it's been 30–45 s; background syncs still call render()). Fitness reads 200 runs (not all) and keeps its heavy per-second results (Zone 2, CP, PBs, decoupling) in `RunUi.memo(key, runsSig…)` until a run or setting changes. New screens that re-render on resume should use `resumeRender` + `drawn`. Fitness's heavy numbers live in `FitnessActivity.Companion` (z2t, dec, cp, rec, load, z2, decAll); Today warms them in the background (`prewarm`) and a first Fitness visit shows a light loading page while they finish. Fitness reads `PhoneRuns.light()` copies (no samples/track/rr/logs; z2, bests, mmp, decoupling filled in), saved in files/runs_light and rebuilt when the run or HR settings change.
 
