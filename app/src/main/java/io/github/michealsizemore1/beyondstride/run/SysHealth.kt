@@ -58,6 +58,11 @@ object SysHealth {
             Check("☁️", "Daily summaries to the cloud", ok(ctx, "daily"), 24.0, true, if (!cloud) "Not linked" else null, "Tap Sync on Today. Needs internet."),
             Check("☁️", "Cloud copy", sp("cloudcopy").getLong("at", 0L), 48.0, false, if (!cloud) "Not linked" else null, "Tap Sync on Today."),
             Check("⇪", "Backup file", Backup.lastAt(ctx), 48.0, true, if (Backup.uri(ctx) == null) "Not set up" else null, "Settings → Backup → Back up now."),
+            // Audit fix #9: the 11:45 PM Downloads/BeyondStride zip on its own line ("Backup file" is also refreshed when a run syncs).
+            // Red when the last one is over 30 h old or the last try failed.
+            Backup.dailyLastAt(ctx).let { at -> Check("🌙", "Nightly backup", at, 24.0, true, if (!Backup.dailyOn(ctx)) "Off" else null,
+                Backup.dailyInfo(ctx).takeIf { it.startsWith("Nightly backup failed") } ?: "Settings → Backup. Runs at 11:45 PM; check the phone has free space.",
+                Backup.dailyInfo(ctx).startsWith("Nightly backup failed") || (at > 0L && System.currentTimeMillis() - at > 30 * 3_600_000L)) },
             Check("🌙", "Phone Day Review (11:50 PM)", ok(ctx, "dayreview"), 48.0, false, if (!AiFood.hasKey(ctx) || !cloud) "Needs the AI key and cloud link" else null, "Runs at night when the phone has internet."),
             Check("⌚", "Watch connected", ok(ctx, "watch"), 48.0, false, fix = "Check the watch's Bluetooth and that it's paired with this phone."),
             Check("🌤", "Weather", sp("todayweather").getLong("at", 0L), 6.0, false, fix = "Pull Today's weather card to refresh."),
