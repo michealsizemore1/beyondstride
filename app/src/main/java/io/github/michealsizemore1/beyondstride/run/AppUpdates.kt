@@ -20,7 +20,7 @@ object AppUpdates {
         Rel("com.sizemore.mcmoney", "M&C Money", "money-app-", "MC-Money.apk"), Rel("com.sizemore.retirement", "Retirement Planner", "retirement-app-", "Retirement-Planner.apk"),
         Rel("com.sizemore.msiz", "MSIZ Terminal", "msiz-app-", "MSIZ-Terminal.apk"), Rel("com.sizemore.ebay", "MCS Treasures", "ebay-app-", "MCS-Treasures.apk"),
         Rel("com.sizemore.spanish", "Luma Spanish", "spanish-app-", "Luma-Spanish.apk"), Rel("com.sizemore.health", "Health Records", "health-app-", "Health-Records.apk"),
-        Rel("com.sizemore.upkeep", "Vehicle Upkeep", "upkeep-app-", "Vehicle-Upkeep.apk"),
+        Rel("com.sizemore.upkeep", "Vehicle Upkeep", "upkeep-app-", "Vehicle-Upkeep.apk"), Rel("com.sizemore.benefits", "Family Hub", "benefits-app-", "Family-Benefits-Hub.apk"),
         Rel("com.sizemore.range", "Range Log", "range-app-", "Range-Log.apk"), Rel("com.sizemore.pets", "Pet Care", "pets-app-", "Pet-Care.apk"),
         Rel("com.sizemore.cookbook", "Cindy's Cookbook", "cookbook-app-", "Cindys-Cookbook.apk"), Rel("com.sizemore.books", "Cindy's Books", "books-app-", "Cindys-Books.apk"),
         Rel("com.sizemore.records", "Cindy's Records", "records-app-", "Cindys-Records.apk"), Rel("com.sizemore.whodunit", "Whodunit", "whodunit-app-", "Whodunit.apk"),
