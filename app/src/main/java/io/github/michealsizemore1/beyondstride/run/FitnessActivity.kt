@@ -40,6 +40,11 @@ class FitnessActivity : Activity() {
             runs.take(120).filter { now - it.optLong("start") < 28 * 86_400_000L }.mapNotNull { r -> D.of(r)?.takeIf { it.steady && it.minutes >= 30 && it.main != null }?.main } }
         fun cp(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.cp", s) { io.github.michealsizemore1.beyondstride.CriticalPower.estimate(runs, currentCp = RunSettings.cp(ctx)) }
         fun rec(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.rec", s) { I.records(runs) }
+        /** Changes when any run on the phone (not just the newest 200) or the HR settings change. */
+        fun allSig(ctx: android.content.Context) = PhoneRuns.list(ctx).joinToString(",") { it.name + ":" + it.lastModified() }.hashCode().toString() +
+            "|" + RunSettings.hrMax(ctx) + "|" + RunSettings.hrRest(ctx)
+        /** 🏅 All-time fastest efforts: from every run's light copy (the rest of Fitness uses the newest 200). Audit #16. */
+        fun recAll(ctx: android.content.Context, s: String) = RunUi.memo("fit.recAll", s) { I.records(PhoneRuns.list(ctx).mapNotNull { PhoneRuns.light(ctx, it) }) }
         fun load(runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.load", s) { I.load(runs) }
         fun z2(ctx: android.content.Context, runs: List<org.json.JSONObject>, s: String) = RunUi.memo("fit.z2", s) { val hm = RunSettings.hrMax(ctx); val hr = RunSettings.hrRest(ctx)
             runs.mapNotNull { r -> I.zone2(r, hm, hr)?.let { r.optLong("start") to it } }.take(12) }
@@ -51,9 +56,9 @@ class FitnessActivity : Activity() {
                 if (q || !d.steady) return@mapNotNull null   // easy, steady runs only
                 DecP(r.optLong("start"), m, q) } }
         /** True when everything for the current runs is already worked out. */
-        fun warm(ctx: android.content.Context) = try { RunUi.memoHas("fit.decAll", sig(ctx)) } catch (e: Exception) { false }
+        fun warm(ctx: android.content.Context) = try { RunUi.memoHas("fit.decAll", sig(ctx)) && RunUi.memoHas("fit.recAll", allSig(ctx)) } catch (e: Exception) { false }
         /** Works everything out in the background (from Today, and on the first Fitness visit). */
-        @Synchronized fun prewarm(ctx: android.content.Context) { try { val r = runs(ctx); val s = sig(ctx); z2t(ctx, r, s); dec(r, s); cp(ctx, r, s); rec(r, s); load(r, s); z2(ctx, r, s); decAll(r, s) } catch (e: Exception) { } }
+        @Synchronized fun prewarm(ctx: android.content.Context) { try { val r = runs(ctx); val s = sig(ctx); z2t(ctx, r, s); dec(r, s); cp(ctx, r, s); rec(r, s); recAll(ctx, allSig(ctx)); load(r, s); z2(ctx, r, s); decAll(r, s) } catch (e: Exception) { } }
     }
 
     private val panels = HashSet<String>()
@@ -93,7 +98,7 @@ class FitnessActivity : Activity() {
             val dec = dec(runs, rSig)
             val cpNow = RunSettings.cp(this)
             val cpE = cp(this, runs, rSig)
-            val rec = rec(runs, rSig)
+            val rec = recAll(this, allSig(this))   // all-time, not just the newest 200 runs
             val latestPb = rec.maxByOrNull { it.value.start }
             fun tile(label: String, value: String, sub: String, color: Int, onClick: () -> Unit) = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -257,7 +262,7 @@ class FitnessActivity : Activity() {
                     })
                 }
                 // Personal bests.
-                val rec = rec(all, rSig)
+                val rec = recAll(this, allSig(this))
                 if (rec.isNotEmpty()) {
                     col.addView(RunUi.section(this, "FASTEST EFFORTS"))
                     col.addView(RunUi.card(this).apply {

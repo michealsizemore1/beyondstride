@@ -1979,12 +1979,23 @@ class RunActivity : Activity() {
         val md = java.text.SimpleDateFormat("M/d", java.util.Locale.US); val mmmd = java.text.SimpleDateFormat("MMM d", java.util.Locale.US)
         Thread {
             val now = System.currentTimeMillis()
-            val all = RunStore.list(this@RunActivity).take(200).mapNotNull { RunStore.read(it) }
+            val files = RunStore.list(this@RunActivity)
+            val all = files.take(200).mapNotNull { RunStore.read(it) }
             val (z2now, z2before) = I.z2Trend(all, Run.hrMax, Run.hrRest, now)
             val dec = all.take(120).filter { now - it.optLong("start") < 28 * 86_400_000L }
                 .mapNotNull { r -> D.of(r)?.takeIf { it.steady && it.minutes >= 30 && it.main != null }?.main }
             val cpE = try { io.github.michealsizemore1.beyondstride.CriticalPower.estimate(all, now, currentCp = Run.criticalPower) } catch (e: Exception) { null }
-            val rec = I.records(all)
+            // Audit #16: with more than 200 runs this list is partial, so a saved record from an older run is kept when it's
+            // better (otherwise the next run could be announced as a "new personal best" that isn't one).
+            val rec = I.records(all).let { r0 ->
+                if (files.size <= 200) r0 else {
+                    val saved = try { org.json.JSONObject(prefs.getString("pbRecords", null) ?: "") } catch (e: Exception) { org.json.JSONObject() }
+                    val m = LinkedHashMap(r0)
+                    saved.keys().forEach { k -> saved.optJSONObject(k)?.let { o -> val sec = o.optInt("sec")
+                        if (sec > 0 && sec < (m[k]?.sec ?: Int.MAX_VALUE)) m[k] = io.github.michealsizemore1.beyondstride.Insights.PB(sec, o.optLong("start")) } }
+                    I.PB_DISTANCES.mapNotNull { (k, _) -> m[k]?.let { k to it } }.toMap()
+                }
+            }
             // Personal bests saved so a new best is announced right away.
             prefs.edit().putString("pbRecords", org.json.JSONObject().also { o -> rec.forEach { (k, v) -> o.put(k, org.json.JSONObject().put("sec", v.sec).put("start", v.start)) } }.toString()).apply()
             val ld = if (all.isNotEmpty()) I.load(all, now) else null
