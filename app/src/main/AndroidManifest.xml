@@ -67,6 +67,7 @@
         <package android:name="com.sizemore.pacificace" />
         <package android:name="com.sizemore.throttle" />
         <package android:name="com.sizemore.hopper" />
+        <package android:name="com.sizemore.strike" />
         <package android:name="com.sizemore.skypacer" />
         <package android:name="com.sizemore.strength" />
         <package android:name="com.sizemore.droneacademy" />
