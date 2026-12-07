@@ -63,7 +63,7 @@ object Summary {
                 (if (z.power > 0) " · ${z.power} W" else "") + " · ${z.minutes} min"))
         }
         run {
-            val earlier = PhoneRuns.list(ctx).mapNotNull { PhoneRuns.read(it) }.filter { it.optLong("start") < run.optLong("start") }
+            val earlier = PhoneRuns.list(ctx).mapNotNull { PhoneRuns.light(ctx, it) }.filter { it.optLong("start") < run.optLong("start") }   // light copies: same best efforts and load, no samples (audit #12)
             val nb = io.github.michealsizemore1.beyondstride.Insights.newBests(run, earlier)
             if (nb.isNotEmpty()) section("NEW PERSONAL BESTS", nb.map { (k, v) -> io.github.michealsizemore1.beyondstride.Insights.pbName(k) + " · " + io.github.michealsizemore1.beyondstride.Insights.clock(v) })
             val ld = io.github.michealsizemore1.beyondstride.Insights.load(earlier + run, run.optLong("start") + 1000)
