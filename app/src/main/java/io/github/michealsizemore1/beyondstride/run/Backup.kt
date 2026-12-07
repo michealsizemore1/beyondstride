@@ -132,8 +132,9 @@ object Backup {
     /** Books tonight's backup (11:45 PM). Safe to call often — a waiting one is kept. */
     fun scheduleDaily(ctx: Context) {
         if (!dailyOn(ctx)) return
-        val now = java.time.LocalDateTime.now()
-        var at = now.toLocalDate().atTime(23, 45)
+        // Zoned (audit N7): on a daylight-saving night the delay still lands at 11:45 PM local time.
+        val now = java.time.ZonedDateTime.now(java.time.ZoneId.systemDefault())
+        var at = now.toLocalDate().atTime(23, 45).atZone(now.zone)
         if (!at.isAfter(now)) at = at.plusDays(1)
         try { androidx.work.WorkManager.getInstance(ctx).enqueueUniqueWork("dailyBackup", androidx.work.ExistingWorkPolicy.KEEP,
             androidx.work.OneTimeWorkRequestBuilder<DailyWork>().setInitialDelay(java.time.Duration.between(now, at).toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS).build()) } catch (e: Exception) { }
