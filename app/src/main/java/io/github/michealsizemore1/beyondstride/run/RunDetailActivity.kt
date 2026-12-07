@@ -86,13 +86,23 @@ class RunDetailActivity : Activity() {
         })
 
         // New personal bests in this run (vs. every earlier run).
+        // Audit #12: compared with the earlier runs' light copies (same stored best efforts, no samples/GPS) on a background
+        // thread; the card fills in its place once that's done instead of the screen waiting for every run file.
         run {
-            val earlier = PhoneRuns.list(this).mapNotNull { PhoneRuns.read(it) }.filter { it.optLong("start") < start }
-            val nb = io.github.michealsizemore1.beyondstride.Insights.newBests(run, earlier)
-            if (nb.isNotEmpty()) col.addView(RunUi.card(this).apply {
-                addView(RunUi.text(ctx, "🏅 New personal best" + (if (nb.size > 1) "s" else ""), 0xFFF2C94C.toInt(), 16f, true))
-                nb.forEach { (k, v) -> addView(RunUi.text(ctx, io.github.michealsizemore1.beyondstride.Insights.pbName(k) + "  " + io.github.michealsizemore1.beyondstride.Insights.clock(v), Color.WHITE, 15f, true)) }
-            })
+            val slot = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            col.addView(slot, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+            val app = applicationContext
+            Thread {
+                val nb = try {
+                    val earlier = PhoneRuns.list(app).filter { (it.nameWithoutExtension.toLongOrNull() ?: Long.MIN_VALUE) < start }
+                        .mapNotNull { PhoneRuns.light(app, it) }.filter { it.optLong("start") < start }
+                    io.github.michealsizemore1.beyondstride.Insights.newBests(run, earlier)
+                } catch (e: Exception) { emptyMap() }
+                if (nb.isNotEmpty()) runOnUiThread { if (!isFinishing && !isDestroyed) slot.addView(RunUi.card(ctx).apply {
+                    addView(RunUi.text(ctx, "🏅 New personal best" + (if (nb.size > 1) "s" else ""), 0xFFF2C94C.toInt(), 16f, true))
+                    nb.forEach { (k, v) -> addView(RunUi.text(ctx, io.github.michealsizemore1.beyondstride.Insights.pbName(k) + "  " + io.github.michealsizemore1.beyondstride.Insights.clock(v), Color.WHITE, 15f, true)) }
+                }) }
+            }.start()
         }
         // 🏁 A hard run of 3+ miles with power: offer to set Critical Power from it (race / time trial).
         io.github.michealsizemore1.beyondstride.CriticalPower.fromRace(run.optDouble("distance"), run.optInt("avgPower"))?.let { r ->

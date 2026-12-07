@@ -238,15 +238,36 @@ class ReadinessActivity : Activity() {
         }.start()
     }
 
+    /**
+     * The newest 120 runs for the readiness score, as light copies (same stress/intensity/zone times, no samples or GPS)
+     * read on a background thread (audit #12). Null until the first read is done; re-read when the runs change.
+     */
+    private var runsCache: List<org.json.JSONObject>? = null
+    private var runsCacheSig: String? = null
+    private var runsLoading = false
+    private fun readinessRuns(): List<org.json.JSONObject>? {
+        val sig = try { RunUi.runsSig(this) } catch (e: Exception) { "" }
+        if (sig != runsCacheSig && !runsLoading) {
+            runsLoading = true
+            val app = applicationContext
+            Thread {
+                val l = try { PhoneRuns.list(app).take(120).mapNotNull { PhoneRuns.light(app, it) } } catch (e: Exception) { emptyList() }
+                runOnUiThread { runsCache = l; runsCacheSig = sig; runsLoading = false; if (!isFinishing && !isDestroyed) render() }
+            }.start()
+        }
+        return runsCache
+    }
+
     private fun render() {
         val ctx = this
         val dp = { v: Int -> RunUi.dp(ctx, v) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
         col.addView(RunUi.text(this, "Readiness", Color.WHITE, 26f, true))
-        val runs = PhoneRuns.list(this).take(120).mapNotNull { PhoneRuns.read(it) }
-        val r = Readiness.compute(ReadinessSync.checks(this), ReadinessSync.nights(this), runs, Readiness.today(), fuelYesterday = io.github.michealsizemore1.beyondstride.NutritionStore.yesterday(this))
+        val runs = readinessRuns()
+        val r = runs?.let { Readiness.compute(ReadinessSync.checks(this), ReadinessSync.nights(this), it, Readiness.today(), fuelYesterday = io.github.michealsizemore1.beyondstride.NutritionStore.yesterday(this)) }
         col.addView(RunUi.card(this).apply {
-            if (r == null) addView(RunUi.text(ctx, "No data yet. Do the 2½-minute morning check on the watch (BeyondStride → Readiness).", RunUi.MUTED, 14f))
+            if (runs == null) addView(RunUi.text(ctx, "Working out readiness…", RunUi.MUTED, 14f))
+            else if (r == null) addView(RunUi.text(ctx, "No data yet. Do the 2½-minute morning check on the watch (BeyondStride → Readiness).", RunUi.MUTED, 14f))
             else {
                 addView(RunUi.text(ctx, "${r.score}  ${r.label}", r.color, 30f, true))
                 if (!r.checkedToday) addView(RunUi.text(ctx, "No morning check today — score uses sleep and training only.", RunUi.MUTED, 12f))
