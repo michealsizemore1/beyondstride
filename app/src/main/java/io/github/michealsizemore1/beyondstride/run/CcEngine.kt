@@ -51,10 +51,11 @@ object CcEngine {
                 settings.mediaPlaybackRequiresUserGesture = false
                 setBackgroundColor(RunUi.BG)
                 webViewClient = object : WebViewClient() {
-                    // Command Center pages stay here; other sites open in the browser.
+                    // Only the built-in Command Center pages (assets/cc) stay here. Everything else, the rest of the website
+                    // too, opens in the browser, so no outside page runs next to the Life data and BSNative.
                     override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                         val u = req.url
-                        if (u.host == "michealsizemore1.github.io") return false
+                        if (isBundled(view.context, u)) return false
                         try { view.context.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (e: Exception) { }
                         return true
                     }
@@ -98,14 +99,20 @@ object CcEngine {
         return w
     }
 
-    /** A built-in Command Center file (assets/cc) for [u], or null to load it normally. */
-    fun serve(ctx: android.content.Context, u: Uri): android.webkit.WebResourceResponse? {
+    /** The assets/cc file name [u] points to, or null when it isn't one of the built-in Command Center files. */
+    private fun bundledName(ctx: android.content.Context, u: Uri): String? {
         if (u.host != "michealsizemore1.github.io") return null
         val path = u.path ?: return null
         if (!path.startsWith(LifeActivity.CC_DIR)) return null
         val name = path.removePrefix(LifeActivity.CC_DIR)
         if (bundled.isEmpty()) bundled = (try { ctx.assets.list("cc")?.toSet() } catch (e: Exception) { null }) ?: emptySet()
-        if (name !in bundled) return null
+        return name.takeIf { it.isNotEmpty() && it in bundled }
+    }
+    fun isBundled(ctx: android.content.Context, u: Uri) = bundledName(ctx, u) != null
+
+    /** A built-in Command Center file (assets/cc) for [u], or null to load it normally. */
+    fun serve(ctx: android.content.Context, u: Uri): android.webkit.WebResourceResponse? {
+        val name = bundledName(ctx, u) ?: return null
         val mime = if (name.endsWith(".html")) "text/html" else "application/javascript"
         return try { android.webkit.WebResourceResponse(mime, "utf-8", ctx.applicationContext.assets.open("cc/$name")).apply {
             responseHeaders = mapOf("Cache-Control" to "no-store", "Access-Control-Allow-Origin" to "*") } } catch (e: Exception) { null }
