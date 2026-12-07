@@ -349,6 +349,8 @@
   }
   window.ccNative={
     version:17,
+    /** Back to the real today (after a call that moved the page to another date, e.g. Chronicle's setCheck for a past day). */
+    realDay:function(){goRealDay();return true;},
     biblePage:function(){return JSON.stringify(biblePage());},
     setVerse:function(v){goRealDay();var el=document.getElementById('spDailyBreadText');if(!el)return false;el.value=String(v||'');if(el.oninput)el.oninput.call(el);else{localStorage.setItem('medit_scripture',el.value);save();}return true;},
     bibleAI:function(kind){goRealDay();try{if(!journalAIKey())return 'nokey';}catch(e){return 'nokey';}

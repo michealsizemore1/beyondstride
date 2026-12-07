@@ -58,6 +58,10 @@ object ChronicleLink {
             // keep the record small: only the last 30 days matter
             val cut = java.time.LocalDate.now().minusDays(30).toString()
             prefs(c).edit().putStringSet("applied", applied.filter { it >= cut }.toSet()).apply()
+            // setCheck for a past date moved the hidden Life page to that day: bring it back to today (audit fix N5),
+            // so typing in 📓 Full view doesn't save to yesterday.
+            val today = java.time.LocalDate.now().toString()
+            if (dates.any { it != today }) CcEngine.web?.evaluateJavascript("(window.ccNative&&ccNative.realDay)?ccNative.realDay():null", null)
             return
         }
         val w = CcEngine.web ?: return
