@@ -238,7 +238,9 @@ object CcEngine {
             val txt = try { lifeFile(app).readText() } catch (e: Exception) { ui.post { restoreFailed(app, "couldn't read the backup's Life file (${e.message})") }; return@Thread }
             ui.post {
                 w.evaluateJavascript("window.ccNative&&ccNative.lifeRestoreStart()", null)
-                var i = 0; while (i < txt.length) { w.evaluateJavascript("ccNative.lifeRestorePart(${org.json.JSONObject.quote(txt.substring(i, minOf(txt.length, i + 400_000)))})", null); i += 400_000 }
+                // Parts never end between the two halves of an emoji (a surrogate pair), or that character would arrive broken.
+                var i = 0; while (i < txt.length) { var e = minOf(txt.length, i + 400_000); if (e < txt.length && Character.isHighSurrogate(txt[e - 1])) e--
+                    w.evaluateJavascript("ccNative.lifeRestorePart(${org.json.JSONObject.quote(txt.substring(i, e))})", null); i = e }
                 w.evaluateJavascript("ccNative.lifeRestoreEnd()") { r ->
                     if (r?.contains("ok") == true) {
                         restoring = false
