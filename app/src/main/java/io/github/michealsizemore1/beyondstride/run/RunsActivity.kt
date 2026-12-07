@@ -126,7 +126,8 @@ open class RunsActivity : Activity() {
         // 📖 Chronicle's "Continue to my Bible study ›" (Dec 6 2026): open today's morning Bible study in the Life tab.
         if (i?.getStringExtra("open") == "biblestudy") {
             i.removeExtra("open")
-            startActivity(Intent(this, LifeActivity::class.java).putExtra("section", "bible").putExtra("study", true))
+            // Reuse a Life screen that's already open (its onNewIntent/onResume handle study and section), never a second one.
+            startActivity(Intent(this, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT).putExtra("section", "bible").putExtra("study", true))
             return
         }
         val data = i?.data ?: return
