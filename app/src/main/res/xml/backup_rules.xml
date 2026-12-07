@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6–11 Google backup (audit fix Dec 7 2026). The Anthropic key (prefs "ai")
+     and the Life page's WebView storage (holds the Command Center's ai_key) never go
+     to Google's backup. BeyondStride's own nightly/Drive backups cover restores. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="ai.xml" />
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>
