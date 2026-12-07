@@ -105,6 +105,19 @@ object ActivityStore {
         return Mileage(mi(mon), runs, mi(m1))
     }
 
+    /** Miles and runs for the dates from..to (inclusive), the Activities mileage way. Null before Activities arrive.
+     *  Used by the Sunday summary for the week that just ended (Sun–Sat; audit fix Dec 7 2026). */
+    fun mileageBetween(ctx: Context, from: java.time.LocalDate, to: java.time.LocalDate): Pair<Double, Int>? {
+        if (fetchedAt(ctx) == 0L) return null
+        val all = list(ctx); val a = from.toString(); val b = to.plusDays(1).toString()
+        fun inRange(d: String) = d >= a && d < b
+        val covered = all.filter { num(it, "distance") > 0 }.map { str(it, "date") }.toSet()
+        val miles = all.filter { inRange(str(it, "date")) }.sumOf { num(it, "distance") } +
+            exMiles(ctx).filter { (d, _) -> inRange(d) && d !in covered }.values.sum()
+        val runs = all.count { inRange(str(it, "date")) && str(it, "type").lowercase().contains("run") }
+        return miles to runs
+    }
+
     /**
      * A small copy of the Activities tab for the watch: today's plan workout, the four mileage tiles with goals,
      * streak, Training Load Ratio (miles), Personal Records and the 25 most recent activities.

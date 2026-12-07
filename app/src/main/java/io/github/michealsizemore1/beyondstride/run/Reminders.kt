@@ -158,13 +158,16 @@ object Reminders {
         }
         // Sunday summary: Sunday from 6 pm.
         if (on(ctx, "sunday") && today.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 18 && once(ctx, "sunday_$today")) {
-            val m = ActivityStore.mileage(ctx); val goal = ActivityStore.goal(ctx, "week"); val ac = ActivityStore.acwr(ctx)
-            val mon = today.minusDays(6).toString()
-            val week = NutritionStore.days(ctx).filter { it.date >= mon && it.count > 0 }
+            // The week that just ended: last Sunday through yesterday (Saturday). Weeks start on Sunday, so
+            // ActivityStore.mileage() would count only today (audit fix Dec 7 2026).
+            val wkFrom = ActivityStore.weekStart(today).minusWeeks(1); val wkTo = today.minusDays(1)
+            val m = ActivityStore.mileageBetween(ctx, wkFrom, wkTo); val goal = ActivityStore.goal(ctx, "week"); val ac = ActivityStore.acwr(ctx)
+            val mon = wkFrom.toString(); val sat = wkTo.toString()
+            val week = NutritionStore.days(ctx).filter { it.date >= mon && it.date <= sat && it.count > 0 }
             val fq = week.mapNotNull { io.github.michealsizemore1.beyondstride.Food.dayQuality(it)?.score }.takeIf { it.isNotEmpty() }?.average()
             val streak = ActivityStore.watchSummary(ctx)?.optInt("streak") ?: 0
             notify(ctx, 7199, "Your week", listOfNotNull(
-                m?.let { String.format(Locale.US, "%.1f mi", it.week) + (if (goal > 0) String.format(Locale.US, " of %.0f goal (%d%%)", goal, Math.round(it.week / goal * 100)) else "") + " · ${it.runs} runs" },
+                m?.let { (mi, runs) -> String.format(Locale.US, "%.1f mi", mi) + (if (goal > 0) String.format(Locale.US, " of %.0f goal (%d%%)", goal, Math.round(mi / goal * 100)) else "") + " · $runs runs" },
                 ac?.let { String.format(Locale.US, "Training load (miles) %.2f", it.first) },
                 fq?.let { String.format(Locale.US, "Food quality %.1f/10 avg", it) },
                 if (streak > 0) "🔥 $streak-week streak" else null).joinToString(" · ").ifEmpty { "Open BeyondStride for your week." }, RunsActivity::class.java)
