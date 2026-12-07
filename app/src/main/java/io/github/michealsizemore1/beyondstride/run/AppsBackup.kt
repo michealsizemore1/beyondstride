@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.File
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -53,12 +54,18 @@ object AppsBackup {
     /** Adds each app's snapshot to the backup zip ([health] = include Health Records). Returns how many apps went in. */
     fun copyInto(ctx: Context, z: ZipOutputStream, health: Boolean): Int {
         val index = JSONArray(); var n = 0
+        // Audit N8: each snapshot is read whole into a temp file and checked first, so a provider stream that fails
+        // halfway can't leave a cut-off apps/<pkg>.json in the zip (that app is just left out, as if it had no copy).
+        val tmp = File(ctx.cacheDir, "appsnap.tmp")
         states(ctx).filter { it.supported && it.at > 0L && (health || !it.app.health) }.forEach { s ->
             val ins = open(ctx, s.app.pkg) ?: return@forEach
             try {
-                ins.use { z.putNextEntry(ZipEntry("apps/${s.app.pkg}.json")); it.copyTo(z); z.closeEntry() }
+                ins.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                if (!completeJson(tmp)) return@forEach
+                z.putNextEntry(ZipEntry("apps/${s.app.pkg}.json")); tmp.inputStream().use { it.copyTo(z) }; z.closeEntry()
                 index.put(JSONObject().put("pkg", s.app.pkg).put("name", s.app.name).put("at", s.at).put("bytes", s.bytes).put("info", s.info)); n++
             } catch (e: Exception) { try { z.closeEntry() } catch (x: Exception) { } }
+            finally { tmp.delete() }
         }
         z.putNextEntry(ZipEntry("apps/index.json")); z.write(index.toString(2).toByteArray()); z.closeEntry()
         ctx.getSharedPreferences("backup", 0).edit().putInt("appsN", n).apply()
@@ -68,11 +75,34 @@ object AppsBackup {
     fun nameOf(pkg: String) = APPS.firstOrNull { it.pkg == pkg }?.name ?: pkg
 
     /** Sends one app its copy back; it's put back the next time that app opens. False if the app is missing or too old. */
-    fun restore(ctx: Context, pkg: String, bytes: ByteArray): Boolean {
+    fun restore(ctx: Context, pkg: String, bytes: ByteArray): Boolean = restore(ctx, pkg) { it.write(bytes) }
+    /** The same, streamed from a file (big snapshots with photos aren't held in memory). */
+    fun restore(ctx: Context, pkg: String, src: File): Boolean = restore(ctx, pkg) { out -> src.inputStream().use { it.copyTo(out) } }
+    private fun restore(ctx: Context, pkg: String, write: (java.io.OutputStream) -> Unit): Boolean {
         if (!known(pkg) || !installed(ctx, pkg) || !supported(ctx, pkg)) return false
         return try {
-            ctx.contentResolver.openOutputStream(uri(pkg, "restore"), "w")!!.use { it.write(bytes) }
+            ctx.contentResolver.openOutputStream(uri(pkg, "restore"), "w")!!.use { write(it) }
             ctx.contentResolver.call(uri(pkg, ""), "restoreReady", null, null)?.getBoolean("ok") == true
         } catch (e: Exception) { false }
     }
+
+    /** The file is one whole JSON object or array: brackets balance (outside strings) and nothing is cut off. Streams the file. */
+    fun completeJson(f: File): Boolean = try {
+        var depth = 0; var started = false; var inStr = false; var esc = false; var closed = false; var ok = true
+        f.inputStream().buffered().use { ins ->
+            while (ok) {
+                val b = ins.read(); if (b < 0) break
+                val c = b.toChar()
+                if (closed) { if (!c.isWhitespace()) ok = false; continue }
+                if (inStr) { if (esc) esc = false else if (c == '\\') esc = true else if (c == '"') inStr = false; continue }
+                when (c) {
+                    '"' -> inStr = true
+                    '{', '[' -> { depth++; started = true }
+                    '}', ']' -> { depth--; if (depth < 0) ok = false else if (depth == 0) closed = true }
+                    else -> if (!started && !c.isWhitespace()) ok = false
+                }
+            }
+        }
+        ok && started && closed && !inStr
+    } catch (e: Exception) { false }
 }

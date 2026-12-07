@@ -227,26 +227,33 @@ object Backup {
         var runs = 0; var courses = 0; val appsOk = mutableListOf<String>(); val appsMissed = mutableListOf<String>()
         var prefs: JSONObject? = null
         val base = ctx.filesDir.canonicalPath
+        // Audit N8: the big entries (Life backup, other apps' copies) are streamed to temp files instead of held in memory,
+        // and only handed over once the whole zip has been read — a cut-off file then sends nothing half-done to them.
+        val tmpDir = File(ctx.cacheDir, "restore_tmp").apply { deleteRecursively(); mkdirs() }
+        val appFiles = LinkedHashMap<String, File>(); var lifeTmp: File? = null; var listed: Set<String>? = null
+        try {
         ZipInputStream(ins.buffered()).use { z ->
             var e = z.nextEntry
             while (e != null) {
                 val name = e.name
-                val bytes = z.readBytes()
                 when {
                     !bs && !name.startsWith("apps/") -> { }   // only some apps picked: leave BeyondStride as it is
-                    name == "prefs.json" -> prefs = JSONObject(bytes.toString(Charsets.UTF_8))
-                    name == "backup.json" || name == "apps/index.json" -> { }
+                    name == "prefs.json" -> prefs = JSONObject(z.readBytes().toString(Charsets.UTF_8))
+                    name == "backup.json" -> { }
+                    name == "apps/index.json" -> listed = try { JSONArray(z.readBytes().toString(Charsets.UTF_8)).let { a ->
+                        (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("pkg")?.takeIf { p -> p.isNotEmpty() } }.toSet() } } catch (x: Exception) { null }
                     // 🗄 Your other apps: each gets its copy back (put back the next time it opens).
                     name.startsWith("apps/") && name.endsWith(".json") && !name.contains("..") -> {
                         val pkg = name.removePrefix("apps/").removeSuffix(".json")
                         if (!AppsBackup.known(pkg)) { }   // audit fix #6: never a package that isn't in AppsBackup.APPS
                         else if (apps != null && pkg !in apps) { }
-                        else if (AppsBackup.restore(ctx, pkg, bytes)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
+                        else { val f = File(tmpDir, "app${appFiles.size}.json"); f.outputStream().use { z.copyTo(it) }; appFiles[pkg] = f }
                     }
-                    name == "life_backup.json" -> { CcEngine.lifeFile(ctx).writeBytes(bytes); CcEngine.markLifeRestorePending(ctx) }
+                    name == "life_backup.json" -> { val f = File(tmpDir, "life.json"); f.outputStream().use { z.copyTo(it) }; lifeTmp = f }
                     (DIRS.any { name.startsWith("$it/") } || name in FILES) && !name.contains("..") -> {
                         val f = File(ctx.filesDir, name)
                         if (f.canonicalPath.startsWith(base)) {
+                            val bytes = z.readBytes()
                             f.parentFile?.mkdirs(); f.writeBytes(bytes)
                             if (name.startsWith("runs/")) runs++ else if (name.startsWith("courses/")) courses++
                         }
@@ -255,6 +262,14 @@ object Backup {
                 e = z.nextEntry
             }
         }
+        // The whole file was read: now the Life backup and the other apps' copies.
+        lifeTmp?.let { f -> val dst = CcEngine.lifeFile(ctx); if (!f.renameTo(dst)) f.copyTo(dst, overwrite = true); CcEngine.markLifeRestorePending(ctx) }
+        val inIndex = listed
+        appFiles.forEach { (pkg, f) ->
+            if (inIndex != null && pkg !in inIndex) return@forEach   // only apps the backup's own list says went in whole
+            if (AppsBackup.restore(ctx, pkg, f)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
+        }
+        } finally { try { tmpDir.deleteRecursively() } catch (x: Exception) { } }
         if (bs) NutriDay.forget()
         prefs?.let { all ->
             PREFS.forEach { name ->
