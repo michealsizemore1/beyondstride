@@ -3,6 +3,8 @@ name: Build BeyondStride
 on:
   push:
     branches: [main]
+    # Docs-only commits (audit reports, CLAUDE.md, README) don't need a new build-N release.
+    paths-ignore: ['audits/**', '**/*.md']
   workflow_dispatch:
 
 permissions:
