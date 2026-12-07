@@ -49,7 +49,7 @@ object LifeReviewUpgrade {
             @Suppress("DEPRECATION") settings.databaseEnabled = true
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest) = CcEngine.serve(view.context, req.url)
-                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = req.url.host != "michealsizemore1.github.io"
+                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !CcEngine.isBundled(view.context, req.url)
             }
             // Marks this as the app's copy, so the page doesn't sync with the website.
             addJavascriptInterface(object { @JavascriptInterface fun changed() {} }, "BSNative")
@@ -64,7 +64,7 @@ object LifeReviewUpgrade {
         var started = false
         w.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest) = CcEngine.serve(view.context, req.url)
-            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = req.url.host != "michealsizemore1.github.io"
+            override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !CcEngine.isBundled(view.context, req.url)
             override fun onPageFinished(view: WebView, url: String) {
                 if (started) return; started = true
                 // Give the page a few seconds to set itself up, then write the review and wait (up to 3 minutes).
