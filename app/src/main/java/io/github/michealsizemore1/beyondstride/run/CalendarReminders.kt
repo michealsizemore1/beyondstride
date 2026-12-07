@@ -79,7 +79,7 @@ object CalendarReminders {
             try {
                 nm.notify(d.getInt("id", 0), android.app.Notification.Builder(ctx, "ccevents").setSmallIcon(R.drawable.ic_stat_run)
                     .setContentTitle("🔔 " + d.getString("title")).setContentText(d.getString("text"))
-                    .setContentIntent(pi).setAutoCancel(true).build())
+                    .setContentIntent(pi).setAutoCancel(true).setLocalOnly(true).build()) // Life stays off the watch
             } catch (e: SecurityException) { }
             return Result.success()
         }
