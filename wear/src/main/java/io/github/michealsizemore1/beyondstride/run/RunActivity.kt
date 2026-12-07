@@ -1991,8 +1991,11 @@ class RunActivity : Activity() {
                 if (files.size <= 200) r0 else {
                     val saved = try { org.json.JSONObject(prefs.getString("pbRecords", null) ?: "") } catch (e: Exception) { org.json.JSONObject() }
                     val m = LinkedHashMap(r0)
+                    // Only records from runs older than the 200 re-read here are kept: a record from a re-read run that was
+                    // corrected (📏 Fix distance) or deleted must not stick.
+                    val oldest = all.minOfOrNull { it.optLong("start") } ?: 0L
                     saved.keys().forEach { k -> saved.optJSONObject(k)?.let { o -> val sec = o.optInt("sec")
-                        if (sec > 0 && sec < (m[k]?.sec ?: Int.MAX_VALUE)) m[k] = io.github.michealsizemore1.beyondstride.Insights.PB(sec, o.optLong("start")) } }
+                        if (sec > 0 && o.optLong("start") in 1 until oldest && sec < (m[k]?.sec ?: Int.MAX_VALUE)) m[k] = io.github.michealsizemore1.beyondstride.Insights.PB(sec, o.optLong("start")) } }
                     I.PB_DISTANCES.mapNotNull { (k, _) -> m[k]?.let { k to it } }.toMap()
                 }
             }
