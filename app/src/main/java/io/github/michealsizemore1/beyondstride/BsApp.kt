@@ -6,6 +6,7 @@ import android.app.Application
 class BsApp : Application() {
     override fun onCreate() {
         super.onCreate(); AppLock.install(this)
+        try { io.github.michealsizemore1.beyondstride.run.CcEngine.checkMovedPhone(this) } catch (e: Exception) { }   // new phone: put Life back from life_backup.json
         try { io.github.michealsizemore1.beyondstride.run.SysHealth.install(this) } catch (e: Exception) { }
         try { io.github.michealsizemore1.beyondstride.run.Seasons.install(this) } catch (e: Exception) { }   // 🎨 Settings → Theme (seasonal themes)   // 🩺 screen use (Settings → System health)
         // One time: decaf Caramel Brulée lattes logged before they counted toward liquids.

@@ -209,6 +209,21 @@ object CcEngine {
         }.start()
     }
     /** After a backup was restored: put the Life data back into the page (once), then it reloads. */
+    /** Audit fix #1 follow-up (Dec 7 2026): Google backup and phone-to-phone transfer leave out app_webview/ (it holds the
+     *  Command Center's ai_key), so on a phone set up from a backup or transfer the Life page starts empty while
+     *  files/life_backup.json did come across. The marker lives in noBackupFilesDir, which is never backed up or transferred:
+     *  if it's missing and there is no WebView storage yet but there is a Life backup file, the Life data is put back from
+     *  that file the first time Life opens. An existing install (WebView storage present) just gets the marker. Called from
+     *  BsApp.onCreate, before any WebView exists. */
+    fun checkMovedPhone(ctx: android.content.Context) {
+        try {
+            val marker = java.io.File(ctx.noBackupFilesDir, "life_webview_marker")
+            if (marker.exists()) return
+            val hasWebStorage = java.io.File(ctx.applicationInfo.dataDir, "app_webview").exists()
+            if (!hasWebStorage && lifeFile(ctx).length() > 0) markLifeRestorePending(ctx)
+            marker.writeText(System.currentTimeMillis().toString())
+        } catch (e: Exception) { }
+    }
     fun markLifeRestorePending(ctx: android.content.Context) = lp(ctx).edit().putBoolean("pending", true).putInt("restoreTries", 0).remove("restoreErr").apply()
     // ── 🧘 Meditation timed on the watch (Nov 29 2026). The one Life thing the watch sends: date + minutes, nothing comes back. ──
     private fun mq(ctx: android.content.Context) = ctx.getSharedPreferences("ccmedit", 0)
