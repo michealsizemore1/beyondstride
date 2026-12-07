@@ -60,13 +60,15 @@ object PhoneRuns {
         val o = disk ?: try {
             val full = parsed[f.path]?.second ?: JSONObject(f.readText())
             val I = io.github.michealsizemore1.beyondstride.Insights
-            val l = JSONObject(full.toString())
+            // Copy everything but the heavy arrays (the old way serialised the whole run, samples and all, just to copy it).
+            val l = JSONObject()
+            for (k in full.keys()) { if (k in LIGHT_DROP) continue
+                l.put(k, when (val v = full.opt(k)) { is JSONObject -> JSONObject(v.toString()); is org.json.JSONArray -> org.json.JSONArray(v.toString()); else -> v }) }
             if (l.optJSONObject("z2")?.has("pace") != true) I.zone2(full, hm, hr)?.let { z ->
                 l.put("z2", JSONObject().put("pace", z.secPerMile).put("power", z.power).put("minutes", z.minutes).put("hr", z.hr)) }
             if (!l.has("bests")) l.put("bests", JSONObject().apply { I.bestEfforts(full).forEach { (k, v) -> put(k, v) } })
             if (!l.has("mmp")) l.put("mmp", JSONObject().apply { io.github.michealsizemore1.beyondstride.CriticalPower.bests(full).forEach { (k, v) -> put("$k", v) } })
             if (!l.has("decoupling")) io.github.michealsizemore1.beyondstride.Decoupling.of(full)?.let { l.put("decoupling", it.toJson()) }
-            listOf("samples", "track", "rr", "strydLog", "liveLog").forEach { l.remove(it) }
             l.put("_src", stamp)
             try { lf.writeText(l.toString()) } catch (e: Exception) { }
             l
@@ -74,7 +76,8 @@ object PhoneRuns {
         lightMem[f.name] = stamp to o
         return o
     }
-    private val lightMem = java.util.concurrent.ConcurrentHashMap<String, Pair<String, JSONObject>>()
+    private val LIGHT_DROP = setOf("samples", "track", "rr", "strydLog", "liveLog")
+    private val lightMem =java.util.concurrent.ConcurrentHashMap<String, Pair<String, JSONObject>>()
     fun read(ctx: Context, start: Long): JSONObject? = file(ctx, start).takeIf { it.exists() }?.let { try { JSONObject(it.readText()) } catch (e: Exception) { null } }
 
     /** Deletes the run here and tells the watch to delete its copy too. */
