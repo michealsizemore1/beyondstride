@@ -49,7 +49,7 @@ Read this before you change anything. These are the owner's standing decisions.
 
 - 📌 Coach notes (Dec 5 2026): under each Coach AI answer, "📌 Save to a run" picks one of the last 40 runs and saves the question + answer onto that activity (`coachNotes` = JSON array string of {q,a,at}, `CoachAi.addCoachNote/removeCoachNote`); Activities shows them as 💬 Coach AI boxes under the run (tap = full answer, Remove).
 
-- 🎨 ThemeProvider.kt (Dec 6 2026, authority `<applicationId>.theme`): BeyondStride's current colours (bg, card, accent, edge, bar, line, light, season, falling effect) as JSON for Sizemore-signed apps (`com.sizemore.*`, key compared with another installed Sizemore app). Track & Field, NCAA Track & Field and Cross Country use it to match BeyondStride's look (CC repo android-app/bs-look.js). Only colours.
+- 🎨 ThemeProvider.kt (Dec 6 2026, authority `<applicationId>.theme`): BeyondStride's current colours (bg, card, accent, edge, bar, line, light, season, falling effect) as JSON for Sizemore-signed apps (`com.sizemore.*`, key checked against the fixed Sizemore certificate in SizemoreSig since Dec 7 2026). Track & Field, NCAA Track & Field and Cross Country use it to match BeyondStride's look (CC repo android-app/bs-look.js). Only colours.
 
 ## Audit fixes (Dec 7 2026)
 - Weekly audits live in audits/ (scheduled task, Sundays 11:55 PM MT; review only). The Dec 7 fixes are listed with their commits and how to undo each in audits/2026-12-07-fixes.md; branch `before-audit-fixes` = the code before them (build-512).
