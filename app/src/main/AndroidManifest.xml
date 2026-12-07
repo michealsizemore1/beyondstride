@@ -251,6 +251,11 @@
             android:windowSoftInputMode="adjustResize"
             android:taskAffinity="io.github.michealsizemore1.beyondstride.running" />
         <!-- 🎥 Run Studio reads recent runs (miles/time) here; RunsProvider checks the caller is Run Studio, signed with the Sizemore key. -->
+        <!-- 🎨 BeyondStride's current colours for the Sizemore apps that match its look (only colours; Sizemore-signed callers). -->
+        <provider
+            android:name=".run.ThemeProvider"
+            android:authorities="${applicationId}.theme"
+            android:exported="true" />
         <provider
             android:name=".run.RunsProvider"
             android:authorities="${applicationId}.runs"
