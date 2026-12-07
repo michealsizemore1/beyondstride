@@ -1,0 +1,24 @@
+name: Branch compile check
+
+# Compiles branches other than main (no release, nothing published).
+on:
+  push:
+    branches-ignore: [main, before-audit-fixes]
+  workflow_dispatch:
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+      - name: Compile phone, watch and face
+        run: gradle :app:assembleDebug :wear:assembleDebug :face:assembleRelease --no-daemon
+      - name: Unit tests
+        run: gradle :app:testDebugUnitTest --no-daemon
