@@ -19,7 +19,7 @@ object ChronicleLink {
     private val URI = android.net.Uri.parse("content://com.sizemore.chronicle.progress")
     private fun prefs(c: Context) = c.getSharedPreferences("chronicle_link", 0)
 
-    fun read(c: Context): JSONObject? = try {
+    fun read(c: Context): JSONObject? = if (!SizemoreSig.trusted(c, "com.sizemore.chronicle", "com.sizemore.chronicle.progress")) null else try {
         c.contentResolver.query(URI, null, null, null, null)?.use { cur -> if (cur.moveToFirst()) JSONObject(cur.getString(0)) else null }
     } catch (e: Exception) { null }
 

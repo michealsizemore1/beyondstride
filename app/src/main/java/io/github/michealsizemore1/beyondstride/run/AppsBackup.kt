@@ -30,7 +30,10 @@ object AppsBackup {
     private fun uri(pkg: String, path: String) = Uri.parse("content://$pkg.allbackup/$path")
     fun installed(ctx: Context, pkg: String) = try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
     /** The app's version has the backup hook (older versions need an update from App updates). */
-    fun supported(ctx: Context, pkg: String) = try { ctx.packageManager.resolveContentProvider("$pkg.allbackup", 0) != null } catch (e: Exception) { false }
+    /** Audit fix #6 (Dec 7 2026): only a package signed with the Sizemore key whose allbackup provider is its own counts. */
+    fun supported(ctx: Context, pkg: String) = try { ctx.packageManager.resolveContentProvider("$pkg.allbackup", 0) != null && SizemoreSig.trusted(ctx, pkg, "$pkg.allbackup") } catch (e: Exception) { false }
+    /** One of the apps in [APPS] (restore never sends data to a package that isn't on the list). */
+    fun known(pkg: String) = APPS.any { it.pkg == pkg }
 
     data class State(val app: App, val supported: Boolean, val at: Long, val bytes: Long, val info: String, val restorePending: Boolean, val restored: String, val restoredAt: Long = 0L)
 
@@ -45,7 +48,7 @@ object AppsBackup {
     }
 
     /** Opens an app's snapshot to read (null if it has none yet). Call off the main thread. */
-    fun open(ctx: Context, pkg: String): java.io.InputStream? = try { ctx.contentResolver.openInputStream(uri(pkg, "snapshot")) } catch (e: Exception) { null }
+    fun open(ctx: Context, pkg: String): java.io.InputStream? = if (!supported(ctx, pkg)) null else try { ctx.contentResolver.openInputStream(uri(pkg, "snapshot")) } catch (e: Exception) { null }
 
     /** Adds each app's snapshot to the backup zip ([health] = include Health Records). Returns how many apps went in. */
     fun copyInto(ctx: Context, z: ZipOutputStream, health: Boolean): Int {
@@ -66,7 +69,7 @@ object AppsBackup {
 
     /** Sends one app its copy back; it's put back the next time that app opens. False if the app is missing or too old. */
     fun restore(ctx: Context, pkg: String, bytes: ByteArray): Boolean {
-        if (!installed(ctx, pkg) || !supported(ctx, pkg)) return false
+        if (!known(pkg) || !installed(ctx, pkg) || !supported(ctx, pkg)) return false
         return try {
             ctx.contentResolver.openOutputStream(uri(pkg, "restore"), "w")!!.use { it.write(bytes) }
             ctx.contentResolver.call(uri(pkg, ""), "restoreReady", null, null)?.getBoolean("ok") == true

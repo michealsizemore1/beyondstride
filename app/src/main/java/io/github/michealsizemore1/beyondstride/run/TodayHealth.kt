@@ -30,7 +30,7 @@ object TodayHealth {
     fun setShown(ctx: Context, on: Boolean) = ctx.getSharedPreferences("syshealth", 0).edit().putBoolean("healthCard", on).apply()
 
     /** The app's latest summary and when it was shared, or null. */
-    fun read(ctx: Context): Pair<JSONObject, Long>? = if (!shares(ctx) || !allowed(ctx)) null else try {
+    fun read(ctx: Context): Pair<JSONObject, Long>? = if (!shares(ctx) || !allowed(ctx) || !SizemoreSig.trusted(ctx, PKG, "com.sizemore.health.summary")) null else try {
         ctx.contentResolver.query(URI, null, null, null, null)?.use { c ->
             if (!c.moveToFirst()) null else (c.getString(0) ?: "").takeIf { it.isNotEmpty() }?.let { JSONObject(it) to c.getLong(1) }
         }

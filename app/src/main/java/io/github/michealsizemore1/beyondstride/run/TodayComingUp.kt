@@ -27,7 +27,7 @@ object TodayComingUp {
     fun shown(ctx: Context) = ctx.getSharedPreferences("syshealth", 0).getBoolean("comingUpCard", true)
     fun setShown(ctx: Context, on: Boolean) = ctx.getSharedPreferences("syshealth", 0).edit().putBoolean("comingUpCard", on).apply()
 
-    fun read(ctx: Context, s: Src): Pair<JSONObject, Long>? = if (!shares(ctx, s) || !allowed(ctx, s)) null else try {
+    fun read(ctx: Context, s: Src): Pair<JSONObject, Long>? = if (!shares(ctx, s) || !allowed(ctx, s) || !SizemoreSig.trusted(ctx, s.pkg, s.uri.authority)) null else try {
         ctx.contentResolver.query(s.uri, null, null, null, null)?.use { c ->
             if (!c.moveToFirst()) null else (c.getString(0) ?: "").takeIf { it.isNotEmpty() }?.let { JSONObject(it) to c.getLong(1) }
         }

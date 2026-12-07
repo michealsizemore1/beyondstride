@@ -29,7 +29,7 @@ object TodayRetirement {
     private fun allowed(ctx: Context) = ctx.checkSelfPermission(PERM) == PackageManager.PERMISSION_GRANTED
 
     /** The planner's latest numbers and when they were shared, or null. */
-    fun read(ctx: Context): Pair<JSONObject, Long>? = if (!shares(ctx) || !allowed(ctx)) null else try {
+    fun read(ctx: Context): Pair<JSONObject, Long>? = if (!shares(ctx) || !allowed(ctx) || !SizemoreSig.trusted(ctx, PKG, "com.sizemore.retirement.summary")) null else try {
         ctx.contentResolver.query(URI, null, null, null, null)?.use { c ->
             if (!c.moveToFirst()) null else (c.getString(0) ?: "").takeIf { it.isNotEmpty() }?.let { JSONObject(it) to c.getLong(1) }
         }
