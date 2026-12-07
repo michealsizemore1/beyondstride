@@ -134,7 +134,7 @@ object RunTrim {
     //    The recorded distance is kept in "distFix" so it can be put back.
 
     /** The run with its distance set to [meters]. Null if it has no distance to scale. */
-    fun withDistance(run: JSONObject, meters: Double): JSONObject? {
+    fun withDistance(ctx: Context, run: JSONObject, meters: Double): JSONObject? {
         val old = run.optDouble("distance", 0.0); if (old <= 0 || meters <= 0) return null
         val f = meters / old
         val r = JSONObject(run.toString())
@@ -149,7 +149,7 @@ object RunTrim {
         r.remove("bests"); r.remove("newBests"); r.remove("z2")
         try { val G = io.github.michealsizemore1.beyondstride.Insights
             G.bestEfforts(r).takeIf { it.isNotEmpty() }?.let { r.put("bests", G.bestsJson(it)) }
-            G.zone2(r, r.optDouble("hrMax", 0.0), r.optDouble("hrRest", 0.0))?.let { r.put("z2", G.z2Json(it)) } } catch (e: Exception) { }
+            G.zone2(r, r.optDouble("hrMax", RunSettings.hrMax(ctx)), r.optDouble("hrRest", RunSettings.hrRest(ctx)))?.let { r.put("z2", G.z2Json(it)) } } catch (e: Exception) { }
         return r
     }
 
@@ -157,7 +157,7 @@ object RunTrim {
     fun fixDistance(ctx: Context, start: Long, miles: Double): Boolean {
         val run = PhoneRuns.read(ctx, start) ?: return false
         val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: run.optDouble("distance", 0.0)
-        val r = withDistance(run, miles * 1609.344) ?: return false
+        val r = withDistance(ctx, run, miles * 1609.344) ?: return false
         r.put("distFix", JSONObject().put("orig", orig).put("at", System.currentTimeMillis())); r.remove("distUnfix")
         PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
     }
@@ -166,7 +166,7 @@ object RunTrim {
     fun undoDistance(ctx: Context, start: Long): Boolean {
         val run = PhoneRuns.read(ctx, start) ?: return false
         val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: return false
-        val r = withDistance(run, orig) ?: return false
+        val r = withDistance(ctx, run, orig) ?: return false
         r.remove("distFix"); r.put("distUnfix", System.currentTimeMillis())
         PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
     }
