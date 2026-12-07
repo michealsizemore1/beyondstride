@@ -21,7 +21,7 @@ object AppsBackup {
     val APPS = listOf(
         App("com.sizemore.mcmoney", "M&C Money"), App("com.sizemore.retirement", "Retirement Planner"), App("com.sizemore.msiz", "MSIZ Terminal"),
         App("com.sizemore.ebay", "MCS Treasures"), App("com.sizemore.spanish", "Luma Spanish"), App("com.sizemore.health", "Health Records", true),
-        App("com.sizemore.upkeep", "Vehicle Upkeep"), App("com.sizemore.range", "Range Log"),
+        App("com.sizemore.upkeep", "Vehicle Upkeep"), App("com.sizemore.benefits", "Family Hub"), App("com.sizemore.range", "Range Log"),
         App("com.sizemore.pets", "Pet Care"), App("com.sizemore.cookbook", "Cindy's Cookbook"), App("com.sizemore.books", "Cindy's Books"),
         App("com.sizemore.records", "Cindy's Records"), App("com.sizemore.whodunit", "Whodunit"),
         App("com.sizemore.yahtzee", "Yahtzee"), App("com.sizemore.minigolf", "Mini Golf"), App("com.sizemore.racing", "Road Racer"), App("com.sizemore.frostbite", "Frostbite Rally"), App("com.sizemore.pacificace", "Pacific Ace"), App("com.sizemore.throttle", "Throttle Ridge"), App("com.sizemore.hopper", "Highway Hopper"), App("com.sizemore.strike", "Silent Strike"), App("com.sizemore.skypacer", "Sky Pacer"), App("com.sizemore.strength", "Stride Strength"), App("com.sizemore.droneacademy", "Drone Academy"), App("com.sizemore.guitar", "Six Strings"), App("com.sizemore.hiddenword", "Hidden Word"), App("com.sizemore.chronicle", "Chronicle"), App("com.sizemore.trivia", "Trivia Wheel"), App("com.sizemore.bibletrivia", "Bible Trivia Wheel"), App("com.sizemore.runstudio", "Run Studio"), App("com.sizemore.words", "Word Puzzles"), App("com.sizemore.top25", "Saturday Top 25"),
