@@ -85,8 +85,22 @@ class RunService : Service(), SensorEventListener, LocationListener {
                 try { RunStore.saveCurrent(this@RunService, Run.toJson()) } catch (e: Exception) { }
             }
             idleTick()
+            lockTick()
             handler.postDelayed(this, 1000)
         }
+    }
+
+    // ⏱ Audit #15: the wake lock used to be taken once for 4 hours when the start screen opened; after that, with the screen
+    // off, the 1-second ticks slowed and a long run under-counted. It's renewed when a run starts and every hour during it.
+    private var lockAt = 0L
+    private var wasActive = false
+    private fun lockTick() {
+        val active = Run.isActive; val now = System.currentTimeMillis()
+        if (active && (!wasActive || now - lockAt > 60 * 60_000L)) {
+            try { wakeLock?.acquire(2 * 60 * 60 * 1000L) } catch (e: Exception) { }
+            lockAt = now
+        }
+        wasActive = active
     }
 
     private fun idleTick() {
@@ -136,8 +150,10 @@ class RunService : Service(), SensorEventListener, LocationListener {
             if (Run.useStrap) strap = HrStrap(this).also { it.start() }
         } else { Run.strydStatus = "Allow Nearby devices"; Run.strapStatus = "Allow Nearby devices" }
 
+        // Not reference-counted, so acquiring again just restarts the timeout (renewed while a run goes on: audit #15).
         wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Scores:run").apply { acquire(4 * 60 * 60 * 1000L) }
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Scores:run").apply { setReferenceCounted(false); acquire(4 * 60 * 60 * 1000L) }
+        lockAt = System.currentTimeMillis()
 
         Speaker.init(this)
         Run.onEvent = { e -> buzz(e); Speaker.onEvent(e) }
