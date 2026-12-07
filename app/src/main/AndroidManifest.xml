@@ -64,6 +64,7 @@
         <package android:name="com.sizemore.minigolf" />
         <package android:name="com.sizemore.racing" />
         <package android:name="com.sizemore.frostbite" />
+        <package android:name="com.sizemore.pacificace" />
         <package android:name="com.sizemore.skypacer" />
         <package android:name="com.sizemore.strength" />
         <package android:name="com.sizemore.droneacademy" />
