@@ -238,7 +238,8 @@ object Backup {
                     // 🗄 Your other apps: each gets its copy back (put back the next time it opens).
                     name.startsWith("apps/") && name.endsWith(".json") && !name.contains("..") -> {
                         val pkg = name.removePrefix("apps/").removeSuffix(".json")
-                        if (apps != null && pkg !in apps) { }
+                        if (!AppsBackup.known(pkg)) { }   // audit fix #6: never a package that isn't in AppsBackup.APPS
+                        else if (apps != null && pkg !in apps) { }
                         else if (AppsBackup.restore(ctx, pkg, bytes)) appsOk += AppsBackup.nameOf(pkg) else appsMissed += AppsBackup.nameOf(pkg)
                     }
                     name == "life_backup.json" -> { CcEngine.lifeFile(ctx).writeBytes(bytes); CcEngine.markLifeRestorePending(ctx) }
