@@ -3,37 +3,24 @@ package io.github.michealsizemore1.beyondstride.run
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Context
-import android.content.pm.PackageManager
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
-import android.os.Build
-import java.security.MessageDigest
 
 /**
  * 🎥 Recent activities for Run Studio (Nov 29 2026), so a filmed shoot can fill in its miles and time from that day's run.
- * Only Run Studio and Stride Strength may read it: the caller must be one of CALLERS AND be signed with the same key as the other
- * Sizemore apps (compared with any other Sizemore app on the phone). Shares only date, title, type, miles, time, pace,
+ * Only Run Studio and Stride Strength may read it: the caller must be one of CALLERS AND be signed with the shared Sizemore key
+ * (fixed certificate SHA-256, SizemoreSig.CERT). Shares only date, title, type, miles, time, pace,
  * elevation gain and the source — nothing else (no health data, no keys).
  */
 class RunsProvider : ContentProvider() {
     override fun onCreate() = true
 
-    private fun certs(pm: PackageManager, pkg: String): Set<String> = try {
-        @Suppress("DEPRECATION")
-        val sigs = if (Build.VERSION.SDK_INT >= 28) pm.getPackageInfo(pkg, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo?.let {
-            if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory } ?: emptyArray()
-            else pm.getPackageInfo(pkg, PackageManager.GET_SIGNATURES).signatures ?: emptyArray()
-        sigs.map { s -> MessageDigest.getInstance("SHA-256").digest(s.toByteArray()).joinToString("") { "%02x".format(it) } }.toSet()
-    } catch (e: Exception) { emptySet() }
-
     private fun callerOk(ctx: Context): Boolean {
         val caller = callingPackage ?: return false
         if (caller !in CALLERS) return false
-        val pm = ctx.getPackageManager()
-        val mine = certs(pm, caller).ifEmpty { return false }
-        // Same signing key as another Sizemore app that's installed (they all share one key).
-        return REFS.any { ref -> certs(pm, ref).any { it in mine } }
+        // Audit N13 (Dec 7 2026): signed with the fixed Sizemore certificate (was: same key as another installed Sizemore app).
+        return SizemoreSig.signed(ctx, caller)
     }
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
@@ -99,7 +86,5 @@ class RunsProvider : ContentProvider() {
         const val CALLER = "com.sizemore.runstudio"
         /** Run Studio, and Stride Strength (Dec 4 2026: suggests strength days around hard runs, shows runs on its calendar). */
         val CALLERS = setOf(CALLER, "com.sizemore.strength")
-        private val REFS = listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.yahtzee", "com.sizemore.trivia",
-            "com.sizemore.words", "com.sizemore.whodunit", "com.sizemore.pets", "com.sizemore.upkeep", "com.sizemore.health", "com.sizemore.msiz")
     }
 }
