@@ -91,9 +91,23 @@ open class RunsActivity : Activity() {
     private fun handlePlanImport(data: android.net.Uri): Boolean {
         if (data.path?.startsWith("/plan") != true) return false
         val b64 = data.encodedFragment ?: return true
+        // Ask first (audit fix #7): any page or app can open this link, and importing replaces the plan on the phone and watch.
+        val days = try { org.json.JSONObject(String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP))) }
+            catch (e: Exception) { Toast.makeText(this, "Couldn't read the plan: ${e.message}", Toast.LENGTH_LONG).show(); return true }
+        val today = WorkoutStore.dayFmt.format(Date())
+        val upcoming = days.keys().asSequence().count { it >= today }
+        android.app.AlertDialog.Builder(this).setTitle("📅 Import a training plan?")
+            .setMessage("Import $upcoming day${if (upcoming == 1) "" else "s"} into your training plan?\n\n" +
+                "This replaces your planned workouts from today on (days you edited yourself are kept; upcoming days this plan doesn't have are cleared) and sends the plan to your watch.")
+            .setPositiveButton("Import") { _, _ -> importPlanNow(days) }
+            .setNegativeButton("Cancel", null)
+            .show()
+        return true
+    }
+
+    private fun importPlanNow(days: org.json.JSONObject) {
         Thread {
             val msg = try {
-                val days = org.json.JSONObject(String(android.util.Base64.decode(b64, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)))
                 val n = WorkoutStore.importPlan(this, days)
                 "Received ${days.length()} days: $n workouts imported" +
                     (if (WorkoutStore.restDays > 0) ", ${WorkoutStore.restDays} rest days" else "") +
@@ -105,7 +119,6 @@ open class RunsActivity : Activity() {
                 startActivity(Intent(this, WorkoutsActivity::class.java).putExtra("tab", "plan"))
             }
         }.start()
-        return true
     }
 
     /** Links into the app (the Command Center's "Send plan to Running app"). */
