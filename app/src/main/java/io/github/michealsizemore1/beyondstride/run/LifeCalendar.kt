@@ -99,10 +99,16 @@ class LifeCalendar(private val act: Activity, private val web: WebView, private 
     private fun loadDay() {
         val dt = LocalDate.parse(selected)
         dayLabel.text = dt.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US))
-        js("ccNative.events(${JSONObject.quote(selected)})") { r ->
-            val arr = try { JSONArray(r) } catch (e: Exception) { JSONArray() }
+        val sel = selected
+        web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.calendar?ccNative.events(${JSONObject.quote(sel)}):null")) { raw0 ->
+            val (hooked, r) = LifeRead.unwrap(raw0)
+            val cc = try { JSONArray(r ?: "[]") } catch (e: Exception) { JSONArray() }
+            // 🌱 Your events and money dates from BeyondStride's own copy when it's safe (training-plan days still from the page)
+            LifeRead.read(act, r != null && LifeRead.use(act, LifeRead.Area.CALENDAR, hooked), { c -> LifeRead.mergeEvents(cc, LifeCalendarData.events(c, sel)) }) { m ->
+            if (selected != sel || act.isFinishing) return@read
+            val arr = m ?: cc
             list.removeAllViews()
-            if (arr.length() == 0) { list.addView(RunUi.text(act, "No events.", RunUi.MUTED, 13f).apply { setPadding(0, d(4), 0, 0) }); return@js }
+            if (arr.length() == 0) { list.addView(RunUi.text(act, "No events.", RunUi.MUTED, 13f).apply { setPadding(0, d(4), 0, 0) }); return@read }
             for (i in 0 until arr.length()) {
                 val e = arr.getJSONObject(i); val mine = e.optString("kind") == "mine"
                 val badge = when (e.optString("kind")) { "training" -> "🏃 Training plan"; "habit" -> "🌱 Habit"; "money" -> "💵 Bill"; else -> "" }
@@ -121,7 +127,7 @@ class LifeCalendar(private val act: Activity, private val web: WebView, private 
                     if (mine) setOnClickListener { edit(e) }
                 })
             }
-        }
+        } }
     }
 
     /** Add (e == null) or edit one of your events. */

@@ -124,16 +124,21 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
             heroDates = try { org.json.JSONArray(LifeUi.str(r)).let { a -> (0 until a.length()).map { a.getString(it) } } } catch (e: Exception) { emptyList() }
             paintHeroDay(); ccDates = heroDates }
         heroDay?.let { day -> fillPast(day) }
-        web.evaluateJavascript("window.ccNative&&ccNative.biblePage?JSON.stringify({info:(window.bibleStudy&&bibleStudy.info?bibleStudy.info():null),page:JSON.parse(ccNative.biblePage())}):null") { r ->
-            val j = LifeUi.obj(r) ?: return@evaluateJavascript
+        web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.biblePage?JSON.stringify({info:(window.bibleStudy&&bibleStudy.info?bibleStudy.info():null),page:JSON.parse(ccNative.biblePage())}):null")) { r ->
+            val (hooked, raw) = LifeRead.unwrap(r)
+            val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
+            LifeBibleData.check(act, JSONObject(cj.toString()), ccDates)
+            // 🌱 BeyondStride's own copy of the card and checks when it's safe (LifeRead)
+            LifeRead.read(act, LifeRead.use(act, LifeRead.Area.BIBLE, hooked), { c -> JSONObject(cj.toString()).also { LifeRead.mergeBible(it, LifeBibleData.info(c), LifeBibleData.page(c)) } }) { mj ->
+            if (act.isFinishing) return@read
+            val j = mj ?: cj
             if (heroDay == null) j.optJSONObject("info")?.let { fillHero(it) }
-            LifeBibleData.check(act, j, ccDates)
-            val p = j.optJSONObject("page") ?: return@evaluateJavascript
+            val p = j.optJSONObject("page") ?: return@read
             p.optJSONObject("checks")?.let { c -> boxes.forEach { (k, b) -> val st = c.optString(k); states[k] = st; LifeUi.paintBox(b, st) } }
             verse.text = p.optString("verse"); LifeUi.setIfIdle(verseField, p.optString("text"))
             fun res(t: TextView, s: String) { t.text = s; t.visibility = if (s.isBlank()) View.GONE else View.VISIBLE }
             res(explain, p.optString("explain")); res(worship, p.optString("worship")); res(prayer, p.optString("prayer"))
-        }
+        } }
     }
     /** An earlier day's saved study on the card (from the Journal list): status, passages, Review study, Journal. */
     private fun fillPast(day: String) = web.evaluateJavascript("(function(){try{return JSON.stringify(bibleStudy.nJournal().filter(function(o){return o.date===${JSONObject.quote(day)};})[0]||null);}catch(e){return '';}})()") { r ->

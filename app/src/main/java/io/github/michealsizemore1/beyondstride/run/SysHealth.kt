@@ -79,6 +79,8 @@ object SysHealth {
                 fix = "Open the Life tab; it compares the reviews every 10 minutes while open.", failing = LifeReviewData.failing(ctx)),
             Check("🌱", "Calendar from BeyondStride's copy" + LifeCalendarData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeCalendarData.lastOk(ctx), 24.0 * 3, false,
                 fix = "Open the Life tab; it compares the calendar every 10 minutes while open.", failing = LifeCalendarData.failing(ctx)),
+            Check("🌱", "Life screens read BeyondStride's copy · " + LifeRead.info(ctx), LifeRead.lastAt(ctx).takeIf { it > 0L && LifeRead.on(ctx) } ?: System.currentTimeMillis(), 24.0 * 7, false,
+                fix = "Open the Life tab. Turn it off below (Options) to go back to the Command Center's answers."),
             Check("🌱", "Library from BeyondStride's copy" + LifeLibraryData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeLibraryData.lastOk(ctx), 24.0 * 7, false,
                 fix = "Open Life → 📚 Library; each load compares it with the Command Center.", failing = LifeLibraryData.failing(ctx)),
             Check("🌱", "Wellness & Meditation from BeyondStride's copy" + LifeWellnessData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeWellnessData.lastOk(ctx), 24.0 * 3, false,
@@ -271,6 +273,7 @@ class SystemHealthActivity : Activity() {
         sw("Warn me when something stops", "A red line on Today and at most one notification a day (phone only)", SysHealth.warnOn(this)) { SysHealth.setWarn(this, it) }
         sw("Weekly self-check notification", "Sunday daytime, only when it finds something (phone only)", SelfCheck.notifyOn(this)) { SelfCheck.setNotify(this, it) }
         sw("Track which screens I use", "Stays on this phone; only used for the list above", SysHealth.trackOn(this)) { SysHealth.setTrack(this, it) }
+        sw("Life screens read BeyondStride's copy", "Daily, Wellness, Reviews, Calendar, Bible, Habits. Saving still goes through the Command Center; an area whose 🌱 check fails goes back to it by itself", LifeRead.on(this)) { LifeRead.setOn(this, it) }
         sw("Calendar card on Today", "Coming up on the Life tab's calendar (not workouts)", TodayCalendar.shown(this)) { TodayCalendar.setShown(this, it) }
 
         setContentView(ScrollView(this).apply { setBackgroundColor(RunUi.BG); addView(col) })

@@ -84,6 +84,14 @@ object LifeStore {
         CcEngine.ui.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
     }
 
+    /** Runs [block] on the copy's own thread, after every save already handed over (so it sees them). */
+    fun after(block: () -> Unit) = ex.execute { try { block() } catch (e: Exception) { } }
+    /** Installs the save listener in the Command Center page if this page load doesn't have it yet (cheap; every CcEngine.ready). */
+    fun hook(act: Activity, web: WebView) {
+        web.evaluateJavascript("window.__bsm?1:0") { r -> if (r?.contains("1") == true) return@evaluateJavascript
+            val js = try { act.assets.open("life/life-mirror.js").bufferedReader().readText() } catch (e: Exception) { return@evaluateJavascript }
+            web.evaluateJavascript(js, null) }
+    }
     // ── Hooking up and checking ──
     private var syncAt = 0L
     /** Installs the listener in the Command Center page (once per page load) and checks the copy (at most every 10 min unless [force]). */

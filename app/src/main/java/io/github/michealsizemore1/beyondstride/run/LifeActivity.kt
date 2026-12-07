@@ -349,17 +349,30 @@ class LifeActivity : Activity() {
     private val reload: Runnable = Runnable {
         // While you're in 📓 Full (maybe looking at another day), don't refresh: the refresh moves the page back to today.
         if (page == 2) return@Runnable
-        web.evaluateJavascript("(window.ccNative&&typeof load==='function')?(ccNative.all?ccNative.all(${dayArg().removePrefix(",")}):ccNative.focus()):null") { r ->
-            val json = try { (JSONTokener(r).nextValue() as? String)?.let { JSONObject(it) } } catch (e: Exception) { null }
+        web.evaluateJavascript(LifeRead.wrap("(window.ccNative&&typeof load==='function')?(ccNative.all?ccNative.all(${dayArg().removePrefix(",")}):ccNative.focus()):null")) { r ->
+            val (hooked, raw) = LifeRead.unwrap(r)
+            val json = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null }
             if (json == null) {
                 // 🌱 While the Command Center is starting, show Focus and the checks from BeyondStride's own copy (LifeDaily).
                 if (tries == 0) LifeDaily.all(this, viewDate ?: java.time.LocalDate.now().toString())?.let { n -> focusCard?.fill(n); checksCard?.fill(n); bibleChecks?.fill(n) } ?: focusCard?.loading()
                 if (tries++ < 60) ui.postDelayed(reload, 700) ; return@evaluateJavascript }
-            LifeDaily.check(this, viewDate ?: java.time.LocalDate.now().toString(), json)
-            LifeWellnessData.check(this, json)
+            val day = viewDate ?: java.time.LocalDate.now().toString()
+            val cc = JSONObject(json.toString())    // the Command Center's own answer, for the 🌱 self-checks
+            LifeDaily.check(this, day, cc)
+            LifeWellnessData.check(this, cc)
             LifeReviewData.check(this, web)
             LifeCalendarData.check(this, web)
-            tries = 0; CcEngine.ready(this@LifeActivity); if (pendingStudy) { pendingStudy = false; ui.postDelayed({ bibleCard?.go?.performClick() }, 400) }; focusCard?.fill(json); if (page == 0) calendar?.load(); scheduleCard?.fill(json); checksCard?.fill(json); bibleChecks?.fill(json); meditCard?.fill(json); wellCard?.fill(json); bibleCard?.fill(json); libCard?.fill(json); if (page == 6 && section == "habits2") habitsCard?.load(); if (page == 6 && section == "bible") lifeBible?.load(); if (page == 6 && section == "library") lifeLibrary?.load(); medHeader?.fill(json); reviewCard?.fill(json); journalCard?.fill(json); weekCard?.fill(json)
+            tries = 0; CcEngine.ready(this@LifeActivity); if (pendingStudy) { pendingStudy = false; ui.postDelayed({ bibleCard?.go?.performClick() }, 400) }
+            // 🌱 Show BeyondStride's own copy of the values (Daily, Wellness & Meditation, Reviews) when it's safe (LifeRead).
+            val useD = LifeRead.use(this, LifeRead.Area.DAILY, hooked); val useW = LifeRead.use(this, LifeRead.Area.WELL, hooked); val useR = LifeRead.use(this, LifeRead.Area.REVIEWS, hooked)
+            LifeRead.read(this, useD || useW || useR, { c -> JSONObject(json.toString()).also { m ->
+                if (useD) LifeDaily.all(c, day)?.let { LifeRead.mergeDaily(m, it) }
+                if (useW) LifeRead.mergeWell(m, LifeWellnessData.wellness(c), LifeWellnessData.meditation(c))
+                if (useR) { LifeRead.mergeFields(m.optJSONObject("review"), LifeReviewData.day(c, java.time.LocalDate.now().toString()))
+                    m.optJSONObject("weekly")?.let { w -> LifeRead.mergeFields(w, LifeReviewData.weekly(c, w.optInt("off"))) } } } }) { merged -> val json = merged ?: json
+            if (isFinishing || isDestroyed) return@read
+            focusCard?.fill(json); if (page == 0) calendar?.load(); scheduleCard?.fill(json); checksCard?.fill(json); bibleChecks?.fill(json); meditCard?.fill(json); wellCard?.fill(json); bibleCard?.fill(json); libCard?.fill(json); if (page == 6 && section == "habits2") habitsCard?.load(); if (page == 6 && section == "bible") lifeBible?.load(); if (page == 6 && section == "library") lifeLibrary?.load(); medHeader?.fill(json); reviewCard?.fill(json); journalCard?.fill(json); weekCard?.fill(json)
+            }
             // An older copy of the Command Center is still cached (the website updates before this screen can use the
             // new parts): fetch the newest once.
             if ((!json.has("checks") || !json.has("schedule") || !json.has("review") || !json.has("wellness") || !json.has("weekly") || !json.has("journal")) && !refreshed) { refreshed = true; web.clearCache(true); web.reload(); ui.postDelayed(reload, 2500) }
@@ -602,16 +615,20 @@ class LifeActivity : Activity() {
             paintDay()
             if (off == 0L) { note.visibility = View.GONE; reload.run(); return }
             val dt = date().toString()
-            web.evaluateJavascript("window.ccNative&&ccNative.reviewDay?ccNative.reviewDay(${JSONObject.quote(dt)}):null") { r ->
+            web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.reviewDay?ccNative.reviewDay(${JSONObject.quote(dt)}):null")) { r ->
                 if (date().toString() != dt) return@evaluateJavascript
-                val j = try { (JSONTokener(r).nextValue() as? String)?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-                val arr = j.optJSONArray("fields") ?: return@evaluateJavascript
+                val (hooked, raw) = LifeRead.unwrap(r)
+                val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
+                LifeRead.read(this@LifeActivity, LifeRead.use(this@LifeActivity, LifeRead.Area.REVIEWS, hooked), { c -> JSONObject(cj.toString()).also { LifeRead.mergeFields(it, LifeReviewData.day(c, dt)) } }) { mj ->
+                if (date().toString() != dt) return@read
+                val j = mj ?: cj
+                val arr = j.optJSONArray("fields") ?: return@read
                 var any = false
                 for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); val et = edits[o.optString("id")] ?: continue
                     if (o.optString("value").isNotBlank()) any = true; if (!et.hasFocus() && et.text.toString() != o.optString("value")) et.setText(o.optString("value")) }
                 note.text = if (any) "An earlier day. Changes you type here save to that day." else "No review was saved for this day. You can type one here."
                 note.visibility = View.VISIBLE
-            }
+            } }
         }
         private fun aiFill() {
             if (off != 0L) { pastFill(); return }

@@ -39,9 +39,15 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
     private fun color(c: Char) = when (c) { 'd' -> GREEN; 'p' -> PURPLE; 's' -> SLATE; 'n' -> 0xFF1A211F.toInt(); else -> EMPTY }
 
     fun load() {
-        web.evaluateJavascript("window.ccNative&&ccNative.habitsPage?ccNative.habitsPage($off):null") { r ->
-            val j = try { (JSONTokener(r).nextValue() as? String)?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-            data = j; draw(); LifeHabitsData.check(act, off, j)
+        val o = off
+        web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.habitsPage?ccNative.habitsPage($o):null")) { r ->
+            val (hooked, raw) = LifeRead.unwrap(r)
+            val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
+            LifeHabitsData.check(act, o, JSONObject(cj.toString()))
+            // 🌱 BeyondStride's own copy of the numbers when it's safe (LifeRead)
+            LifeRead.read(act, LifeRead.use(act, LifeRead.Area.HABITS, hooked), { c -> LifeHabitsData.page(c, o)?.let { m -> JSONObject(cj.toString()).also { LifeRead.mergeHabits(it, m) } } }) { mj ->
+                if (off != o || act.isFinishing) return@read
+                data = mj ?: cj; draw() }
         }
     }
     private fun act(js: String) = web.evaluateJavascript("window.ccNative&&$js") { load(); changed() }

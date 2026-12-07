@@ -53,6 +53,8 @@
     idbCache=cache;BSNative.lsIdbManifest(JSON.stringify(m));
   }catch(e){try{BSNative.lsIdbManifest('error: '+e);}catch(x){}}})();return 'started';};
   window.__bsmIdbSend=function(keys){var o={};if(idbCache)JSON.parse(keys).forEach(function(k){if(k in idbCache)o[k]=idbCache[k];});idbCache=null;send(o);return 'ok';};
+  // Step 1 of reading from BeyondStride's copy (Dec 6 2026): send any queued saves now, before a screen reads the copy.
+  window.__bsmFlush=function(){if(t){clearTimeout(t);flush();}return 1;};
   window.addEventListener('pagehide',function(){if(t){clearTimeout(t);flush();}});
   document.addEventListener('visibilitychange',function(){if(document.hidden&&t){clearTimeout(t);flush();}});
   return 'ok';
