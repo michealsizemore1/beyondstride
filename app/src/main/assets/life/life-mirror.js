@@ -10,11 +10,14 @@
     return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
   function hc(s){var h=0;for(var i=0;i<s.length;i++)h=(Math.imul(h,31)+s.charCodeAt(i))|0;return s.length+':'+h;}
   var MAX=400000;
+  // Where a part that starts at i ends: never between the two halves of an emoji (a UTF-16 surrogate pair), or that
+  // character arrives broken, the hash check fails and the item is never copied (audit fix #13).
+  function cutAt(v,i){var e=Math.min(v.length,i+MAX);if(e<v.length){var c=v.charCodeAt(e-1);if(c>=0xD800&&c<=0xDBFF)e--;}return e;}
   function send(o){
     var cur={},size=0,any=false;
     function out(){if(any)BSNative.lsPut(JSON.stringify(cur));cur={};size=0;any=false;}
     Object.keys(o).forEach(function(k){var v=o[k];var n=(v?v.length:0)+k.length;
-      if(v&&n>MAX){out();BSNative.lsBigStart(k);for(var i=0;i<v.length;i+=MAX)BSNative.lsBigPart(v.substring(i,i+MAX));BSNative.lsBigEnd(hc(v));return;}
+      if(v&&n>MAX){out();BSNative.lsBigStart(k);for(var i=0,e;i<v.length;i=e){e=cutAt(v,i);BSNative.lsBigPart(v.substring(i,e));}BSNative.lsBigEnd(hc(v));return;}
       cur[k]=v;size+=n;any=true;if(size>MAX)out();});
     out();
   }

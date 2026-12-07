@@ -442,7 +442,7 @@
         var names=['my_life_command_center_large_storage','BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'],idb={},files=0;
         for(var j=0;j<names.length;j++){var d=await dump(names[j]);if(d){idb[names[j]]=d;Object.keys(d).forEach(function(st){files+=d[st].length;});}}
         var json=JSON.stringify({format:'beyondstride-life-backup',version:1,createdAt:new Date().toISOString(),items:n,files:files,localStorage:ls,indexedDB:idb});
-        for(var p=0;p<json.length;p+=400000)BSNative.lifePart(json.slice(p,p+400000));
+        for(var p=0,e;p<json.length;p=e){e=Math.min(json.length,p+400000);if(e<json.length){var c=json.charCodeAt(e-1);if(c>=0xD800&&c<=0xDBFF)e--;}BSNative.lifePart(json.slice(p,e));}   // never split an emoji's surrogate pair
         BSNative.lifeDone(n+' items · '+files+' pictures/files'+(skipped.length?' (skipped: '+skipped.join(', ')+')':''));
       }catch(e){try{BSNative.lifeDone('error: '+e);}catch(x){}}})();
       return true;},
