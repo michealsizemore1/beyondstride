@@ -46,8 +46,12 @@ object LifeStore {
         val f = File(dir(ctx), name(k))
         if (v == null) { f.delete(); idx(ctx).remove(k); return }
         val tmp = File(dir(ctx), name(k) + ".tmp")
-        tmp.writeText(v); tmp.renameTo(f); idx(ctx)[k] = hc(v)
+        // An IndexedDB record is compared by the page's cheap stand-in hash (Blobs by type + size, audit fix #14), so keep
+        // the hash the page listed for it; anything else keeps the hash of its value.
+        tmp.writeText(v); tmp.renameTo(f); idx(ctx)[k] = (if (k.startsWith(IDB)) idbSig.remove(k) else null) ?: hc(v)
     }
+    /** IndexedDB records asked for by [idbManifest] → the hash the page listed for each, used when the record arrives. */
+    private val idbSig = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     // ── Never secrets (audit fix N14): the same name rule as the Life backup and life-mirror.js, plus any value holding an
     // Anthropic key. Such an item is dropped from the copy instead of saved. (IndexedDB items are named by record, not by
@@ -86,14 +90,29 @@ object LifeStore {
 
     /** The page's list of IndexedDB records (key → length:hash): drop what's gone, ask for what's new or changed. */
     fun idbManifest(ctx: Context, json: String) = ex.execute {
-        val m = try { JSONObject(json) } catch (e: Exception) { p(ctx).edit().putString("idbinfo", "files: " + json.take(80)).apply(); return@execute }
+        val o = try { JSONObject(json) } catch (e: Exception) { p(ctx).edit().putString("idbinfo", "files: " + json.take(80)).apply(); return@execute }
+        // Audit fix #14: the page now sends {v:2, m:{key→hash}, dbs:{db:{names:[stores], ok:[stores read completely]}}}.
+        // Missing records are dropped only from stores that were read completely (or no longer exist), so a store that
+        // timed out keeps its copy. The old shape (just key→hash, everything read) still works as before.
+        val v2 = o.optInt("v") == 2 && o.optJSONObject("m") != null
+        val m = if (v2) o.getJSONObject("m") else o
+        val dbs = if (v2) o.optJSONObject("dbs") ?: JSONObject() else null
+        fun droppable(k: String): Boolean {
+            if (dbs == null) return true
+            val parts = k.removePrefix(IDB).split('|', limit = 3); if (parts.size < 3) return false
+            val d = dbs.optJSONObject(parts[0]) ?: return false   // that database wasn't read: leave its records alone
+            fun has(a: JSONArray?, s: String) = a != null && (0 until a.length()).any { a.optString(it) == s }
+            return has(d.optJSONArray("ok"), parts[1]) || !has(d.optJSONArray("names"), parts[1])
+        }
+        if (idbSig.size > 20_000) idbSig.clear()   // never grows without end if asked-for records keep not arriving
         val have = idx(ctx)
-        val need = JSONArray(); m.keys().forEach { k -> if (have[k] != m.getString(k)) need.put(k) }
-        val gone = have.keys.filter { it.startsWith(IDB) && !m.has(it) }
+        val need = JSONArray(); m.keys().forEach { k -> val h = m.getString(k); if (have[k] != h) { need.put(k); idbSig[k] = h } }
+        val gone = have.keys.filter { it.startsWith(IDB) && !m.has(it) && droppable(it) }
         gone.forEach { write(ctx, it, null) }; if (gone.isNotEmpty()) saveIdx(ctx)
         p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putString("idbinfo", "${m.length()} journal/picture/file records" +
             (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")).apply()
         val w = webRef?.get() ?: return@execute
+        if (need.length() == 0) return@execute
         CcEngine.ui.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
     }
 

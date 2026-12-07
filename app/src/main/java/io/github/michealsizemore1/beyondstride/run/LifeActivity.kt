@@ -196,7 +196,10 @@ class LifeActivity : Activity() {
             if (title != null) ui.post { try { openSection(name, title) } catch (e: Exception) { } }
         }
     }
-    override fun onResume() { super.onResume(); openToolsIfAsked(); CcEngine.get(this); web.onResume(); CcEngine.pushWellness(this); Thread { try { CalendarReminders.refresh(applicationContext) } catch (e: Exception) { } }.start(); web.evaluateJavascript("window.ccSync&&ccSync.now()", null); if (!full) { ui.removeCallbacks(reload); ui.postDelayed(reload, 300) } }
+    override fun onResume() { super.onResume()
+        // The shared page was replaced while this screen was away (its renderer crashed; audit fix #14): rebuild around the new one.
+        if (CcEngine.get(this) !== web) { recreate(); return }
+        openToolsIfAsked(); web.onResume(); CcEngine.pushWellness(this); Thread { try { CalendarReminders.refresh(applicationContext) } catch (e: Exception) { } }.start(); web.evaluateJavascript("window.ccSync&&ccSync.now()", null); if (!full) { ui.removeCallbacks(reload); ui.postDelayed(reload, 300) } }
     // Upload anything not yet sent before the app goes to the background.
     override fun onPause() { study.stopReading(); more.pause(); CcEngine.exportLife(this); web.evaluateJavascript("window.ccSync&&ccSync.now()", null); web.onPause(); super.onPause() }
     override fun onSaveInstanceState(out: Bundle) { super.onSaveInstanceState(out); out.putInt("page", page) }
