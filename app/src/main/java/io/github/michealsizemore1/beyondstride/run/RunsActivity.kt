@@ -110,6 +110,12 @@ open class RunsActivity : Activity() {
 
     /** Links into the app (the Command Center's "Send plan to Running app"). */
     private fun handleLink(i: Intent?) {
+        // 📖 Chronicle's "Continue to my Bible study ›" (Dec 6 2026): open today's morning Bible study in the Life tab.
+        if (i?.getStringExtra("open") == "biblestudy") {
+            i.removeExtra("open")
+            startActivity(Intent(this, LifeActivity::class.java).putExtra("section", "bible").putExtra("study", true))
+            return
+        }
         val data = i?.data ?: return
         if (data.scheme != "beyondstride" && data.scheme != "scoresrun") return
         handlePlanImport(data)

@@ -46,7 +46,10 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
     private val body = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(d(14), d(4), d(14), d(24)) }
     private val scroll = ScrollView(act).apply { addView(body) }
     private val back = RunUi.button(act, "‹ Back", 0xFF374151.toInt(), Color.WHITE) { go(step - 1) }
-    private val next = RunUi.button(act, "Next ›", 0xFF7C3AED.toInt(), Color.WHITE) { go(step + 1) }
+    // 📖 When today's reading was already heard in Chronicle, Next from the opening prayer skips straight to the Study step.
+    private val next = RunUi.button(act, "Next ›", 0xFF7C3AED.toInt(), Color.WHITE) {
+        val heard = state?.let { it.optInt("chron") > 0 && (it.optJSONObject("done")?.optBoolean("audio") == true) } == true
+        go(if (step == 0 && heard) 2 else step + 1) }
     private var step = 0
     private var shown = ""                       // the date on screen
     private var dates = listOf<String>()         // days with a saved study
@@ -252,6 +255,7 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
 
     private fun drawRead(j: JSONObject) {
         val done = j.optJSONObject("done") ?: JSONObject()
+        if (j.optInt("chron") > 0) body.addView(RunUi.text(act, "✓ Day ${j.optInt("chron")} heard in Chronicle — you can go on to the study.", 0xFF22C55E.toInt(), 13f, true).apply { setPadding(0, d(4), 0, d(2)) })
         body.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(6), 0, 0)
             addView(RunUi.button(act, if (reading) "⏸ Pause" else if (pausedAt >= 0) "▶ Resume" else "🎧 Read aloud", 0xFF7C3AED.toInt(), Color.WHITE) {
                     if (reading) pauseReading() else if (pausedAt >= 0) resumeReading() else readAloud(); sig = ""; state?.let { draw(it) } },

@@ -381,7 +381,22 @@ var box=document.querySelector('.tri-check[data-key="'+key+'"]');if(!box)return;
         S={date:date,source:r.source,day:r.day||'',text:r.text,label:r.label,segs:parseSegs(r.text),key:r.key||null,focus:null,study:null,answers:{s:'',o:[],a:[],p:''},step:0,done:{},finished:false};}
     }
     if(!S.segs||!S.segs.length){S=null;return 'noreading';}
+    chronApply();
     S._err='';if(!S.study)prepare();
+    return 'ok';
+  }
+  // 📖 Chronicle (Dec 6 2026): BeyondStride's ChronicleLink calls nChron(today, mmdd, planDay, heard) from CcEngine.ready.
+  //  · heard = today's Chronicle reading is finished → the Read step counts as done (like "✓ I listened in my Bible app").
+  //  · the study follows Chronicle's day: if Chronicle's plan was moved (catch-up), today's study opens that day's reading,
+  //    unless a study for today already exists or you picked a day yourself today.
+  function chronApply(){var c=ls('bstudy_chron');if(!S||!c||c.date!==S.date||S.date!==todayKey())return;
+    S.chron=c.day;if(!S.done.audio){S.done.audio=true;S.done[1]=true;persist();}}
+  function nChron(date,md,day,heard){
+    if(heard){ls('bstudy_chron',{date:date,day:day});
+      if(S&&S.date===date)chronApply();
+      else{var sv=ls(sessionKey(date));if(sv&&sv.done&&!sv.done.audio){sv.done.audio=true;sv.done[1]=true;sv.chron=day;ls(sessionKey(date),sv);}}}
+    var bd=ls('bstudy_day');
+    if(md&&plan().type==='oneyear'&&!ls(sessionKey(date))&&!(S&&S.date===date)&&!(bd&&bd.date===date&&!bd.chron)&&md!==mmdd(date))ls('bstudy_day',{date:date,day:md,chron:day});
     return 'ok';
   }
   // 🖍 Your highlights, by verse ("Book C:V" → [[from,to,color],…], character positions in the verse text). Kept with the
@@ -395,7 +410,7 @@ var box=document.querySelector('.tri-check[data-key="'+key+'"]');if(!box)return;
     if(S.study&&S.step===4&&!S.closing)closing();
     var st=S.study,v=null;
     if(S.verses)v=S.verses.map(function(list,i){return {ref:segLabel(S.segs[i]),nlt:nltLink([S.segs[i]]),verses:list.map(function(x){return {b:x.b,c:x.c,v:x.v,t:x.t,k:isKey(x)?1:inFocus(x)?2:0};})};});
-    return JSON.stringify({date:S.date,label:S.label,ref:refText(),step:S.step,done:S.done,finished:!!S.finished,study:st||null,answers:S.answers,closing:S.closing||'',
+    return JSON.stringify({date:S.date,label:S.label,ref:refText(),step:S.step,done:S.done,chron:S.chron||0,finished:!!S.finished,study:st||null,answers:S.answers,closing:S.closing||'',
       preparing:!!S._preparing,error:S._err||'',verses:v,loadingVerses:!!S._loading,nlt:nltLink(S.segs),memory:memoryLine(),xref:S._x||{},hl:hlFor(S.verses)});
   }
   function nAnswer(k,val){if(!S)return false;if(k==='s'||k==='p')S.answers[k]=String(val||'');else{var arr=S.answers[k[0]];if(!arr)return false;arr[+k.slice(1)]=String(val||'');}persist();return true;}
@@ -424,7 +439,7 @@ var box=document.querySelector('.tri-check[data-key="'+key+'"]');if(!box)return;
       return {date:o.date,label:st.focus_label||'',theme:st.theme||'',ref:o.segs?o.segs.map(segLabel).join('; '):((o.book||'')+' '+(o.chapter||'')),
         s:a.s||'',o:(a.o||[]).filter(Boolean),a:(a.a||[]).filter(Boolean),p:a.p||'',finished:!!o.finished};});}
   window.bibleStudy={nDates:nDates,nHl:nHl,nDay:nDay,nFix:nFix,nPlan:nPlan,nCard:nCard,nJournal:nJournal,info:info,nStart:nStart,nState:nState,nStep:function(i){stepTo(i);return nState();},nAnswer:nAnswer,nXref:nXref,
-    nListened:function(){listened();return true;},nListenedApp:function(){listened();if(S&&S.step===1)stepTo(2);return true;},nRetry:function(){if(S){S._err='';S._preparing=false;if(!S.study)prepare();}return true;},open:open,close:close,step:function(d){stepTo(S.step+d);},go:function(i){stepTo(i);},listen:listen,listened:listened,listenedApp:listenedApp,xref:xref,plan:choosePlan,journal:journal,day:pickDay,fix:fixReading,
+    nChron:nChron,nListened:function(){listened();return true;},nListenedApp:function(){listened();if(S&&S.step===1)stepTo(2);return true;},nRetry:function(){if(S){S._err='';S._preparing=false;if(!S.study)prepare();}return true;},open:open,close:close,step:function(d){stepTo(S.step+d);},go:function(i){stepTo(i);},listen:listen,listened:listened,listenedApp:listenedApp,xref:xref,plan:choosePlan,journal:journal,day:pickDay,fix:fixReading,
     retry:function(){S._preparing=false;render();}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(renderCard,800);});else setTimeout(renderCard,800);
 })();

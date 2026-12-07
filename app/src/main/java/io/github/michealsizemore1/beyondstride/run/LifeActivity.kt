@@ -180,10 +180,16 @@ class LifeActivity : Activity() {
 
     // 🧰 Tools open from Settings (Nov 27 2026): Settings → Tools starts this screen on the Tools page; Back returns to Settings.
     private var toolsFromSettings = false
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent) }
+    // 📖 Chronicle → "Continue to my Bible study": open today's study once the Life page is ready.
+    private var pendingStudy = false
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent); setIntent(intent)
+        if (intent.getBooleanExtra("study", false)) { intent.removeExtra("study"); pendingStudy = true; ui.post { try { openSection("bible", "📖 Bible") } catch (e: Exception) { } }; ui.removeCallbacks(reload); ui.postDelayed(reload, 300) }
+    }
     private fun openToolsIfAsked() {
         if (intent?.getBooleanExtra("tools", false) == true) { intent.removeExtra("tools"); toolsFromSettings = true; showPage(4); moreScroll.scrollTo(0, 0) }
         // Today's checks tiles (Nov 30 2026): tapping Bible / Meditation / Listening / Wellness on Today opens that Life area.
+        if (intent?.getBooleanExtra("study", false) == true) { intent.removeExtra("study"); pendingStudy = true }
         intent?.getStringExtra("section")?.let { name ->
             intent.removeExtra("section")
             val title = when (name) { "bible" -> "📖 Bible"; "meditate" -> "🧘 Meditate"; "library" -> "📚 Library"; "wellness" -> "❤️ Wellness"; else -> null }
@@ -353,7 +359,7 @@ class LifeActivity : Activity() {
             LifeWellnessData.check(this, json)
             LifeReviewData.check(this, web)
             LifeCalendarData.check(this, web)
-            tries = 0; CcEngine.ready(this@LifeActivity); focusCard?.fill(json); if (page == 0) calendar?.load(); scheduleCard?.fill(json); checksCard?.fill(json); bibleChecks?.fill(json); meditCard?.fill(json); wellCard?.fill(json); bibleCard?.fill(json); libCard?.fill(json); if (page == 6 && section == "habits2") habitsCard?.load(); if (page == 6 && section == "bible") lifeBible?.load(); if (page == 6 && section == "library") lifeLibrary?.load(); medHeader?.fill(json); reviewCard?.fill(json); journalCard?.fill(json); weekCard?.fill(json)
+            tries = 0; CcEngine.ready(this@LifeActivity); if (pendingStudy) { pendingStudy = false; ui.postDelayed({ bibleCard?.go?.performClick() }, 400) }; focusCard?.fill(json); if (page == 0) calendar?.load(); scheduleCard?.fill(json); checksCard?.fill(json); bibleChecks?.fill(json); meditCard?.fill(json); wellCard?.fill(json); bibleCard?.fill(json); libCard?.fill(json); if (page == 6 && section == "habits2") habitsCard?.load(); if (page == 6 && section == "bible") lifeBible?.load(); if (page == 6 && section == "library") lifeLibrary?.load(); medHeader?.fill(json); reviewCard?.fill(json); journalCard?.fill(json); weekCard?.fill(json)
             // An older copy of the Command Center is still cached (the website updates before this screen can use the
             // new parts): fetch the newest once.
             if ((!json.has("checks") || !json.has("schedule") || !json.has("review") || !json.has("wellness") || !json.has("weekly") || !json.has("journal")) && !refreshed) { refreshed = true; web.clearCache(true); web.reload(); ui.postDelayed(reload, 2500) }
