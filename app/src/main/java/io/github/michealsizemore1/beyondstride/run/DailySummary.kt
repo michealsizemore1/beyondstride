@@ -99,6 +99,25 @@ object DailySummary {
     /** The next publish re-sends the last 4 months (after a fix that changes past days' numbers). */
     fun resendAll(ctx: Context) { p(ctx).edit().putBoolean("backSleep2", false).apply() }
 
+    /**
+     * Audit N10 (Dec 7 2026): once a day, drops bookkeeping keys for dates over [PRUNE_DAYS] old — this file's sig_<date>
+     * (the backfill only goes back 120 days) and the reminders' sent_<what>_<date> — so they don't pile up forever.
+     * Keys without a date at the end (like a shoe's sent_shoe_<id>_<level>) are kept. Called from the hourly check.
+     */
+    const val PRUNE_DAYS = 150L
+    fun prune(ctx: Context) {
+        val today = LocalDate.now().toString(); val pr = p(ctx)
+        if (pr.getString("prunedOn", "") == today) return
+        val cut = LocalDate.now().minusDays(PRUNE_DAYS).toString()
+        val dated = Regex("^(sig|sent)_(.*_)?(\\d{4}-\\d{2}-\\d{2})$")
+        fun clean(sp: android.content.SharedPreferences, prefix: String) {
+            val old = sp.all.keys.filter { k -> k.startsWith(prefix) && dated.matchEntire(k)?.groupValues?.get(3)?.let { it < cut } == true }
+            if (old.isNotEmpty()) sp.edit().apply { old.forEach { remove(it) } }.apply()
+        }
+        try { clean(pr, "sig_"); clean(ctx.getSharedPreferences("reminders", 0), "sent_") } catch (e: Exception) { }
+        pr.edit().putString("prunedOn", today).apply()
+    }
+
     fun publish(ctx: Context, force: Boolean = false) {
         if (!NutritionSync.ready(ctx)) return
         val pr = p(ctx); val now = System.currentTimeMillis()
@@ -116,8 +135,10 @@ object DailySummary {
                 if (!force && pr.getInt("sig_$d", 0) == sig) return@forEach
                 val c = (URL("$base$d.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"; doOutput = true; connectTimeout = 15_000; readTimeout = 20_000; setRequestProperty("Content-Type", "application/json") }
-                c.outputStream.use { it.write(o.toString().toByteArray()) }
-                if (c.responseCode in 200..299) { pr.edit().putInt("sig_$d", sig).apply(); SysHealth.mark(ctx, "daily") }
+                try {
+                    c.outputStream.use { it.write(o.toString().toByteArray()) }
+                    if (c.responseCode in 200..299) { pr.edit().putInt("sig_$d", sig).apply(); SysHealth.mark(ctx, "daily") }
+                } finally { c.disconnect() }
             } catch (e: Exception) { }
         }
         if (days) pr.edit().putBoolean("backSleep2", true).apply()
@@ -134,8 +155,10 @@ object DailySummary {
             if (force || pr.getInt("actsig", 0) != sig) {
                 val c = (URL(Live.db(ctx) + "/nutrition/" + NutritionSync.key(ctx) + "/beyondstride/activities.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"; doOutput = true; connectTimeout = 15_000; readTimeout = 30_000; setRequestProperty("Content-Type", "application/json") }
-                c.outputStream.use { it.write(JSONObject().put("list", arr).put("at", System.currentTimeMillis()).toString().toByteArray()) }
-                if (c.responseCode in 200..299) pr.edit().putInt("actsig", sig).apply()
+                try {
+                    c.outputStream.use { it.write(JSONObject().put("list", arr).put("at", System.currentTimeMillis()).toString().toByteArray()) }
+                    if (c.responseCode in 200..299) pr.edit().putInt("actsig", sig).apply()
+                } finally { c.disconnect() }
             }
         } catch (e: Exception) { }
         // Training plan days (a week back, three weeks ahead) for the Command Center's My Schedule.
@@ -147,8 +170,10 @@ object DailySummary {
             if (force || pr.getInt("plansig", 0) != sig) {
                 val c = (URL(Live.db(ctx) + "/nutrition/" + NutritionSync.key(ctx) + "/beyondstride/plan.json").openConnection() as HttpURLConnection).apply {
                     requestMethod = "PUT"; doOutput = true; connectTimeout = 15_000; readTimeout = 20_000; setRequestProperty("Content-Type", "application/json") }
-                c.outputStream.use { it.write(JSONObject().put("days", o).put("at", System.currentTimeMillis()).toString().toByteArray()) }
-                if (c.responseCode in 200..299) pr.edit().putInt("plansig", sig).apply()
+                try {
+                    c.outputStream.use { it.write(JSONObject().put("days", o).put("at", System.currentTimeMillis()).toString().toByteArray()) }
+                    if (c.responseCode in 200..299) pr.edit().putInt("plansig", sig).apply()
+                } finally { c.disconnect() }
             }
         } catch (e: Exception) { }
     }
