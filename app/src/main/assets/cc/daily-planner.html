@@ -14,8 +14,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Planner">
 <title>My Life Command Center</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.7.107/pdf.min.js"></script>
+<!-- Chart.js 4.4.1 and pdf.js 3.7.107 are bundled in the app (assets/cc), no longer loaded from a CDN. pdf.js finds pdf.worker.min.js next to itself. -->
+<script src="chart.umd.js"></script>
+<script src="pdf.min.js"></script>
 <script>
 (function(){
   var build=(document.querySelector('meta[name="app-build"]')||{}).content||'2026-10-15-7',checking=false;
