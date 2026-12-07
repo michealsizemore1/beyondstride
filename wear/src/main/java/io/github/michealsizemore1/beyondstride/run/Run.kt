@@ -635,9 +635,31 @@ object RunStore {
         File(dir(ctx), "${json.optLong("start")}.json").writeText(json.toString())
     }
 
-    /** Autosave of the run in progress, so a crash or restart doesn't lose it. */
-    fun saveCurrent(ctx: Context, json: JSONObject) = currentFile(ctx).writeText(json.toString())
-    fun clearCurrent(ctx: Context) { currentFile(ctx).delete() }
+    /**
+     * Autosave of the run in progress, so a crash or restart doesn't lose it. Audit N9: [json] is the snapshot built on the
+     * main thread (Run.toJson copies every list); turning it into text and writing it happen on one background thread,
+     * into a temp file that is then renamed over the old one, so a crash mid-write never leaves a cut-off file.
+     */
+    fun saveCurrent(ctx: Context, json: JSONObject) {
+        val app = ctx.applicationContext; val g = saveGen
+        saver.execute {
+            if (g != saveGen) return@execute   // the run finished (clearCurrent) after this save was queued
+            try {
+                val f = currentFile(app); val tmp = File(f.parentFile, f.name + ".tmp")
+                tmp.writeText(json.toString())
+                if (g != saveGen) { tmp.delete(); return@execute }
+                if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+            } catch (e: Exception) { }
+        }
+    }
+    fun clearCurrent(ctx: Context) {
+        saveGen++
+        val f = currentFile(ctx); f.delete()
+        // Again after any save already being written, so it can't bring the file back.
+        saver.execute { f.delete(); File(f.parentFile, f.name + ".tmp").delete() }
+    }
+    private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
+    @Volatile private var saveGen = 0
 
     /** If the watch restarted mid-run, keep what was recorded as a finished run. */
     fun recoverInterrupted(ctx: Context): Boolean {
