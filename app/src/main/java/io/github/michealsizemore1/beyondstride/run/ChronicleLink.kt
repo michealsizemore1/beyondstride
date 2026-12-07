@@ -45,7 +45,10 @@ object ChronicleLink {
     } catch (e: Exception) { "" }
     private fun study(c: Context, j: JSONObject, done: JSONObject) {
         val today = java.time.LocalDate.now()
-        val day = try { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(j.optString("start")), today).toInt() + 1 } catch (e: Exception) { return }
+        val raw = try { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(j.optString("start")), today).toInt() + 1 } catch (e: Exception) { return }
+        // The plan has 365 days. In a leap year (first in 2028) a Jan 1 start reaches day 366 on Dec 31: treat it as day 365,
+        // the year's last reading (12-31 in bible.json), instead of skipping the day (audit fix N11). Other years are unchanged.
+        val day = if (raw == 366 && today.isLeapYear && today.monthValue == 12 && today.dayOfMonth == 31) 365 else raw
         if (day !in 1..365) return
         val t = today.toString(); val heard = done.has(t); val md = mmdd(c, day)
         CcEngine.ui.post {
