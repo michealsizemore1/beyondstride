@@ -1,10 +1,13 @@
 package io.github.michealsizemore1.beyondstride.run
 
+import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -26,6 +29,11 @@ import java.util.concurrent.TimeUnit
  * Your events come from the Life tab itself: it hands the phone a copy whenever the calendar changes
  * (since Nov 21 2026 the Life tab no longer syncs with the Command Center website). Checked hourly (with the
  * other reminders) and whenever the Life tab opens; each reminder is scheduled once for its exact time.
+ *
+ * Audit N3 (Dec 7 2026): reminders are AlarmManager alarms that fire in Doze (exact when Android allows it, otherwise
+ * setAndAllowWhileIdle), so "1 hour before" isn't pushed back by tens of minutes. WorkManager is only the fallback if
+ * the alarm can't be set. Alarms vanish on reboot, so every refresh re-sets them (same PendingIntent = replaced, not
+ * doubled), and [Receiver] refreshes after a reboot or app update.
  */
 object CalendarReminders {
     private fun p(ctx: Context) = ctx.getSharedPreferences("ccreminders", 0)
@@ -54,33 +62,73 @@ object CalendarReminders {
                 if (!at.isAfter(now) || at.isAfter(until)) continue
                 val name = "ccrem_" + e.optString("id") + "_" + e.optString("date") + "_" + time + "_" + rem
                 keep.add(name)
-                if (name in old) continue
                 val whenText = try { LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a", Locale.US)) } catch (x: Exception) { time }
                 val day = LocalDate.parse(e.optString("date"))
                 val dayText = when (day) { LocalDate.now() -> "today"; LocalDate.now().plusDays(1) -> "tomorrow"; else -> day.format(DateTimeFormatter.ofPattern("EEE MMM d", Locale.US)) }
-                val data = Data.Builder().putString("title", e.optString("title", "Event"))
-                    .putString("text", "$dayText at $whenText" + (e.optString("note").takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
-                    .putInt("id", name.hashCode()).build()
+                val title = e.optString("title", "Event")
+                val text = "$dayText at $whenText" + (e.optString("note").takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+                val atMs = try { at.atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() } catch (x: Exception) { continue }
+                // Alarm first; a WorkManager copy booked by an older version is dropped so it can't fire twice.
+                if (alarm(ctx, name, atMs, title, text)) { if (name in old) wm.cancelUniqueWork(name); continue }
+                if (name in old) continue
+                val data = Data.Builder().putString("title", title).putString("text", text).putInt("id", name.hashCode()).build()
                 wm.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<Fire>()
                     .setInitialDelay(Duration.between(now, at).toMillis(), TimeUnit.MILLISECONDS).setInputData(data).build())
             }
         }
-        (old - keep).forEach { wm.cancelUniqueWork(it) }      // deleted / moved / changed events
+        (old - keep).forEach { wm.cancelUniqueWork(it); cancelAlarm(ctx, it) }      // deleted / moved / changed events
         p(ctx).edit().putStringSet("names", keep).apply()
+    }
+
+    private const val ACTION = "io.github.michealsizemore1.beyondstride.CC_REMINDER"
+    private fun alarmIntent(ctx: Context, name: String, title: String? = null, text: String? = null): PendingIntent {
+        val i = Intent(ctx, Receiver::class.java).setAction(ACTION).setData(Uri.parse("ccrem://reminder/" + Uri.encode(name)))
+        if (title != null) i.putExtra("title", title).putExtra("text", text).putExtra("id", name.hashCode())
+        return PendingIntent.getBroadcast(ctx, name.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+    /** Sets (or re-sets) the alarm for one reminder. False if AlarmManager couldn't take it (then WorkManager is used). */
+    private fun alarm(ctx: Context, name: String, atMs: Long, title: String, text: String): Boolean = try {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        if (am == null) false else {
+            val pi = alarmIntent(ctx, name, title, text)
+            val exact = android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+            if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi)
+            true
+        }
+    } catch (e: Exception) { false }
+    private fun cancelAlarm(ctx: Context, name: String) {
+        try { val pi = alarmIntent(ctx, name); ctx.getSystemService(AlarmManager::class.java)?.cancel(pi); pi.cancel() } catch (e: Exception) { }
+    }
+
+    /** Posts the reminder (same channel, ids and tap-to-open-Life for the alarm and the WorkManager fallback). */
+    private fun post(ctx: Context, id: Int, title: String?, text: String?) {
+        val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
+        nm.createNotificationChannel(NotificationChannel("ccevents", "Calendar reminders", NotificationManager.IMPORTANCE_HIGH))
+        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        try {
+            nm.notify(id, android.app.Notification.Builder(ctx, "ccevents").setSmallIcon(R.drawable.ic_stat_run)
+                .setContentTitle("🔔 " + title).setContentText(text)
+                .setContentIntent(pi).setAutoCancel(true).setLocalOnly(true).build()) // Life stays off the watch
+        } catch (e: SecurityException) { }
+    }
+
+    /** The alarm going off, and re-setting the alarms after a reboot / app update (alarms don't survive a reboot). */
+    class Receiver : BroadcastReceiver() {
+        override fun onReceive(ctx: Context, intent: Intent) {
+            when (intent.action) {
+                ACTION -> post(ctx, intent.getIntExtra("id", 0), intent.getStringExtra("title"), intent.getStringExtra("text"))
+                Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                    val app = ctx.applicationContext; val done = goAsync()
+                    Thread { try { refresh(app) } catch (e: Exception) { } finally { done.finish() } }.start()
+                }
+            }
+        }
     }
 
     class Fire(c: Context, w: WorkerParameters) : Worker(c, w) {
         override fun doWork(): Result {
-            val ctx = applicationContext; val d = inputData
-            val nm = ctx.getSystemService(NotificationManager::class.java) ?: return Result.success()
-            nm.createNotificationChannel(NotificationChannel("ccevents", "Calendar reminders", NotificationManager.IMPORTANCE_HIGH))
-            val pi = PendingIntent.getActivity(ctx, d.getInt("id", 0), Intent(ctx, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-            try {
-                nm.notify(d.getInt("id", 0), android.app.Notification.Builder(ctx, "ccevents").setSmallIcon(R.drawable.ic_stat_run)
-                    .setContentTitle("🔔 " + d.getString("title")).setContentText(d.getString("text"))
-                    .setContentIntent(pi).setAutoCancel(true).setLocalOnly(true).build()) // Life stays off the watch
-            } catch (e: SecurityException) { }
+            post(applicationContext, inputData.getInt("id", 0), inputData.getString("title"), inputData.getString("text"))
             return Result.success()
         }
     }
