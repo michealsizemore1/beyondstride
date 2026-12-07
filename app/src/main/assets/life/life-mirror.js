@@ -36,28 +36,59 @@
   // ── Stage 1b: the picture/file and journal stores (IndexedDB). Read only: a store that doesn't exist yet is never created. ──
   // Each record becomes one item "\u0001idb|<db>|<store>|<key as JSON>" whose value is JSON [key, value]; pictures kept as
   // Blobs are turned into data: links ({__blob:type,data}). BeyondStride compares by length+hash and asks only for the rest.
+  // Audit fix #14 (Dec 7 2026): the 30-minute check no longer reads every picture/file. The list hashes a stand-in where a
+  // Blob counts by type + size (+ name/date for a File); a Blob is read only when its record is actually sent, and nothing
+  // is kept in memory between the list and the send (the records are read again). The list also says which stores were
+  // read completely, so BeyondStride only drops missing records from those (a store that timed out is left alone).
   var IDBS=['my_life_command_center_large_storage','BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'];
-  var idbCache=null;
+  var IDBP='\u0001idb|';
+  function isBlob(x){return typeof Blob!=='undefined'&&x instanceof Blob;}
   function blob2(b){return new Promise(function(res){try{var fr=new FileReader();fr.onload=function(){res({__blob:b.type||'',data:fr.result});};fr.onerror=function(){res(null);};fr.readAsDataURL(b);}catch(e){res(null);}});}
   async function plain(v){
-    if(typeof Blob!=='undefined'&&v instanceof Blob)return await blob2(v);
-    if(v&&typeof v==='object'&&!Array.isArray(v)){var o={},ks=Object.keys(v);for(var i=0;i<ks.length;i++){var x=v[ks[i]];o[ks[i]]=(typeof Blob!=='undefined'&&x instanceof Blob)?await blob2(x):x;}return o;}
+    if(isBlob(v))return await blob2(v);
+    if(v&&typeof v==='object'&&!Array.isArray(v)){var o={},ks=Object.keys(v);for(var i=0;i<ks.length;i++){var x=v[ks[i]];o[ks[i]]=isBlob(x)?await blob2(x):x;}return o;}
     return v;}
-  function dump(name){return new Promise(function(res0){var fin=false,res=function(v){if(!fin){fin=true;res0(v);}};setTimeout(function(){res(null);},8000);var made=false,r;
-    try{r=indexedDB.open(name);}catch(e){res(null);return;}
-    r.onupgradeneeded=function(){made=true;try{r.transaction.abort();}catch(e){}};r.onerror=function(){res(null);};
-    r.onsuccess=function(){var db=r.result,out={};if(made){db.close();res(null);return;}var names=[].slice.call(db.objectStoreNames);if(!names.length){db.close();res(null);return;}
-      var left=names.length;names.forEach(function(st){var rows=[],tx;try{tx=db.transaction(st,'readonly');}catch(e){if(--left===0){db.close();res(out);}return;}
-        var c=tx.objectStore(st).openCursor();c.onsuccess=function(){var cur=c.result;if(cur){rows.push([cur.key,cur.value]);cur.continue();}else{out[st]=rows;if(--left===0){db.close();res(out);}}};
-        c.onerror=function(){if(--left===0){db.close();res(out);}};});};});}
+  // Same shape as plain() (so records without Blobs hash exactly like their saved value), but Blobs aren't read.
+  function bsig(b){return {__blob:b.type||'',size:b.size,name:b.name||undefined,mod:b.lastModified||undefined};}
+  function sig(v){
+    if(isBlob(v))return bsig(v);
+    if(v&&typeof v==='object'&&!Array.isArray(v)){var o={},ks=Object.keys(v);for(var i=0;i<ks.length;i++){var x=v[ks[i]];o[ks[i]]=isBlob(x)?bsig(x):x;}return o;}
+    return v;}
+  function rk(name,st,key){return IDBP+name+'|'+st+'|'+JSON.stringify(key);}
+  // Opens a store database without ever creating it: null = doesn't exist, false = couldn't open.
+  function openRO(name){return new Promise(function(res){var made=false,r;try{r=indexedDB.open(name);}catch(e){res(false);return;}
+    r.onupgradeneeded=function(){made=true;try{r.transaction.abort();}catch(e){}};r.onerror=function(){res(made?null:false);};
+    r.onsuccess=function(){var db=r.result;if(made){db.close();res(null);return;}res(db);};});}
+  // Walks one store with a cursor, calling each(key,value) as it goes (nothing collected). true = read to the end.
+  function walk(db,st,each){return new Promise(function(res){var tx;try{tx=db.transaction(st,'readonly');}catch(e){res(false);return;}
+    var c;try{c=tx.objectStore(st).openCursor();}catch(e){res(false);return;}
+    c.onsuccess=function(){var cur=c.result;if(cur){try{each(cur.key,cur.value);}catch(e){}cur.continue();}else res(true);};c.onerror=function(){res(false);};});}
+  // One database for the list: adds key → hash to m; {names, ok} when it was opened (ok = stores read completely), or null.
+  function listDb(name,m){return new Promise(function(res0){var fin=false,res=function(v){if(!fin){fin=true;res0(v);}};
+    var info={names:[],ok:[]};setTimeout(function(){res(null);},8000);
+    openRO(name).then(function(db){if(db===null){res(info);return;}if(!db){res(null);return;}
+      var names=info.names=[].slice.call(db.objectStoreNames);
+      Promise.all(names.map(function(st){return walk(db,st,function(key,value){var v=JSON.stringify([key,sig(value)]);if(okV(v))m[rk(name,st,key)]=hc(v);})
+        .then(function(ok){if(ok)info.ok.push(st);});})).then(function(){db.close();res(info);});});});}
   window.__bsmIdb=function(){(async function(){try{
-    var m={},cache={};
-    for(var j=0;j<IDBS.length;j++){var d=await dump(IDBS[j]);if(!d)continue;
-      for(var st in d){for(var i=0;i<d[st].length;i++){var kv=d[st][i],k='\u0001idb|'+IDBS[j]+'|'+st+'|'+JSON.stringify(kv[0]);
-        var v=JSON.stringify([kv[0],await plain(kv[1])]);if(!okV(v))continue;cache[k]=v;m[k]=hc(v);}}}
-    idbCache=cache;BSNative.lsIdbManifest(JSON.stringify(m));
+    var m={},dbs={};
+    for(var j=0;j<IDBS.length;j++){var d=await listDb(IDBS[j],m);if(d)dbs[IDBS[j]]=d;}
+    BSNative.lsIdbManifest(JSON.stringify({v:2,m:m,dbs:dbs}));
   }catch(e){try{BSNative.lsIdbManifest('error: '+e);}catch(x){}}})();return 'started';};
-  window.__bsmIdbSend=function(keys){var o={};if(idbCache)JSON.parse(keys).forEach(function(k){if(k in idbCache)o[k]=idbCache[k];});idbCache=null;send(o);return 'ok';};
+  // Sends the records BeyondStride asked for, read again now (a Blob is read only here), a few at a time.
+  window.__bsmIdbSend=function(keys){(async function(){try{
+    var want={},by={};JSON.parse(keys).forEach(function(k){if(String(k).indexOf(IDBP)!==0)return;var p=k.slice(IDBP.length).split('|');if(p.length<3)return;
+      want[k]=1;(by[p[0]]=by[p[0]]||{})[p[1]]=1;});
+    for(var name in by){if(IDBS.indexOf(name)<0)continue;var db=await openRO(name);if(!db)continue;
+      for(var st in by[name]){if(!db.objectStoreNames.contains(st))continue;var rows=[];
+        await walk(db,st,function(key,value){var k=rk(name,st,key);if(want[k])rows.push([k,key,value]);});
+        var o={},size=0;
+        for(var i=0;i<rows.length;i++){var k=rows[i][0],v=JSON.stringify([rows[i][1],await plain(rows[i][2])]);rows[i]=null;if(!okV(v))continue;
+          o[k]=v;size+=v.length+k.length;if(size>MAX){send(o);o={};size=0;}}
+        send(o);
+      }
+      db.close();}
+  }catch(e){}})();return 'ok';};
   // Step 1 of reading from BeyondStride's copy (Dec 6 2026): send any queued saves now, before a screen reads the copy.
   window.__bsmFlush=function(){if(t){clearTimeout(t);flush();}return 1;};
   window.addEventListener('pagehide',function(){if(t){clearTimeout(t);flush();}});

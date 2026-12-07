@@ -65,6 +65,8 @@ object LifeReviewUpgrade {
         w.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest) = CcEngine.serve(view.context, req.url)
             override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !CcEngine.isBundled(view.context, req.url)
+            // Its renderer crashed (audit fix #14): end this try instead of letting the whole app close.
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { if (running) finish("page crashed"); return true }
             override fun onPageFinished(view: WebView, url: String) {
                 if (started) return; started = true
                 // Give the page a few seconds to set itself up, then write the review and wait (up to 3 minutes).

@@ -61,6 +61,19 @@ object CcEngine {
                     }
                     // The Command Center lives inside the app (assets/cc), served at the same web address so its saved data stays put.
                     override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): android.webkit.WebResourceResponse? = serve(view.context, req.url)
+                    // The page's renderer crashed or was killed for memory (audit fix #14). Without this the whole app closes.
+                    // The dead page is thrown away; the next screen that needs it loads a fresh one, and an open Life screen
+                    // is rebuilt around the new page (LifeActivity.onResume does the same for one further back).
+                    override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                        (view.parent as? ViewGroup)?.removeView(view)
+                        if (web === view) {
+                            val act = wrapper?.baseContext as? Activity
+                            web = null; loaded = false; wrapper = null
+                            ui.post { if (act is LifeActivity && !act.isFinishing && !act.isDestroyed) try { act.recreate() } catch (e: Exception) { } }
+                        }
+                        try { view.destroy() } catch (e: Exception) { }
+                        return true
+                    }
                 }
                 webChromeClient = object : WebChromeClient() {   // alert / confirm boxes use the current screen
                     override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean =
