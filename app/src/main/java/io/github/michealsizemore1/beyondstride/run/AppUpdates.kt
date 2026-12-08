@@ -63,6 +63,7 @@ object AppUpdates {
             }
         } catch (e: Exception) { lastError = "Couldn't check. Make sure you're online."; return null }
         lastError = ""
+        SysHealth.mark(ctx, "appupdates")
         return installed.mapNotNull { (r, have) -> best[r.pkg]?.takeIf { it.first > have }?.let { Upd(r, have, it.first, it.second, it.third) } }.also { last = it }
     }
 

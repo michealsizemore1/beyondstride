@@ -68,7 +68,7 @@ object AppsBackup {
             finally { tmp.delete() }
         }
         z.putNextEntry(ZipEntry("apps/index.json")); z.write(index.toString(2).toByteArray()); z.closeEntry()
-        ctx.getSharedPreferences("backup", 0).edit().putInt("appsN", n).apply()
+        ctx.getSharedPreferences("backup", 0).edit().putInt("appsN", n).apply(); SysHealth.mark(ctx, "appsbackup")
         return n
     }
 

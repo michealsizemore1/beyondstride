@@ -214,6 +214,8 @@ class SystemHealthActivity : Activity() {
             card.addView(row)
         }
         col.addView(card)
+        col.addView(RunUi.text(this, "🕒 Automatic updates: what runs when, and when it last ran ›", RunUi.ACCENT, 14f, true).apply {
+            setPadding(0, d(12), 0, d(2)); setOnClickListener { startActivity(Intent(ctx, AutoUpdatesActivity::class.java)) } })
         col.addView(RunUi.button(this, "🔄 Sync everything now", RunUi.ACCENT) {
             android.widget.Toast.makeText(ctx, "Syncing…", android.widget.Toast.LENGTH_SHORT).show()
             Thread { try { Local.syncNow(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()

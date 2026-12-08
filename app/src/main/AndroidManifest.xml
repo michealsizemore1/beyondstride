@@ -179,6 +179,11 @@
             android:label="Apps"
             android:taskAffinity="io.github.michealsizemore1.beyondstride.running" />
         <activity
+            android:name=".run.AutoUpdatesActivity"
+            android:exported="false"
+            android:label="Automatic updates"
+            android:taskAffinity="io.github.michealsizemore1.beyondstride.running" />
+        <activity
             android:name=".run.SystemHealthActivity"
             android:exported="false"
             android:label="System health"

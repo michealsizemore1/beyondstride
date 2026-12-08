@@ -138,6 +138,7 @@ object Reminders {
 
         // Pre-fueling: 5–9 pm on the day before a hard workout (the Command Center's "Pre-fueling day").
         if (on(ctx, "prefuel") && now.hour in 17..20 && d != null && d.perfNote.startsWith("Pre-fueling") && once(ctx, "prefuel_$today")) {
+            SysHealth.mark(ctx, "prefuel")
             val (_, cp, _) = d.ratios()
             val what = try { org.json.JSONObject(d.prerun).optString("title").substringAfter("Tomorrow: ").substringBefore(" —") } catch (e: Exception) { "" }
             notify(ctx, 7101, "Tomorrow: ${what.ifEmpty { "hard workout" }} — pre-fuel today",
@@ -159,6 +160,7 @@ object Reminders {
         }
         // Sunday summary: Sunday from 6 pm.
         if (on(ctx, "sunday") && today.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 18 && once(ctx, "sunday_$today")) {
+            SysHealth.mark(ctx, "sunday")
             // The week that just ended: last Sunday through yesterday (Saturday). Weeks start on Sunday, so
             // ActivityStore.mileage() would count only today (audit fix Dec 7 2026).
             val wkFrom = ActivityStore.weekStart(today).minusWeeks(1); val wkTo = today.minusDays(1)

@@ -26,6 +26,7 @@ object ChronicleLink {
     fun sync(c: Context) {
         Thread {
             val j = read(c) ?: return@Thread
+            SysHealth.mark(c, "chronicle")
             val done = j.optJSONObject("done") ?: return@Thread
             study(c, j, done)
             val p = prefs(c); val applied = p.getStringSet("applied", emptySet())!!.toMutableSet()

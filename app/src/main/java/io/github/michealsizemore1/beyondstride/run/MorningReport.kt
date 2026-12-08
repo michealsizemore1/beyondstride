@@ -187,7 +187,7 @@ object MorningReport {
         if (!ready) { if (mins < SLEEP_DEADLINE) Reminders.morningLater(ctx); return }   // check again in a little while
         fetchWeather(ctx)
         val r = build(ctx)
-        pr.edit().putString("sent", today).apply()
+        pr.edit().putString("sent", today).apply(); SysHealth.mark(ctx, "morning")
         try { DailySummary.publish(ctx, force = true) } catch (e: Exception) { }   // the Command Center gets the same complete morning
         notify("☀️ Morning report", r.headline + "\n" + r.advice + if (!sleep) "\n(Last night's sleep hadn't reached Health Connect yet.)" else "")
     }

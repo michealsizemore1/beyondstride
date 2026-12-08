@@ -460,6 +460,8 @@ class RunSettingsActivity : Activity() {
             startActivity(Intent(ctx, LifeActivity::class.java).putExtra("tools", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         row("🩺", "System health", SysHealth.problems(ctx).let { b -> if (b.isEmpty()) "Everything working · last sync, backups, background jobs" else "${b.size} need a look: " + b.joinToString(", ") { it.name } }) {
             startActivity(Intent(ctx, SystemHealthActivity::class.java)) }
+        row("🕒", "Automatic updates", "When everything runs on its own, and when it last did") {
+            startActivity(Intent(ctx, AutoUpdatesActivity::class.java)) }
         row("📓", "Life tab", if (LifeTab.on(ctx)) "Command Center settings, AI key, sync, storage" else "Hidden · tap to show it again") { page = "life"; render() }
         run { val L = io.github.michealsizemore1.beyondstride.AppLock
             row("🔒", "App lock", if (!L.available(ctx)) "Needs a screen lock on the phone (Settings → Lock screen)" else if (L.enabled(ctx)) "On · asks when you open the app after closing it, or after 5 minutes away · tap to turn off" + L.last(ctx).let { if (it.isEmpty()) "" else "\nLast: $it" } else "Off · tap to require fingerprint or screen lock") {
