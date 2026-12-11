@@ -93,6 +93,18 @@ object TodayWeather {
             .put("hi", d?.optJSONArray("temperature_2m_max")?.optDouble(0)?.let(::r) ?: "").put("lo", d?.optJSONArray("temperature_2m_min")?.optDouble(0)?.let(::r) ?: "")
             .apply { val (rn, wh) = restOfDayRain(o); put("rain", rn); put("rainWhen", wh ?: "") }
         val h = o.optJSONObject("hourly"); val times = h?.optJSONArray("time")
+        // 🌄 Dec 11 2026, for the watch face's sky: how today looks overall (7 AM–7 PM): 0 clear, 1 partly cloudy, 2 overcast,
+        // 3 fog, 4 rain, 5 snow, 6 thunderstorms.
+        try { if (h != null && times != null) {
+            fun cat(c: Int) = when (c) { 0 -> 0; 1, 2 -> 1; 3 -> 2; 45, 48 -> 3; in 71..77, 85, 86 -> 5; in 95..99 -> 6; in 51..67, in 80..82 -> 4; else -> 1 }
+            val today = java.time.LocalDate.now().toString()
+            val cats = (0 until times.length()).filter { times.optString(it).startsWith(today) && (times.optString(it).substring(11, 13).toIntOrNull() ?: 0) in 7..19 }
+                .map { cat(h.optJSONArray("weather_code")?.optInt(it) ?: 0) }
+            if (cats.isNotEmpty()) out.put("dayCat", when {
+                cats.count { it == 6 } >= 1 -> 6; cats.count { it == 5 } >= 2 -> 5; cats.count { it == 4 } >= 2 -> 4; cats.count { it == 3 } >= 3 -> 3
+                else -> Math.round(cats.filter { it <= 2 }.average().takeIf { !it.isNaN() } ?: 1.0).toInt() })
+            out.put("nowCat", cat(code))
+        } } catch (e: Exception) { }
         if (h != null && times != null) {
             val nowKey = java.time.LocalDateTime.now().toString().take(13)
             val start = (0 until times.length()).indexOfFirst { times.optString(it).take(13) >= nowKey }.coerceAtLeast(0)

@@ -108,6 +108,9 @@ object FaceData {
             val mi = it.optDouble("mi"); val g = it.optDouble("goal")
             V(trim(mi), "wk mi", mi.toFloat(), if (g > 0) g.toFloat() else 40f, desc = "This week ${trim(mi)} of ${g.toInt()} miles") }
     }
+    /** 🌄 The face's background sky: today's look (0 clear … 6 storms, see TodayWeather.watchJson); text = the condition. */
+    fun sky(ctx: Context): V? = acts(ctx)?.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 12 * 3600_000L && it.has("dayCat") }?.let {
+        V(it.optString("cond"), "sky", it.optInt("dayCat").toFloat(), 6f, desc = "Today looks " + listOf("clear", "partly cloudy", "overcast", "foggy", "rainy", "snowy", "stormy")[it.optInt("dayCat").coerceIn(0, 6)]) }
     private fun face(ctx: Context) = acts(ctx)?.optJSONObject("face")?.takeIf { it.optString("date") == todayKey() }
     /** Days to race day; title = training week and phase ("W6/25 Strength"); the ring = how far through the block. */
     fun race(ctx: Context): V? {
@@ -134,7 +137,7 @@ object FaceData {
 
     val SERVICES = listOf(BatteryComplication::class.java, WeatherComplication::class.java, CaloriesComplication::class.java, ProteinComplication::class.java,
         FluidsComplication::class.java, CarbsComplication::class.java, FatComplication::class.java, ReadinessComplication::class.java, WorkoutComplication::class.java, WeekMilesComplication::class.java, StepsComplication::class.java,
-        RaceComplication::class.java, LongRunComplication::class.java, LoadComplication::class.java)
+        RaceComplication::class.java, LongRunComplication::class.java, LoadComplication::class.java, SkyComplication::class.java)
     /** New data from the phone: every face showing these refreshes. */
     fun refresh(ctx: Context) = SERVICES.forEach { c -> try { ComplicationDataSourceUpdateRequester.create(ctx, ComponentName(ctx, c)).requestUpdateAll() } catch (e: Exception) { } }
 }
@@ -160,3 +163,4 @@ class FatComplication : FaceComplication() { override fun value(ctx: Context) = 
 class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 Strength", 6f, 25f, long = "🏁 134 days · W6/25 Strength") }
 class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat", 13f, 31f) }
 class LoadComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.load(ctx); override val sample = FaceData.V("1.12", "load", 1.12f, 2f, min = FaceData.GREEN) }
+class SkyComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.sky(ctx); override val sample = FaceData.V("Partly cloudy", "sky", 1f, 6f) }
