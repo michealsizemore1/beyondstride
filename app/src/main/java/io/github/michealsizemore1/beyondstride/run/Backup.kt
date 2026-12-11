@@ -197,10 +197,11 @@ object Backup {
      */
     fun nightlyPlanTexts(ctx: Context, key: String): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>()
-        fun fromPrefs(p: JSONObject?): String? = try { JSONObject(p?.optJSONObject("plans")?.optJSONObject("local")?.optString("v") ?: return null).optJSONObject(key)?.optString("text") } catch (e: Exception) { null }
+        fun fromPrefs(p: JSONObject?): String? { val v = p?.optJSONObject("plans")?.optJSONObject("local")?.optString("v") ?: return null
+            return try { JSONObject(v).optJSONObject(key)?.optString("text") } catch (e: Exception) { null } }
         fun label(name: String) = "Nightly backup " + (try { java.time.LocalDate.parse(name.removePrefix("BeyondStride-daily-").removeSuffix(".zip")).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US)) } catch (e: Exception) { name })
-        fun readStream(ins: java.io.InputStream): String? = ZipInputStream(ins.buffered()).use { z -> var e = z.nextEntry
-            while (e != null) { if (e.name == "prefs.json") return fromPrefs(JSONObject(z.readBytes().toString(Charsets.UTF_8))); e = z.nextEntry }; null }
+        fun readStream(ins: java.io.InputStream): String? { ZipInputStream(ins.buffered()).use { z -> var e = z.nextEntry
+            while (e != null) { if (e.name == "prefs.json") return fromPrefs(JSONObject(z.readBytes().toString(Charsets.UTF_8))); e = z.nextEntry } }; return null }
         fun readFile(f: File): String? = try { java.util.zip.ZipFile(f).use { zf -> zf.getEntry("prefs.json")?.let { fromPrefs(JSONObject(zf.getInputStream(it).readBytes().toString(Charsets.UTF_8))) } } } catch (e: Exception) { null }
         if (android.os.Build.VERSION.SDK_INT >= 29) {
             val cr = ctx.contentResolver; val col = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; val mine = ArrayList<Pair<Long, String>>()
