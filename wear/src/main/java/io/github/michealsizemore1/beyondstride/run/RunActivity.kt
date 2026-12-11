@@ -2169,6 +2169,15 @@ class RunActivity : Activity() {
         fun outline(x: org.json.JSONObject) =
             io.github.michealsizemore1.beyondstride.Workouts.outline(x, Run.hrMax, Run.hrRest, Run.criticalPower).take(3).joinToString(" · ")
         col.addView(item("Free run", "No targets", null))
+        // Dec 10 2026 — right under Free run (owner missed a workout and couldn't find it the next day): the past week's planned workouts.
+        val recent = WatchWorkouts.recent(this, 7)
+        val keyF = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US); val dayN = java.text.SimpleDateFormat("EEE M/d", java.util.Locale.getDefault())
+        if (recent.isNotEmpty()) {
+            col.addView(label("MAKE UP A MISSED WORKOUT", C.ACCENT, 10f, true).apply { setPadding(0, dp(10), 0, 0) })
+            val yest = keyF.format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }.time)
+            recent.forEach { (d, wk) -> val date = keyF.parse(d) ?: return@forEach
+                col.addView(item((if (d == yest) "Yesterday" else dayN.format(date)) + ": " + wk.optString("name"), outline(wk), wk)) }
+        }
         // The whole plan from today on, by week (like the phone's Plan tab).
         val dayName = java.text.SimpleDateFormat("EEE M/d", java.util.Locale.getDefault())
         val weekName = java.text.SimpleDateFormat("'WEEK OF' MMM d", java.util.Locale.getDefault())
@@ -2181,14 +2190,6 @@ class RunActivity : Activity() {
             if (header != lastWeek) { lastWeek = header; col.addView(label(header, C.MUTED, 10f, true).apply { setPadding(0, dp(8), 0, 0) }) }
             val label = if (d == keyFmt.format(java.util.Date())) "Today" else dayName.format(date)
             col.addView(item("$label: " + wk.optString("name"), outline(wk), wk))
-        }
-        // Dec 10 2026 (owner missed a workout and couldn't find it the next day): the past week's planned workouts.
-        val recent = WatchWorkouts.recent(this, 7)
-        if (recent.isNotEmpty()) {
-            col.addView(label("MAKE UP A MISSED WORKOUT", C.MUTED, 10f, true).apply { setPadding(0, dp(10), 0, 0) })
-            val yest = keyFmt.format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }.time)
-            recent.forEach { (d, wk) -> val date = keyFmt.parse(d) ?: return@forEach
-                col.addView(item((if (d == yest) "Yesterday" else dayName.format(date)) + ": " + wk.optString("name"), outline(wk), wk)) }
         }
         if (WatchWorkouts.library(this).isNotEmpty()) col.addView(label("LIBRARY", C.MUTED, 10f, true).apply { setPadding(0, dp(10), 0, 0) })
         WatchWorkouts.library(this).forEach { col.addView(item(it.optString("name"), outline(it), it)) }
