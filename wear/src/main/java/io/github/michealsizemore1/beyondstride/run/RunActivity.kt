@@ -425,24 +425,7 @@ class RunActivity : Activity() {
             addView(label("", Color.WHITE, 15f, true).also { startValues["workout"] = it; it.setOnClickListener { openW() } })
             addView(label("", C.MUTED, 10f).apply { startValues["workoutOutline"] = this; visibility = View.GONE; setOnClickListener { openW() } })
             addView(label("", 0xFF46C46E.toInt(), 11f, true).apply { startValues["trailLine"] = this; visibility = View.GONE })
-            // FUEL — same lines as the phone's Today card.
-            addView(View(this@RunActivity).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(6); bottomMargin = dp(6) })
-            addView(column().apply {
-                val N = io.github.michealsizemore1.beyondstride.Nutrition
-                val nd = N.today(io.github.michealsizemore1.beyondstride.NutritionStore.days(this@RunActivity))
-                addView(head("FUEL"))
-                if (nd == null || nd.count == 0) addView(label("No food logged today yet", C.MUTED, 10f))
-                else {
-                    // A glance (same as the phone's Today card): calories, both scores on one line; the rest is on Nutrition.
-                    addView(label(N.line(nd), if (nd.target > 0 && nd.left < 0) 0xFFF2C94C.toInt() else Color.WHITE, 11f, true))
-                    fun sc(v: Double) = N.statusColor(when { v >= 7 -> "Met"; v >= 5 -> "Close"; else -> "Low" })
-                    val q = io.github.michealsizemore1.beyondstride.Food.dayQuality(nd)
-                    val parts = listOfNotNull(q?.let { "Food " + String.format(java.util.Locale.US, "%.1f", it.score) }, if (nd.micros.isNotEmpty()) "Micros " + String.format(java.util.Locale.US, "%.1f", nd.microScore) else null)
-                    if (parts.isNotEmpty()) addView(label(parts.joinToString(" · ") + " ▸", sc(listOfNotNull(q?.score, nd.microScore.takeIf { nd.micros.isNotEmpty() }).minOrNull() ?: 5.0), 10f, true))
-                }
-                N.rehydrate(nd)?.takeIf { it.needOz > 0 }?.let { h -> addView(label("💧 Drink ~${h.needOz} oz more", N.WATER, 10f, true)) }
-                setOnClickListener { showNutrition() }
-            })
+            // 🍎 FUEL / Nutrition removed from the watch (owner, Dec 10 2026: he uses the phone's Nutrition). showNutrition() is kept but no longer reachable.
             Thread {
                 val r = try { Recovery.result(this@RunActivity) } catch (e: Exception) { null }
                 val checked = Recovery.checkedToday(this@RunActivity)
@@ -1915,7 +1898,7 @@ class RunActivity : Activity() {
         col.addView(label("Runs on this watch ▸", C.ACCENT, 12f, true).apply { setPadding(0, dp(10), 0, 0)
             setOnClickListener { startActivity(Intent(this@RunActivity, RunHistoryActivity::class.java)) } })
         col.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(10) })
-        col.addView(menuRow(3))
+        col.addView(menuRow(2))
         root.removeAllViews()
         root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col); requestFocus() })
     }
@@ -1927,7 +1910,6 @@ class RunActivity : Activity() {
         listOf<Triple<String, String, () -> Unit>>(
             Triple("☀", "Today", { overlayOpen = false; startBuilt = false; renderStart() }),
             Triple("♥", "Fitness", { showFitness() }),
-            Triple("🍎", "Nutrition", { nutDate = null; showNutrition() }),
             Triple("≡", "Activities", { showActivities() }),
         ).forEachIndexed { idx, (glyph, name, go) ->
             val on = idx == selected
@@ -2196,7 +2178,7 @@ class RunActivity : Activity() {
         if (WatchWorkouts.library(this).isEmpty())
             col.addView(label("Build workouts in BeyondStride on the phone — they show up here.", C.DIM, 11f).apply { setPadding(0, dp(10), 0, 0) })
         col.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(10) })
-        col.addView(menuRow(3))
+        col.addView(menuRow(2))
         root.removeAllViews()
         root.addView(ScrollView(this).apply { isVerticalScrollBarEnabled = false; addView(col); requestFocus() })
     }
