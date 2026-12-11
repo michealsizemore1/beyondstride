@@ -64,11 +64,12 @@ object PlanStore {
     /** The Command Center's last copy of the plans (kept from before the switch). */
     fun ccCopy(ctx: Context): JSONObject = raw(ctx)
     /** Earlier versions of a plan's text, newest first: (label, text). Saved versions, the Command Center's copy, archived plans. */
-    fun versions(ctx: Context, which: String): List<Pair<String, String>> {
+    fun versions(ctx: Context, which: String, nightly: List<Pair<String, String>> = emptyList()): List<Pair<String, String>> {
         val pl = data(ctx).optJSONObject(keyOf(which)) ?: return emptyList(); val cur = pl.optString("text"); val out = ArrayList<Pair<String, String>>()
         fun lastWeek(t: String) = t.lines().mapNotNull { PlanEngine.WEEK_HEAD.find(it)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
         fun add(label: String, t: String) { if (t.isNotBlank() && t != cur && out.none { it.second == t }) out += ("$label · through Week ${lastWeek(t)} · ${t.length / 1000}k characters") to t }
         pl.optJSONArray("prevTexts")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { add("Before change on " + it.optString("at"), it.optString("text")) } }
+        nightly.forEach { (label, t) -> add(label, t) }
         ccCopy(ctx).optJSONObject(keyOf(which))?.let { add("Command Center copy (from before stand-alone)", it.optString("text")) }
         data(ctx).optJSONArray("archived")?.let { a -> for (i in 0 until a.length()) a.optJSONObject(i)?.let { add("Archived " + it.optString("archivedAt"), it.optString("text")) } }
         return out
@@ -133,7 +134,11 @@ object PlanStore {
                 // makeUpcomingPlanActive: a weekly plan starts today; a dated one keeps its dates.
                 if (up.optString("scheduleMode") != "dated") { up.put("startDate", today()); PlanEngine.rebuild(up) }
                 o.put("current", up); o.remove("upcoming") }
-            "setText" -> o.optJSONObject(k)?.let { it.put("text", x.optString("text")).put("display", x.optString("text")); if (x.optBoolean("adjusted")) it.put("adjustedAt", archDate()); PlanEngine.rebuild(it) }
+            "setText" -> { o.optJSONObject(k)?.let { pl0 -> val old = pl0.optString("text")
+                // Dec 11 2026: keep the text being replaced (last 10), so ↩ Earlier version can bring it back.
+                if (old.isNotBlank() && old != x.optString("text")) { val a = JSONArray().put(JSONObject().put("at", java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date())).put("text", old))
+                    pl0.optJSONArray("prevTexts")?.let { p -> for (i in 0 until minOf(9, p.length())) a.put(p.get(i)) }; pl0.put("prevTexts", a) } }
+                o.optJSONObject(k)?.let { it.put("text", x.optString("text")).put("display", x.optString("text")); if (x.optBoolean("adjusted")) it.put("adjustedAt", archDate()); PlanEngine.rebuild(it) } }
             "deleteArchived", "restore" -> {
                 val n = JSONArray(); var hit: JSONObject? = null
                 for (i in 0 until arch.length()) { val a = arch.optJSONObject(i) ?: continue

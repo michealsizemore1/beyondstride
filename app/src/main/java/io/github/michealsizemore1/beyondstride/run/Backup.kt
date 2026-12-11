@@ -191,6 +191,33 @@ object Backup {
         return r
     }
 
+    /**
+     * 📋 The training plan's text in each nightly backup (newest first): ("Nightly backup Dec 9", text). Only reads.
+     * Dec 11 2026: lets "↩ Earlier version" bring back a plan from before an AI change. Call off the main thread.
+     */
+    fun nightlyPlanTexts(ctx: Context, key: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        fun fromPrefs(p: JSONObject?): String? = try { JSONObject(p?.optJSONObject("plans")?.optJSONObject("local")?.optString("v") ?: return null).optJSONObject(key)?.optString("text") } catch (e: Exception) { null }
+        fun label(name: String) = "Nightly backup " + (try { java.time.LocalDate.parse(name.removePrefix("BeyondStride-daily-").removeSuffix(".zip")).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US)) } catch (e: Exception) { name })
+        fun readStream(ins: java.io.InputStream): String? = ZipInputStream(ins.buffered()).use { z -> var e = z.nextEntry
+            while (e != null) { if (e.name == "prefs.json") return fromPrefs(JSONObject(z.readBytes().toString(Charsets.UTF_8))); e = z.nextEntry }; null }
+        fun readFile(f: File): String? = try { java.util.zip.ZipFile(f).use { zf -> zf.getEntry("prefs.json")?.let { fromPrefs(JSONObject(zf.getInputStream(it).readBytes().toString(Charsets.UTF_8))) } } } catch (e: Exception) { null }
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            val cr = ctx.contentResolver; val col = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; val mine = ArrayList<Pair<Long, String>>()
+            try { cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME),
+                "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+                arrayOf(FOLDER, "BeyondStride-daily-%"), null)?.use { c -> while (c.moveToNext()) mine += c.getLong(0) to c.getString(1) } } catch (e: Exception) { }
+            val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+            mine.sortedByDescending { it.second }.forEach { (id, name) ->
+                val t = File(dl, "BeyondStride/$name").takeIf { it.canRead() }?.let { readFile(it) }
+                    ?: try { cr.openInputStream(android.content.ContentUris.withAppendedId(col, id))?.use { readStream(it) } } catch (e: Exception) { null }
+                t?.takeIf { it.isNotBlank() }?.let { out += label(name) to it }
+            }
+        } else File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "backups").listFiles()?.filter { it.name.startsWith("BeyondStride-daily-") }?.sortedByDescending { it.name }
+            ?.forEach { f -> readFile(f)?.takeIf { it.isNotBlank() }?.let { out += label(f.name) to it } }
+        return out
+    }
+
     /** Reads a backup file without changing anything: what's in it. */
     fun peek(ctx: Context, uri: Uri): JSONObject? = try {
         ctx.contentResolver.openInputStream(uri)!!.use { ins ->

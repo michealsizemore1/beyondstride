@@ -856,7 +856,15 @@ class ActivitiesActivity : Activity() {
 
     /** Put back an earlier version of the plan's text (before an AI change, the Command Center's copy, or an archived plan). */
     private fun restoreVersion(which: String) {
-        val v = PlanStore.versions(this, which); if (v.isEmpty()) return
+        val key = if (which == "upcoming") "upcoming" else "current"
+        val wait = AlertDialog.Builder(this).setMessage("⏳ Looking in your nightly backups too…").setCancelable(false).show()
+        Thread {
+            val nightly = try { Backup.nightlyPlanTexts(applicationContext, key) } catch (e: Exception) { emptyList() }
+            runOnUiThread { wait.dismiss(); if (!isFinishing) restoreVersionPick(which, PlanStore.versions(this, which, nightly)) }
+        }.start()
+    }
+    private fun restoreVersionPick(which: String, v: List<Pair<String, String>>) {
+        if (v.isEmpty()) { android.widget.Toast.makeText(this, "No earlier versions found.", android.widget.Toast.LENGTH_LONG).show(); return }
         AlertDialog.Builder(this).setTitle("Restore an earlier version").setItems(v.map { it.first }.toTypedArray()) { _, i ->
             AlertDialog.Builder(this).setMessage("Replace the plan's text with this version?\n\n${v[i].first}\n\nThe current text is kept as an earlier version, so you can switch back.")
                 .setPositiveButton("Restore") { _, _ -> planDo(JSONObject().put("action", "setText").put("which", which).put("text", v[i].second).put("adjusted", false).put("rebuild", true), "Plan restored.") }
