@@ -196,6 +196,34 @@ object ActivityStore {
                 face.put("workout", (Insights.headLine(t) ?: t.lines().first()).trim().substringAfter(": ").replace("**", "").take(40)) }
             face.put("planMi", Insights.plannedMiles(Insights.planText(ctx, today.toString())))
             face.put("fluidTarget", Insights.drinkTarget(ctx, today.toString()).total)
+            // 🏁 50K watch face (Dec 11 2026): race countdown + block progress, this week vs plan, next long run, training load.
+            try { PlanStore.data(ctx).optJSONObject("current")?.let { p ->
+                val race = p.optString("race").takeIf { it.length == 10 }
+                if (race != null) { val days = java.time.temporal.ChronoUnit.DAYS.between(today, java.time.LocalDate.parse(race)); if (days >= 0) face.put("race", race).put("raceDays", days) }
+                val wd = PlanEngine.weekDay(p, today.toString())
+                val dn = try { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(p.optString("startDate")), today).toInt() + 1 } catch (e: Exception) { 0 }
+                val wk = wd?.first ?: if (dn >= 1) (dn + 6) / 7 else 0
+                if (wk > 0) { face.put("week", wk)
+                    val total = p.optInt("weeks").takeIf { it > 0 } ?: p.optString("text").lines().mapNotNull { PlanEngine.WEEK_HEAD.find(it)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
+                    if (total > 0) face.put("weeks", total)
+                    p.optString("text").lines().firstOrNull { PlanEngine.WEEK_HEAD.find(it)?.groupValues?.get(1)?.toIntOrNull() == wk }?.let { l ->
+                        val ph = l.replace(Regex("^[\\s#*>=_|\\-]*week\\s+\\d+\\s*[—–:\\-]*\\s*", RegexOption.IGNORE_CASE), "").replace("*", "").substringBefore("(").trim()
+                        if (ph.isNotEmpty() && ph.length <= 24) face.put("phase", ph.lowercase().replaceFirstChar { it.uppercase() }) } }
+            } } catch (e: Exception) { }
+            try {
+                val sun = today.minusDays((today.dayOfWeek.value % 7).toLong())
+                fun pm(d: java.time.LocalDate) = Insights.plannedMiles(Insights.planText(ctx, d.toString()))
+                val days = (0..6).map { sun.plusDays(it.toLong()) }
+                face.put("weekPlan", days.sumOf { pm(it) }).put("weekPlanToDate", days.filter { !it.isAfter(today) }.sumOf { pm(it) })
+                    .put("weekDone", days.filter { !it.isAfter(today) }.sumOf { Insights.doneMiles(ctx, it.toString()) })
+                // The next long run: the biggest planned day this week, or next week once it's past/done.
+                fun longIn(ds: List<java.time.LocalDate>) = ds.maxByOrNull { pm(it) }?.takeIf { pm(it) >= 6 }
+                var lr = longIn(days)
+                if (lr != null && (lr.isBefore(today) || (lr == today && Insights.doneMiles(ctx, lr.toString()) >= pm(lr) * 0.8))) lr = null
+                if (lr == null) lr = longIn((7..13).map { sun.plusDays(it.toLong()) })
+                lr?.let { face.put("longDate", it.toString()).put("longMi", pm(it)) }
+            } catch (e: Exception) { }
+            try { acwr(ctx)?.let { face.put("load", Math.round(it.first * 100) / 100.0) } } catch (e: Exception) { }
             NutriDay.day(ctx, today.toString())?.let { nd -> if (nd.target > 0 && nd.mtProt > 0) face.put("protTarget", Math.round(nd.target * nd.mtProt / 100.0 / 4))
                 if (nd.target > 0 && nd.mtCarbs > 0) face.put("carbTarget", Math.round(nd.target * nd.mtCarbs / 100.0 / 4))
                 if (nd.target > 0 && nd.mtFat > 0) face.put("fatTarget", Math.round(nd.target * nd.mtFat / 100.0 / 9)) }

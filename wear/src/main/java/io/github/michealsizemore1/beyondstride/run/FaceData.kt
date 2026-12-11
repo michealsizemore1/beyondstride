@@ -96,13 +96,45 @@ object FaceData {
         val week = wk?.let { " · wk ${it.optDouble("mi")}" + (if (it.optDouble("goal") > 0) "/${it.optDouble("goal").toInt()}" else "") + " mi" }.orEmpty()
         return V(if (mi > 0) "${trim(mi)}mi" else "Rest", "today", long = w, desc = "Today: $w$week")
     }
-    fun weekMiles(ctx: Context): V? = acts(ctx)?.optJSONArray("mileage")?.optJSONObject(0)?.let {
-        val mi = it.optDouble("mi"); val g = it.optDouble("goal")
-        V(trim(mi), "wk mi", mi.toFloat(), if (g > 0) g.toFloat() else 40f, desc = "This week ${trim(mi)} of ${g.toInt()} miles") }
+    fun weekMiles(ctx: Context): V? {
+        // 🏁 Dec 11 2026: against the training plan's week (Sun–Sat) when there is one; dot = on pace for the plan so far.
+        val f = face(ctx)
+        if (f != null && f.optDouble("weekPlan", 0.0) > 0) {
+            val done = f.optDouble("weekDone"); val plan = f.optDouble("weekPlan"); val toDate = f.optDouble("weekPlanToDate")
+            val st = if (toDate <= 0) 0f else if (done >= toDate * 0.9) GREEN else if (done >= toDate * 0.7) ORANGE else RED
+            return V("${Math.round(done)}/${Math.round(plan)}", "wk mi", done.toFloat(), plan.toFloat(), desc = "This week ${trim(done)} of ${trim(plan)} planned miles", min = st)
+        }
+        return acts(ctx)?.optJSONArray("mileage")?.optJSONObject(0)?.let {
+            val mi = it.optDouble("mi"); val g = it.optDouble("goal")
+            V(trim(mi), "wk mi", mi.toFloat(), if (g > 0) g.toFloat() else 40f, desc = "This week ${trim(mi)} of ${g.toInt()} miles") }
+    }
+    private fun face(ctx: Context) = acts(ctx)?.optJSONObject("face")?.takeIf { it.optString("date") == todayKey() }
+    /** Days to race day; title = training week and phase ("W6/25 Strength"); the ring = how far through the block. */
+    fun race(ctx: Context): V? {
+        val f = face(ctx) ?: return null; if (!f.has("raceDays")) return null
+        val d = f.optInt("raceDays"); val w = f.optInt("week"); val n = f.optInt("weeks")
+        val title = listOfNotNull(if (w > 0) "W$w" + (if (n > 0) "/$n" else "") else null, f.optString("phase").ifEmpty { null }).joinToString(" ")
+        return V("$d", title, if (n > 0) w.toFloat() else 0f, if (n > 0) n.toFloat() else 1f,
+            long = "🏁 $d days" + if (title.isNotEmpty()) " · $title" else "", desc = "$d days to race day" + if (w > 0) ", training week $w of $n ${f.optString("phase")}" else "")
+    }
+    /** The next long run: "13mi" on "Sat"; the ring fills toward 31 miles (the 50K). */
+    fun longRun(ctx: Context): V? {
+        val f = face(ctx) ?: return null; val mi = f.optDouble("longMi", 0.0); if (mi <= 0) return null
+        val d = try { java.time.LocalDate.parse(f.optString("longDate")) } catch (e: Exception) { return null }
+        val day = if (d == java.time.LocalDate.now()) "today" else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US).lowercase()
+        return V("${trim(mi)}mi", day, mi.toFloat(), 31f, desc = "Next long run ${trim(mi)} miles $day")
+    }
+    /** Training load (last 7 days vs last 28 days). Dot: green 0.8–1.3, orange 1.3–1.5 or under 0.8, red over 1.5 (injury risk). */
+    fun load(ctx: Context): V? {
+        val f = face(ctx) ?: return null; if (!f.has("load")) return null
+        val r = f.optDouble("load"); val st = if (r > 1.5) RED else if (r > 1.3 || r < 0.8) ORANGE else GREEN
+        return V(String.format(Locale.US, "%.2f", r), "load", r.toFloat(), 2f, desc = "Training load ${String.format(Locale.US, "%.2f", r)}" + when (st) { RED -> ", too fast a jump"; ORANGE -> if (r < 0.8) ", lighter than usual" else ", building fast"; else -> ", in the safe range" }, min = st)
+    }
     private fun trim(d: Double) = if (d == Math.floor(d)) d.toInt().toString() else String.format(Locale.US, "%.1f", d)
 
     val SERVICES = listOf(BatteryComplication::class.java, WeatherComplication::class.java, CaloriesComplication::class.java, ProteinComplication::class.java,
-        FluidsComplication::class.java, CarbsComplication::class.java, FatComplication::class.java, ReadinessComplication::class.java, WorkoutComplication::class.java, WeekMilesComplication::class.java, StepsComplication::class.java)
+        FluidsComplication::class.java, CarbsComplication::class.java, FatComplication::class.java, ReadinessComplication::class.java, WorkoutComplication::class.java, WeekMilesComplication::class.java, StepsComplication::class.java,
+        RaceComplication::class.java, LongRunComplication::class.java, LoadComplication::class.java)
     /** New data from the phone: every face showing these refreshes. */
     fun refresh(ctx: Context) = SERVICES.forEach { c -> try { ComplicationDataSourceUpdateRequester.create(ctx, ComponentName(ctx, c)).requestUpdateAll() } catch (e: Exception) { } }
 }
@@ -125,3 +157,6 @@ class WorkoutComplication : FaceComplication() { override fun value(ctx: Context
 class WeekMilesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weekMiles(ctx); override val sample = FaceData.V("12", "wk mi", 12f, 40f) }
 class CarbsComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.carbs(ctx); override val sample = FaceData.V("54%", "carbs", 54f, 60f, min = FaceData.ORANGE) }
 class FatComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.fat(ctx); override val sample = FaceData.V("27%", "fat", 15f, 15f, min = FaceData.RED) }
+class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 Strength", 6f, 25f, long = "🏁 134 days · W6/25 Strength") }
+class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat", 13f, 31f) }
+class LoadComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.load(ctx); override val sample = FaceData.V("1.12", "load", 1.12f, 2f, min = FaceData.GREEN) }
