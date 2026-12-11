@@ -60,9 +60,9 @@ def race_slot():
     flag = ""
     ranged = (f'<Complication type="RANGED_VALUE"><PartDraw x="0" y="0" width="{w}" height="{h}">{arcs}</PartDraw>{flag}'
               + text(30, 38, w - 60, 40, "%s DAYS TO 50K", ["[COMPLICATION.TEXT]"], 30, "#FFFFFFFF")
-              + text(40, 80, w - 80, 34, "%s", ["[COMPLICATION.TITLE]"], 26, ORANGE) + '</Complication>')
+              + text(20, 80, w - 40, 34, "%s", ["[COMPLICATION.TITLE]"], 26, ORANGE) + '</Complication>')
     short = ('<Complication type="SHORT_TEXT">' + text(30, 38, w - 60, 40, "%s DAYS TO 50K", ["[COMPLICATION.TEXT]"], 30, "#FFFFFFFF")
-             + text(40, 80, w - 80, 34, "%s", ["[COMPLICATION.TITLE]"], 26, ORANGE) + '</Complication>')
+             + text(20, 80, w - 40, 34, "%s", ["[COMPLICATION.TITLE]"], 26, ORANGE) + '</Complication>')
     long_ = ('<Complication type="LONG_TEXT">' + text(30, 50, w - 60, 40, "%s", ["[COMPLICATION.TEXT]"], 26, "#FFFFFFFF") + '</Complication>')
     return (f'<ComplicationSlot slotId="1" x="{x0}" y="{y0}" width="{w}" height="{h}" supportedTypes="RANGED_VALUE SHORT_TEXT LONG_TEXT" isCustomizable="TRUE">'
             f'<DefaultProviderPolicy defaultSystemProvider="DATE" defaultSystemProviderType="SHORT_TEXT" primaryProvider="{PKG}RaceComplication" primaryProviderType="RANGED_VALUE"/>'

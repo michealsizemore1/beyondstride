@@ -36,8 +36,8 @@ object DaySteps {
         if (pr.getString("date", "") == today && pr.getLong("steps", -1) == steps) return
         pr.edit().putString("date", today).putLong("steps", steps).apply()
         sendToPhone(ctx, today, steps)
-        try { androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester.create(ctx,
-            android.content.ComponentName(ctx, StepsComplication::class.java)).requestUpdateAll() } catch (e: Exception) { }
+        listOf(StepsComplication::class.java, RaceComplication::class.java).forEach { c -> try { androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester.create(ctx,
+            android.content.ComponentName(ctx, c)).requestUpdateAll() } catch (e: Exception) { } }
     }
 
     /**

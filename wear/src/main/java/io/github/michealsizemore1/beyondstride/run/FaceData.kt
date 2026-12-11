@@ -112,14 +112,20 @@ object FaceData {
     fun sky(ctx: Context): V? = acts(ctx)?.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 12 * 3600_000L && it.has("dayCat") }?.let {
         V(it.optString("cond"), "sky", it.optInt("dayCat").toFloat(), 6f, desc = "Today looks " + listOf("clear", "partly cloudy", "overcast", "foggy", "rainy", "snowy", "stormy")[it.optInt("dayCat").coerceIn(0, 6)]) }
     private fun face(ctx: Context) = acts(ctx)?.optJSONObject("face")?.takeIf { it.optString("date") == todayKey() }
-    /** Days to race day; title = training week and phase ("W6/25 Strength"); the ring = how far through the block. */
+    /**
+     * Days to race day; title = training week + today's steps ("W6/25 · 8,432 steps"); the ring = today's steps toward
+     * 10,000 (owner, Dec 11 2026: the orange arc shows daily steps instead of the block's progress).
+     */
     fun race(ctx: Context): V? {
         val f = face(ctx) ?: return null; if (!f.has("raceDays")) return null
-        val d = f.optInt("raceDays"); val w = f.optInt("week"); val n = f.optInt("weeks")
-        val title = listOfNotNull(if (w > 0) "W$w" + (if (n > 0) "/$n" else "") else null, f.optString("phase").ifEmpty { null }).joinToString(" ")
-        return V("$d", title, if (n > 0) w.toFloat() else 0f, if (n > 0) n.toFloat() else 1f,
-            long = "🏁 $d days" + if (title.isNotEmpty()) " · $title" else "", desc = "$d days to race day" + if (w > 0) ", training week $w of $n ${f.optString("phase")}" else "")
+        DaySteps.start(ctx)
+        val d = f.optInt("raceDays"); val w = f.optInt("week"); val n = f.optInt("weeks"); val st = DaySteps.today(ctx)
+        val steps = if (st >= 10_000) String.format(Locale.US, "%.1fk", st / 1000.0) else String.format(Locale.US, "%,d", st)
+        val title = listOfNotNull(if (w > 0) "W$w" + (if (n > 0) "/$n" else "") else null, "$steps steps").joinToString(" · ")
+        return V("$d", title, st.toFloat(), STEP_GOAL.toFloat(),
+            long = "🏁 $d days · $title", desc = "$d days to race day, $st steps today" + if (w > 0) ", training week $w of $n" else "")
     }
+    const val STEP_GOAL = 10_000
     /** The next long run: "13mi" on "Sat"; the ring fills toward 31 miles (the 50K). */
     fun longRun(ctx: Context): V? {
         val f = face(ctx) ?: return null; val mi = f.optDouble("longMi", 0.0); if (mi <= 0) return null
@@ -160,7 +166,7 @@ class WorkoutComplication : FaceComplication() { override fun value(ctx: Context
 class WeekMilesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weekMiles(ctx); override val sample = FaceData.V("12", "wk mi", 12f, 40f) }
 class CarbsComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.carbs(ctx); override val sample = FaceData.V("54%", "carbs", 54f, 60f, min = FaceData.ORANGE) }
 class FatComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.fat(ctx); override val sample = FaceData.V("27%", "fat", 15f, 15f, min = FaceData.RED) }
-class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 Strength", 6f, 25f, long = "🏁 134 days · W6/25 Strength") }
+class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 · 6,240 steps", 6240f, 10000f, long = "🏁 134 days · W6/25 · 6,240 steps") }
 class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat", 13f, 31f) }
 class LoadComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.load(ctx); override val sample = FaceData.V("1.12", "load", 1.12f, 2f, min = FaceData.GREEN) }
 class SkyComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.sky(ctx); override val sample = FaceData.V("Partly cloudy", "sky", 1f, 6f) }
