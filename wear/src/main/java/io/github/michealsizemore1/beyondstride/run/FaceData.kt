@@ -51,8 +51,8 @@ object FaceData {
     fun battery(ctx: Context): V? = acts(ctx)?.optJSONObject("battery")?.takeIf { it.optString("date") == todayKey() }?.let {
         V("${it.optInt("now")}", "body", it.optInt("now").toFloat(), desc = "Body Battery ${it.optInt("now")} ${it.optString("label")}") }
     fun weather(ctx: Context): V? = acts(ctx)?.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 6 * 3600_000L }?.let {
-        V("${it.optString("temp")}°", it.optString("icon"), long = "${it.optString("icon")} ${it.optString("temp")}° ${it.optString("cond")} · H ${it.optString("hi")}° L ${it.optString("lo")}°",
-            desc = "${it.optString("temp")} degrees ${it.optString("cond")}") }
+        V("${it.optString("temp")}°", it.optString("alert").ifEmpty { it.optString("icon") }, long = "${it.optString("icon")} ${it.optString("temp")}° ${it.optString("cond")} · H ${it.optString("hi")}° L ${it.optString("lo")}°",
+            desc = "${it.optString("temp")} degrees ${it.optString("cond")}" + it.optString("alert").takeIf { a -> a.isNotEmpty() }?.let { a -> ", $a" }.orEmpty()) }
     fun calories(ctx: Context): V? = today(ctx)?.let { d ->
         if (d.target <= 0) V(String.format(Locale.US, "%,d", d.cal), "kcal") else {
             val left = d.target - d.cal
@@ -151,7 +151,7 @@ abstract class FaceComplication : ComplicationDataSourceService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData = FaceData.build(this, type, sample)
 }
 class BatteryComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.battery(ctx); override val sample = FaceData.V("72", "body", 72f) }
-class WeatherComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weather(ctx); override val sample = FaceData.V("54°", "☀️", long = "☀️ 54° Clear · H 61° L 38°") }
+class WeatherComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weather(ctx); override val sample = FaceData.V("54°", "rain 3p", long = "☀️ 54° Clear · H 61° L 38°") }
 class CaloriesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.calories(ctx); override val sample = FaceData.V("1,240", "left", 1800f, 3000f) }
 class ProteinComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.protein(ctx); override val sample = FaceData.V("25%", "prot", 25f, 25f, min = FaceData.GREEN) }
 class FluidsComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.fluids(ctx); override val sample = FaceData.V("64oz", "fluid", 64f, 110f, min = FaceData.ORANGE) }

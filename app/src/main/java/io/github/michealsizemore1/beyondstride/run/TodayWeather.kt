@@ -40,7 +40,7 @@ object TodayWeather {
             val (la, lo) = where(ctx).let { it[0] to it[1] }
             val c = (URL("https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo" +
                 "&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,weather_code,is_day" +
-                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day" +
+                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_gusts_10m" +
                 "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max" +
                 "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=2").openConnection() as HttpURLConnection)
                 .apply { connectTimeout = 12_000; readTimeout = 15_000 }
@@ -104,6 +104,27 @@ object TodayWeather {
                 cats.count { it == 6 } >= 1 -> 6; cats.count { it == 5 } >= 2 -> 5; cats.count { it == 4 } >= 2 -> 4; cats.count { it == 3 } >= 3 -> 3
                 else -> Math.round(cats.filter { it <= 2 }.average().takeIf { !it.isNaN() } ?: 1.0).toInt() })
             out.put("nowCat", cat(code))
+            // ⚠️ Dec 11 2026 (owner: room on the temperature tile): the one thing to know about the rest of today, ≤ 7 letters:
+            // storms › snow (time) › rain 40%+ (time) › gusts 25+ mph › high/low.
+            val now = java.time.LocalDateTime.now().toString().take(13)
+            val rest = (0 until times.length()).filter { val k = times.optString(it); k.startsWith(today) && k.take(13) >= now }
+            fun hr(i: Int) = try { java.time.LocalDateTime.parse(times.optString(i)).let { t -> val hh = t.hour % 12; (if (hh == 0) 12 else hh).toString() + if (t.hour < 12) "a" else "p" } } catch (e: Exception) { "" }
+            val codes = h.optJSONArray("weather_code"); val pp = h.optJSONArray("precipitation_probability"); val gu = h.optJSONArray("wind_gusts_10m")
+            fun first(f: (Int) -> Boolean) = rest.firstOrNull(f)
+            val storm = first { (codes?.optInt(it) ?: 0) in 95..99 }
+            val snowI = first { (codes?.optInt(it) ?: 0).let { c -> c in 71..77 || c == 85 || c == 86 } && (pp?.optInt(it) ?: 0) >= 30 }
+            val rainI = first { (pp?.optInt(it) ?: 0) >= 40 }
+            val gustMax = rest.maxOfOrNull { gu?.optDouble(it) ?: 0.0 } ?: 0.0
+            val gustNow = cur.optDouble("wind_gusts_10m", 0.0)
+            fun at(i: Int) = if (rest.isNotEmpty() && i == rest.first()) "" else " " + hr(i)
+            out.put("alert", when {
+                storm != null -> "storms"
+                snowI != null -> "snow" + at(snowI)
+                rainI != null -> "rain" + at(rainI)
+                maxOf(gustMax, gustNow) >= 25 -> "gust " + Math.round(maxOf(gustMax, gustNow))
+                else -> listOf(out.optString("hi"), out.optString("lo")).filter { it.isNotEmpty() }.joinToString("/")
+            })
+            out.put("alertOn", storm != null || snowI != null || rainI != null || maxOf(gustMax, gustNow) >= 25)
         } } catch (e: Exception) { }
         if (h != null && times != null) {
             val nowKey = java.time.LocalDateTime.now().toString().take(13)

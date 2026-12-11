@@ -29,7 +29,7 @@ def dots(sz):
             f'<Expression name="red"><![CDATA[{m} < -0.025 && {m} > -0.035]]></Expression></Expressions>'
             + cmp("green", "#FF22C55E") + cmp("orange", "#FFF59E0B") + cmp("red", "#FFEF4444") + '</Condition>')
 
-def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VALUE"):
+def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VALUE", ts=26):
     c = sz / 2; r = sz - 8
     frac = "clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"
     # Dec 11 2026 (owner: tiles a bit small): 104-px rings with a 30-px value.
@@ -40,12 +40,12 @@ def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VA
              f'<Arc centerX="{c}" centerY="{c}" width="{r}" height="{r}" startAngle="-140" endAngle="140"><Stroke color="{color}" thickness="7" cap="ROUND"/>'
              f'<Transform target="endAngle" value="-140 + 280 * {frac}"/></Arc></PartDraw>'
              + text(2, ty, sz - 4, 38, "%s", ["[COMPLICATION.TEXT]"], vs, "#FFFFFFFF")
-             + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], 26, color) + dots(sz) + '</Complication>'
+             + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], ts, color) + dots(sz) + '</Complication>'
              f'<Complication type="SHORT_TEXT"><PartDraw x="0" y="0" width="{sz}" height="{sz}">'
              f'<Ellipse x="6" y="6" width="{sz-12}" height="{sz-12}"><Fill color="#FF111827"/></Ellipse>'
              f'<Ellipse x="4" y="4" width="{sz-8}" height="{sz-8}"><Stroke color="{color}" thickness="4"/></Ellipse></PartDraw>'
              + text(2, ty, sz - 4, 38, "%s", ["[COMPLICATION.TEXT]"], vs, "#FFFFFFFF")
-             + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], 26, color) + '</Complication>')
+             + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], ts, color) + '</Complication>')
     return (f'<ComplicationSlot slotId="{sid}" x="{x}" y="{y}" width="{sz}" height="{sz}" supportedTypes="RANGED_VALUE SHORT_TEXT" isCustomizable="TRUE">'
             f'<DefaultProviderPolicy defaultSystemProvider="{default_sys}" defaultSystemProviderType="SHORT_TEXT" primaryProvider="{PKG}{provider}" primaryProviderType="{label_type}"/>'
             f'<BoundingOval x="0" y="0" width="{sz}" height="{sz}"/>{inner}</ComplicationSlot>')
@@ -184,7 +184,7 @@ def build():
              f'<Font {F} size="92" color="#FFFFFFFF" weight="BOLD"></Font></TimeText></DigitalClock>',
              text(105, 240, 240, 34, "%s %s  ·  %s%%", ["[DAY_OF_WEEK_S]", "[DAY]", "[BATTERY_PERCENT]"], 26, GREY, amb=""),
              ring_slot(8, 6, 146, 104, LIME, "ReadinessComplication", "WATCH_BATTERY"),
-             ring_slot(3, 340, 146, 104, SKY, "WeatherComplication", "DAY_OF_WEEK", "SHORT_TEXT"),
+             ring_slot(3, 340, 146, 104, SKY, "WeatherComplication", "DAY_OF_WEEK", "SHORT_TEXT", ts=23),
              ring_slot(4, 65, 276, 104, GOLD, "WeekMilesComplication", "STEP_COUNT"),
              ring_slot(5, 173, 290, 104, ORANGE, "LongRunComplication", "DATE"),
              ring_slot(6, 281, 276, 104, VIOLET, "LoadComplication", "WATCH_BATTERY"),
