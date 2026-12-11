@@ -128,7 +128,7 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
                     val box = LifeUi.box(act); LifeUi.paintBox(box, st)
                     val txt = RunUi.text(act, o.optString("text"), Color.WHITE, 14f).apply { alpha = if (st == "green") 0.6f else 1f; setPadding(d(10), 0, 0, 0) }
                     box.setOnClickListener { st = LifeUi.CYCLE[(LifeUi.CYCLE.indexOf(st) + 1) % LifeUi.CYCLE.size]; LifeUi.paintBox(box, st); txt.alpha = if (st == "green") 0.6f else 1f
-                        js("ccNative.setState(${JSONObject.quote(id)},${JSONObject.quote(st)})") }
+                        LifeWrite.focusState(act, CcEngine.get(act), null, id, st) }
                     focus.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, d(3), 0, d(3))
                         addView(box, LinearLayout.LayoutParams(d(28), d(28))); addView(txt, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
                 }

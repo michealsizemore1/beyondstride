@@ -341,6 +341,8 @@ class LifeActivity : Activity() {
 
     /** 📅 The day the Daily screen shows (picked on its calendar); null = today. Other pages always show today. */
     private var viewDate: String? = null
+    /** The day a Daily change belongs to (✍️ LifeWrite always saves with an explicit date). */
+    private fun saveDay(): String = viewDate?.takeIf { page == 0 } ?: java.time.LocalDate.now().toString()
     private fun dayArg() = viewDate?.takeIf { page == 0 && it != java.time.LocalDate.now().toString() }?.let { "," + JSONObject.quote(it) } ?: ""
     private fun pickDay(date: String) {
         currentFocus?.clearFocus()   // saves anything being typed to the day it was typed on
@@ -1451,8 +1453,8 @@ class LifeActivity : Activity() {
                     row.setOnClickListener {
                         st = if (id.isNotEmpty()) (if (st == "green") "" else "green") else CYCLE[(CYCLE.indexOf(st) + 1) % CYCLE.size]
                         paintBox(box, st)
-                        if (id.isNotEmpty()) js("ccNative.setBox(${JSONObject.quote(id)},${st == "green"}${dayArg()})")
-                        else js("ccNative.setCheck(${JSONObject.quote(key)},${JSONObject.quote(st)}${dayArg()})")
+                        if (id.isNotEmpty()) LifeWrite.box(this@LifeActivity, web, saveDay(), id, st == "green")
+                        else LifeWrite.check(this@LifeActivity, web, saveDay(), key, st)
                     }
                     body.addView(row)
                 }
@@ -1482,11 +1484,11 @@ class LifeActivity : Activity() {
             view.addView(RunUi.text(this@LifeActivity, title, color, 13f, true).apply { setPadding(0, d(10), 0, d(2)) })
             ids.forEachIndexed { i, id ->
                 val box = TextView(this@LifeActivity).apply { gravity = android.view.Gravity.CENTER; textSize = 16f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-                    setOnClickListener { val n = ORDER[(ORDER.indexOf(states[id] ?: "") + 1) % ORDER.size]; paint(id, n); js("ccNative.setState(${JSONObject.quote(id)},${JSONObject.quote(n)}${dayArg()})"); recount() } }
+                    setOnClickListener { val n = ORDER[(ORDER.indexOf(states[id] ?: "") + 1) % ORDER.size]; paint(id, n); LifeWrite.focusState(this@LifeActivity, web, saveDay(), id, n); recount() } }
                 val et = EditText(this@LifeActivity).apply {
                     hint = "$word ${i + 1}…"; setTextColor(Color.WHITE); setHintTextColor(RunUi.DIM); textSize = 15f; isSingleLine = true
                     imeOptions = EditorInfo.IME_ACTION_DONE; background = null; setPadding(d(10), d(6), 0, d(6))
-                    val commit = Runnable { js("ccNative.setText(${JSONObject.quote(id)},${JSONObject.quote(text.toString())}${dayArg()})") }
+                    val commit = Runnable { LifeWrite.focusText(this@LifeActivity, web, saveDay(), id, text.toString()) }
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                         override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}

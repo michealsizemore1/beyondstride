@@ -42,8 +42,11 @@ object LifeStore {
         val tmp = File(dir(ctx), "index.json.tmp")
         try { tmp.writeText(JSONObject(idx(ctx) as Map<*, *>).toString()); tmp.renameTo(idxFile(ctx)) } catch (e: Exception) { }
     }
-    private fun write(ctx: Context, k: String, v: String?) {
+    private fun write(ctx: Context, k: String, v0: String?, fromPage: Boolean = true) {
         val f = File(dir(ctx), name(k))
+        // ✍️ Step 2 (Dec 10 2026): a day's planner arriving from the page keeps any newer change BeyondStride saved itself
+        // that the page hasn't taken yet (LifeWrite).
+        val v = if (fromPage && v0 != null && k.startsWith("planner_")) LifeWrite.overlay(ctx, k, v0) else v0
         if (v == null) { f.delete(); idx(ctx).remove(k); return }
         val tmp = File(dir(ctx), name(k) + ".tmp")
         // An IndexedDB record is compared by the page's cheap stand-in hash (Blobs by type + size, audit fix #14), so keep
@@ -75,6 +78,10 @@ object LifeStore {
     fun bigEnd(ctx: Context, hash: String) { val (k, v) = synchronized(big) { (bigKey to big.toString()).also { bigKey = null; big.setLength(0) } }
         if (k == null || hc(v) != hash) return   // a broken transfer: the next check copies it again
         ex.execute { try { write(ctx, k, if (safeName(k) && safeValue(v)) v else null); saveIdx(ctx) } catch (e: Exception) { } } }
+
+    /** ✍️ BeyondStride saving a Life item itself (LifeWrite): read → change → write, on the copy's thread, in order with the page's saves. */
+    fun edit(ctx: Context, k: String, f: (String?) -> String?) = ex.execute {
+        try { val nv = f(get(ctx, k)); if (nv != null && safeName(k) && safeValue(nv)) { write(ctx, k, nv, fromPage = false); saveIdx(ctx) } } catch (e: Exception) { } }
 
     // ── Reading (for later stages) ──
     fun get(ctx: Context, k: String): String? = try { File(dir(ctx), name(k)).takeIf { it.exists() }?.readText() } catch (e: Exception) { null }

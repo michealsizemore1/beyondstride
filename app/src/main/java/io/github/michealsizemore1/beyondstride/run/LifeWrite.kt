@@ -1,0 +1,127 @@
+package io.github.michealsizemore1.beyondstride.run
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.webkit.WebView
+import org.json.JSONObject
+
+/**
+ * ✍️ Step 2 of the Life tab's independence (Dec 10 2026, owner's go-ahead after the 🌱 checks matched for days):
+ * BeyondStride SAVES Life changes itself, starting with Daily — the daily checks, the Planning & Review boxes and
+ * Today's Focus (text + state).
+ *
+ * How a save works now:
+ *  1. The change is written into BeyondStride's own copy ([LifeStore], planner_<date>) first, on the copy's thread, so it
+ *     is in order with everything the page copies over. The Life screens (LifeRead) show it at once.
+ *  2. The Command Center is then kept in step with the same call it always got (ccNative.setCheck/setBox/setState/
+ *     setText, always with the explicit date), so its page, streaks and the website-era features still see it.
+ *  3. Until the Command Center's own save of that day comes back (through life-mirror.js) holding the new value, the
+ *     change is "waiting": any older copy of planner_<date> arriving from the page gets the change put back on top
+ *     ([overlay]), and if the page wasn't ready the call is sent again when it is ([flush], from CcEngine.ready).
+ *     A waiting change is dropped after 2 days, or 10 minutes after the page said it applied it.
+ *
+ * Safety: the System health switch "Life saving by BeyondStride" (prefs lifewrite "on", default on) turns this off;
+ * then every change goes straight to the Command Center as before. Nothing is removed from the Command Center.
+ */
+object LifeWrite {
+    private const val DAY = 24 * 3600_000L
+    private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifewrite", 0)
+    fun on(ctx: Context) = p(ctx).getBoolean("on", true)
+    fun setOn(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("on", v).apply()
+
+    /** A change waiting for the Command Center: field of planner_<date> → value (String state/text or Boolean), the call. */
+    private class W(val date: String, val field: String, val value: Any, val call: String, val at: Long, var applied: Long = 0L, var tries: Int = 0)
+    private val waiting = java.util.concurrent.ConcurrentHashMap<String, W>()
+    @Volatile private var loaded = false
+    private fun keyOf(date: String, field: String) = "$date|$field"
+
+    private fun load(ctx: Context) { if (loaded) return; synchronized(this) { if (loaded) return
+        try { val a = org.json.JSONArray(p(ctx).getString("waiting", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i)
+            val v: Any = if (o.has("b")) o.getBoolean("b") else o.optString("v")
+            waiting[keyOf(o.getString("d"), o.getString("f"))] = W(o.getString("d"), o.getString("f"), v, o.getString("c"), o.getLong("at"), o.optLong("ap"), o.optInt("t")) } } catch (e: Exception) { }
+        loaded = true } }
+    private fun persist(ctx: Context) {
+        val a = org.json.JSONArray(); waiting.values.forEach { w -> a.put(JSONObject().put("d", w.date).put("f", w.field).put("c", w.call).put("at", w.at).put("ap", w.applied).put("t", w.tries)
+            .apply { if (w.value is Boolean) put("b", w.value) else put("v", w.value) }) }
+        p(ctx).edit().putString("waiting", a.toString()).apply()
+    }
+    private fun prune(ctx: Context) { val now = System.currentTimeMillis()
+        val gone = waiting.filterValues { now - it.at > 2 * DAY || (it.applied > 0 && now - it.applied > 10 * 60_000L) }.keys
+        if (gone.isNotEmpty()) { gone.forEach { waiting.remove(it) }; persist(ctx) } }
+
+    private fun today() = java.time.LocalDate.now().toString()
+    private val ui = Handler(Looper.getMainLooper())
+    private fun q(s: String) = JSONObject.quote(s)
+
+    // ── The Daily saves (called by the Life → Daily screen and the Today card) ──
+    /** A daily check (tri-state key such as 'wBP'): '' | green | black | purple | red. */
+    fun check(ctx: Context, web: WebView?, date: String?, key: String, state: String) {
+        val d = date ?: today(); save(ctx, web, d, key, state, "ccNative.setCheck(${q(key)},${q(state)},${q(d)})") }
+    /** Planning & Review plain boxes (reviewCheck / prepJournalCheck). */
+    fun box(ctx: Context, web: WebView?, date: String?, id: String, on: Boolean) {
+        val d = date ?: today(); save(ctx, web, d, id, on, "ccNative.setBox(${q(id)},$on,${q(d)})") }
+    /** Today's Focus: the check on a priority task / goal (pt0…dg2). */
+    fun focusState(ctx: Context, web: WebView?, date: String?, id: String, state: String) {
+        val d = date ?: today(); save(ctx, web, d, id + "c", state, "ccNative.setState(${q(id)},${q(state)},${q(d)})") }
+    /** Today's Focus: the text of a priority task / goal. */
+    fun focusText(ctx: Context, web: WebView?, date: String?, id: String, text: String) {
+        val d = date ?: today(); save(ctx, web, d, id + "t", text, "ccNative.setText(${q(id)},${q(text)},${q(d)})") }
+
+    private fun save(ctx: Context, web: WebView?, date: String, field: String, value: Any, call: String) {
+        val app = ctx.applicationContext
+        if (!on(app)) { web?.evaluateJavascript("window.ccNative&&$call", null); return }
+        load(app)
+        val w = W(date, field, value, call, System.currentTimeMillis()); waiting[keyOf(date, field)] = w; persist(app)
+        // 1. BeyondStride's own copy first (same thread as the page's saves, so the order is kept).
+        LifeStore.edit(app, "planner_$date") { cur -> val o = try { JSONObject(cur ?: "{}") } catch (e: Exception) { JSONObject() }
+            o.put(field, value); o.toString() }
+        bump(app, "saves")
+        // 2. Keep the Command Center in step.
+        send(app, web, w)
+    }
+    private fun send(app: Context, web: WebView?, w: W) {
+        if (web == null) return
+        ui.post { try { web.evaluateJavascript("(window.ccNative&&(" + w.call + "))?'ok':'no'") { r ->
+            w.tries++; if (r != null && r.contains("ok")) { w.applied = System.currentTimeMillis() }; persist(app) } } catch (e: Exception) { } }
+    }
+
+    /** Send again whatever the Command Center hasn't taken yet (CcEngine.ready, and each Daily load). */
+    fun flush(ctx: Context, web: WebView?) {
+        val app = ctx.applicationContext; load(app); prune(app)
+        waiting.values.filter { it.applied == 0L && it.tries < 40 }.sortedBy { it.at }.forEach { send(app, web, it) }
+    }
+
+    /**
+     * Called by [LifeStore] whenever the page copies planner_<date> over. Changes the page's copy now holds are done;
+     * the rest are put back on top, so an older save from the page can't undo a newer change made here.
+     */
+    fun overlay(ctx: Context, k: String, v: String): String {
+        if (!loaded) load(ctx)
+        if (waiting.isEmpty() || !k.startsWith("planner_")) return v
+        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date }; if (mine.isEmpty()) return v
+        val o = try { JSONObject(v) } catch (e: Exception) { return v }
+        var changed = false; var done = false
+        mine.forEach { w ->
+            val same = if (w.value is Boolean) o.has(w.field) && o.optBoolean(w.field) == w.value else o.optString(w.field) == w.value
+            if (same) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") }
+            else { o.put(w.field, w.value); changed = true }
+        }
+        if (done) persist(ctx)
+        return if (changed) o.toString() else v
+    }
+
+    // ── For System health ──
+    @Synchronized private fun bump(ctx: Context, what: String) { val day = today(); val sp = p(ctx); val same = sp.getString("day", "") == day
+        val e = sp.edit(); if (!same) e.putString("day", day).putInt("saves", 0).putInt("inStep", 0)
+        e.putInt(what, (if (same) sp.getInt(what, 0) else 0) + 1).putLong("last_$what", System.currentTimeMillis()).apply() }
+    fun waitingCount(ctx: Context): Int { load(ctx.applicationContext); prune(ctx.applicationContext); return waiting.size }
+    fun oldestWaiting(ctx: Context): Long = waiting.values.minOfOrNull { it.at } ?: 0L
+    fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
+    fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
+        val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
+        return "Daily checks and Focus saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+            if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
+    /** Something has waited more than an hour without the Command Center taking it. */
+    fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }
+}

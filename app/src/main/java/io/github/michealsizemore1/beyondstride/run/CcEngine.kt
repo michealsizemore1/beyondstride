@@ -252,7 +252,7 @@ object CcEngine {
 
     fun ready(act: Activity) {
         checkStorage(act)
-        web?.let { LifeStore.hook(act, it); LifeStore.sync(act, it) }
+        web?.let { LifeStore.hook(act, it); LifeStore.sync(act, it); LifeWrite.flush(act, it) }
         flushMeditation(act.applicationContext)
         ChronicleLink.sync(act.applicationContext)
         LifeReviewUpgrade.check(act)
