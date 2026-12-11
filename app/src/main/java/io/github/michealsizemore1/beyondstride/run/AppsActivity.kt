@@ -167,7 +167,7 @@ class AppsActivity : Activity() {
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.pacificace", "com.sizemore.throttle", "com.sizemore.hopper", "com.sizemore.strike", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.pets"),
         "🙏 Spirituality" to listOf("com.sizemore.chronicle", "com.sizemore.hiddenword", "com.sizemore.bibletrivia"),
-        "🎓 Training" to listOf("com.sizemore.spanish", "com.sizemore.droneacademy", "com.sizemore.guitar", "com.sizemore.range"),
+        "🎓 Training" to listOf("com.sizemore.spanish", "com.sizemore.droneacademy", "com.sizemore.stickschool", "com.sizemore.guitar", "com.sizemore.range"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
         "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
     /** Your other apps (package, name, fallback icon). Listed in the manifest's <queries> so Android lets us open them. */
@@ -204,6 +204,7 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.skypacer", "Sky Pacer", "🚁"),
         Triple("com.sizemore.strength", "Stride Strength", "🏋️"),
         Triple("com.sizemore.droneacademy", "Drone Academy", "🚁"),
+        Triple("com.sizemore.stickschool", "Stick School", "🕹️"),
         Triple("com.sizemore.guitar", "Six Strings", "🎸"),
         Triple("com.sizemore.hiddenword", "Hidden Word", "📜"),
         Triple("com.sizemore.chronicle", "Chronicle", "📖"),
