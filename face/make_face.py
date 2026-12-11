@@ -8,7 +8,8 @@ Every complication stays customizable. Run: python3 face/make_face.py
 """
 import math, os
 
-LIME = "#FFC6F432"; ORANGE = "#FFF97316"; SKY = "#FF38BDF8"; GOLD = "#FFFBBF24"; VIOLET = "#FFA78BFA"; GREY = "#FF9CA3AF"
+LIME = "#FFC6F432"; ORANGE = "#FF2DD4BF"; SILVER = "#FFE5E7EB";  # ORANGE is teal since Dec 11 2026 (owner: red/orange is hard on his eyes)
+_x = 0; SKY = "#FF38BDF8"; GOLD = "#FFFBBF24"; VIOLET = "#FFA78BFA"; GREY = "#FF9CA3AF"
 PKG = "io.github.michealsizemore1.beyondstride/io.github.michealsizemore1.beyondstride.run."
 F = 'family="SYNC_TO_DEVICE"'
 AMB_HIDE = '<Variant mode="AMBIENT" target="alpha" value="0"/>'
@@ -27,7 +28,7 @@ def dots(sz):
             f'<Expression name="green"><![CDATA[{m} < -0.005 && {m} > -0.015]]></Expression>'
             f'<Expression name="orange"><![CDATA[{m} < -0.015 && {m} > -0.025]]></Expression>'
             f'<Expression name="red"><![CDATA[{m} < -0.025 && {m} > -0.035]]></Expression></Expressions>'
-            + cmp("green", "#FF22C55E") + cmp("orange", "#FFF59E0B") + cmp("red", "#FFEF4444") + '</Condition>')
+            + cmp("green", "#FF22C55E") + cmp("orange", "#FFFACC15") + cmp("red", "#FFFFFFFF")  # caution yellow, warning white (no red: owner, Dec 11 2026) + '</Condition>')
 
 def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VALUE", ts=26):
     c = sz / 2; r = sz - 8
@@ -99,8 +100,8 @@ def sky():
     return ('<Condition><Expressions>' + c("night", "[HOUR_0_23] < 6 || [HOUR_0_23] >= 20") + c("dawn", "[HOUR_0_23] >= 6 && [HOUR_0_23] < 8")
             + c("dusk", "[HOUR_0_23] >= 17 && [HOUR_0_23] < 20") + '</Expressions>'
             + '<Compare expression="night">' + sky_rect("#FF0A1030 #FF060A1C #FF000000", "0 0.55 1") + '</Compare>'
-            + '<Compare expression="dawn">' + sky_rect("#FF2A1D52 #FF6B3550 #FF8A4B32 #FF140E16", "0 0.35 0.62 1") + '</Compare>'
-            + '<Compare expression="dusk">' + sky_rect("#FF22184A #FF7A3448 #FFA2502A #FF120C12", "0 0.38 0.64 1") + '</Compare>'
+            + '<Compare expression="dawn">' + sky_rect("#FF2A1D52 #FF4E3A72 #FF7A6A3E #FF12101A", "0 0.35 0.62 1") + '</Compare>'
+            + '<Compare expression="dusk">' + sky_rect("#FF22184A #FF4A3570 #FF76653A #FF100E18", "0 0.38 0.64 1") + '</Compare>'
             + '<Default>' + sky_rect("#FF1B4B86 #FF2D6299 #FF1A3E62 #FF0A1828", "0 0.35 0.7 1") + '</Default></Condition>')
 
 def cloud(cx, cy, k, col):
@@ -186,7 +187,7 @@ def build():
              ring_slot(8, 6, 146, 104, LIME, "ReadinessComplication", "WATCH_BATTERY"),
              ring_slot(3, 340, 146, 104, SKY, "WeatherComplication", "DAY_OF_WEEK", "SHORT_TEXT", ts=23),
              ring_slot(4, 65, 276, 104, GOLD, "WeekMilesComplication", "STEP_COUNT"),
-             ring_slot(5, 173, 290, 104, ORANGE, "LongRunComplication", "DATE"),
+             ring_slot(5, 173, 290, 104, SILVER, "LongRunComplication", "DATE"),
              ring_slot(6, 281, 276, 104, VIOLET, "LoadComplication", "WATCH_BATTERY"),
              # Today's workout.
              f'<ComplicationSlot slotId="7" x="125" y="398" width="200" height="34" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE">'
