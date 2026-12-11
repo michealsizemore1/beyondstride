@@ -32,18 +32,19 @@ def dots(sz):
 def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VALUE"):
     c = sz / 2; r = sz - 8
     frac = "clamp((([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / ([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN])), 0, 1)"
-    ty = int(sz * 0.19); ty2 = int(sz * 0.52)
+    # Dec 11 2026 (owner: tiles a bit small): 104-px rings with a 30-px value.
+    big = sz >= 100; vs = 30 if big else 26; ty = int(sz * (0.17 if big else 0.19)); ty2 = int(sz * 0.53)
     inner = (f'<Complication type="RANGED_VALUE"><PartDraw x="0" y="0" width="{sz}" height="{sz}">'
              f'<Ellipse x="6" y="6" width="{sz-12}" height="{sz-12}"><Fill color="#FF111827"/></Ellipse>'
              f'<Arc centerX="{c}" centerY="{c}" width="{r}" height="{r}" startAngle="-140" endAngle="140"><Stroke color="#33FFFFFF" thickness="7" cap="ROUND"/></Arc>'
              f'<Arc centerX="{c}" centerY="{c}" width="{r}" height="{r}" startAngle="-140" endAngle="140"><Stroke color="{color}" thickness="7" cap="ROUND"/>'
              f'<Transform target="endAngle" value="-140 + 280 * {frac}"/></Arc></PartDraw>'
-             + text(2, ty, sz - 4, 32, "%s", ["[COMPLICATION.TEXT]"], 26, "#FFFFFFFF")
+             + text(2, ty, sz - 4, 38, "%s", ["[COMPLICATION.TEXT]"], vs, "#FFFFFFFF")
              + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], 26, color) + dots(sz) + '</Complication>'
              f'<Complication type="SHORT_TEXT"><PartDraw x="0" y="0" width="{sz}" height="{sz}">'
              f'<Ellipse x="6" y="6" width="{sz-12}" height="{sz-12}"><Fill color="#FF111827"/></Ellipse>'
              f'<Ellipse x="4" y="4" width="{sz-8}" height="{sz-8}"><Stroke color="{color}" thickness="4"/></Ellipse></PartDraw>'
-             + text(2, ty, sz - 4, 32, "%s", ["[COMPLICATION.TEXT]"], 26, "#FFFFFFFF")
+             + text(2, ty, sz - 4, 38, "%s", ["[COMPLICATION.TEXT]"], vs, "#FFFFFFFF")
              + text(2, ty2, sz - 4, 32, "%s", ["[COMPLICATION.TITLE]"], 26, color) + '</Complication>')
     return (f'<ComplicationSlot slotId="{sid}" x="{x}" y="{y}" width="{sz}" height="{sz}" supportedTypes="RANGED_VALUE SHORT_TEXT" isCustomizable="TRUE">'
             f'<DefaultProviderPolicy defaultSystemProvider="{default_sys}" defaultSystemProviderType="SHORT_TEXT" primaryProvider="{PKG}{provider}" primaryProviderType="{label_type}"/>'
@@ -182,17 +183,17 @@ def build():
              '<DigitalClock x="95" y="142" width="260" height="100"><TimeText format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER" x="0" y="0" width="260" height="100">'
              f'<Font {F} size="92" color="#FFFFFFFF" weight="BOLD"></Font></TimeText></DigitalClock>',
              text(105, 240, 240, 34, "%s %s  ·  %s%%", ["[DAY_OF_WEEK_S]", "[DAY]", "[BATTERY_PERCENT]"], 26, GREY, amb=""),
-             ring_slot(8, 12, 150, 90, LIME, "ReadinessComplication", "WATCH_BATTERY"),
-             ring_slot(3, 348, 150, 90, SKY, "WeatherComplication", "DAY_OF_WEEK", "SHORT_TEXT"),
-             ring_slot(4, 72, 284, 96, GOLD, "WeekMilesComplication", "STEP_COUNT"),
-             ring_slot(5, 177, 294, 96, ORANGE, "LongRunComplication", "DATE"),
-             ring_slot(6, 282, 284, 96, VIOLET, "LoadComplication", "WATCH_BATTERY"),
+             ring_slot(8, 6, 146, 104, LIME, "ReadinessComplication", "WATCH_BATTERY"),
+             ring_slot(3, 340, 146, 104, SKY, "WeatherComplication", "DAY_OF_WEEK", "SHORT_TEXT"),
+             ring_slot(4, 65, 276, 104, GOLD, "WeekMilesComplication", "STEP_COUNT"),
+             ring_slot(5, 173, 290, 104, ORANGE, "LongRunComplication", "DATE"),
+             ring_slot(6, 281, 276, 104, VIOLET, "LoadComplication", "WATCH_BATTERY"),
              # Today's workout.
-             f'<ComplicationSlot slotId="7" x="112" y="394" width="226" height="34" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE">'
+             f'<ComplicationSlot slotId="7" x="125" y="398" width="200" height="34" supportedTypes="LONG_TEXT SHORT_TEXT" isCustomizable="TRUE">'
              f'<DefaultProviderPolicy defaultSystemProvider="NEXT_EVENT" defaultSystemProviderType="LONG_TEXT" primaryProvider="{PKG}WorkoutComplication" primaryProviderType="LONG_TEXT"/>'
-             '<BoundingBox x="0" y="0" width="226" height="34"/>'
-             '<Complication type="LONG_TEXT">' + text(0, 0, 226, 34, "%s", ["[COMPLICATION.TEXT]"], 26, LIME) + '</Complication>'
-             '<Complication type="SHORT_TEXT">' + text(0, 0, 226, 34, "%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"], 26, LIME) + '</Complication>'
+             '<BoundingBox x="0" y="0" width="200" height="34"/>'
+             '<Complication type="LONG_TEXT">' + text(0, 0, 200, 34, "%s", ["[COMPLICATION.TEXT]"], 26, LIME) + '</Complication>'
+             '<Complication type="SHORT_TEXT">' + text(0, 0, 200, 34, "%s %s", ["[COMPLICATION.TITLE]", "[COMPLICATION.TEXT]"], 26, LIME) + '</Complication>'
              '</ComplicationSlot>',
              '</Scene></WatchFace>']
     return "\n".join(parts) + "\n"
