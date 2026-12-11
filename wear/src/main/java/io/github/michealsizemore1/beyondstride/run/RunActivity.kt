@@ -2182,6 +2182,14 @@ class RunActivity : Activity() {
             val label = if (d == keyFmt.format(java.util.Date())) "Today" else dayName.format(date)
             col.addView(item("$label: " + wk.optString("name"), outline(wk), wk))
         }
+        // Dec 10 2026 (owner missed a workout and couldn't find it the next day): the past week's planned workouts.
+        val recent = WatchWorkouts.recent(this, 7)
+        if (recent.isNotEmpty()) {
+            col.addView(label("MAKE UP A MISSED WORKOUT", C.MUTED, 10f, true).apply { setPadding(0, dp(10), 0, 0) })
+            val yest = keyFmt.format(java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_MONTH, -1) }.time)
+            recent.forEach { (d, wk) -> val date = keyFmt.parse(d) ?: return@forEach
+                col.addView(item((if (d == yest) "Yesterday" else dayName.format(date)) + ": " + wk.optString("name"), outline(wk), wk)) }
+        }
         if (WatchWorkouts.library(this).isNotEmpty()) col.addView(label("LIBRARY", C.MUTED, 10f, true).apply { setPadding(0, dp(10), 0, 0) })
         WatchWorkouts.library(this).forEach { col.addView(item(it.optString("name"), outline(it), it)) }
         if (WatchWorkouts.library(this).isEmpty())

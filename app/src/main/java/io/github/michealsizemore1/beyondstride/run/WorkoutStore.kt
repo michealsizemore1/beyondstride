@@ -92,15 +92,15 @@ object WorkoutStore {
         return n
     }
 
-    /** Sends the library and the whole plan (today onward) to the watch. */
+    /** Sends the library and the plan (the last 7 days, for making up a missed workout, and today onward) to the watch. */
     fun pushToWatch(ctx: Context) {
         val app = ctx.applicationContext
         Thread {
             try {
                 val all = plan(app)
-                val cal = Calendar.getInstance()
+                val cal = Calendar.getInstance(); cal.add(Calendar.DAY_OF_MONTH, -7)   // Dec 10 2026: the past week too (owner couldn't make up a missed workout)
                 val upcoming = JSONObject()
-                repeat(400) {   // the whole plan from today on
+                repeat(407) {   // the last 7 days + the whole plan from today on
                     val d = dayFmt.format(cal.time)
                     all.optJSONObject(d)?.let { upcoming.put(d, it) }
                     cal.add(Calendar.DAY_OF_MONTH, 1)

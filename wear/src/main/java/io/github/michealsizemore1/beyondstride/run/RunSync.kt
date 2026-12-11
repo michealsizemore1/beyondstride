@@ -197,6 +197,14 @@ object WatchWorkouts {
     }
 
     fun today(ctx: Context) = planFor(ctx, java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date()))
+
+    /** The planned workouts of the last [days] days before today, newest first (to make up a missed one). */
+    fun recent(ctx: Context, days: Int = 7): List<Pair<String, org.json.JSONObject>> {
+        val plan = load(ctx).optJSONObject("plan") ?: return emptyList()
+        val f = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val cal = java.util.Calendar.getInstance()
+        return (1..days).mapNotNull { cal.add(java.util.Calendar.DAY_OF_MONTH, -1); val d = f.format(cal.time); plan.optJSONObject(d)?.let { w -> d to w } }
+    }
 }
 
 /** Receives zone settings and workouts from the phone app. */
