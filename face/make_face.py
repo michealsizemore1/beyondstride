@@ -19,6 +19,7 @@ def text(x, y, w, h, tmpl, params, size, color, bold=True, amb=""):
     return (f'<PartText x="{x}" y="{y}" width="{w}" height="{h}">{amb}<Text align="CENTER" ellipsis="TRUE">'
             f'<Font {F} size="{size}" color="{color}" weight="{"BOLD" if bold else "NORMAL"}"><Template>{tmpl}{ps}</Template></Font></Text></PartText>')
 
+# Status dots: green good, yellow caution, white warning (no red: owner, Dec 11 2026).
 def dots(sz):
     """Status dot carried in the ring's minimum (see FaceData: -0.01 green, -0.02 orange, -0.03 red)."""
     d = 16 if sz >= 96 else 14; x = (sz - d) // 2; y = sz - d
@@ -28,7 +29,7 @@ def dots(sz):
             f'<Expression name="green"><![CDATA[{m} < -0.005 && {m} > -0.015]]></Expression>'
             f'<Expression name="orange"><![CDATA[{m} < -0.015 && {m} > -0.025]]></Expression>'
             f'<Expression name="red"><![CDATA[{m} < -0.025 && {m} > -0.035]]></Expression></Expressions>'
-            + cmp("green", "#FF22C55E") + cmp("orange", "#FFFACC15") + cmp("red", "#FFFFFFFF")  # caution yellow, warning white (no red: owner, Dec 11 2026) + '</Condition>')
+            + cmp("green", "#FF22C55E") + cmp("orange", "#FFFACC15") + cmp("red", "#FFFFFFFF") + '</Condition>')
 
 def ring_slot(sid, x, y, sz, color, provider, default_sys, label_type="RANGED_VALUE", ts=26):
     c = sz / 2; r = sz - 8
@@ -100,8 +101,8 @@ def sky():
     return ('<Condition><Expressions>' + c("night", "[HOUR_0_23] < 6 || [HOUR_0_23] >= 20") + c("dawn", "[HOUR_0_23] >= 6 && [HOUR_0_23] < 8")
             + c("dusk", "[HOUR_0_23] >= 17 && [HOUR_0_23] < 20") + '</Expressions>'
             + '<Compare expression="night">' + sky_rect("#FF0A1030 #FF060A1C #FF000000", "0 0.55 1") + '</Compare>'
-            + '<Compare expression="dawn">' + sky_rect("#FF2A1D52 #FF4E3A72 #FF7A6A3E #FF12101A", "0 0.35 0.62 1") + '</Compare>'
-            + '<Compare expression="dusk">' + sky_rect("#FF22184A #FF4A3570 #FF76653A #FF100E18", "0 0.38 0.64 1") + '</Compare>'
+            + '<Compare expression="dawn">' + sky_rect("#FF2A1D52 #FF6B3550 #FF8A4B32 #FF140E16", "0 0.35 0.62 1") + '</Compare>'
+            + '<Compare expression="dusk">' + sky_rect("#FF22184A #FF7A3448 #FFA2502A #FF120C12", "0 0.38 0.64 1") + '</Compare>'
             + '<Default>' + sky_rect("#FF1B4B86 #FF2D6299 #FF1A3E62 #FF0A1828", "0 0.35 0.7 1") + '</Default></Condition>')
 
 def cloud(cx, cy, k, col):
