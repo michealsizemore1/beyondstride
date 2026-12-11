@@ -142,17 +142,26 @@ object RunUi {
     /** Changes when a run is added, removed or changed on the phone (fix distance, trim…). */
     fun runsSig(ctx: Context): String = PhoneRuns.list(ctx).take(200).joinToString(",") { it.name + ":" + it.lastModified() }.hashCode().toString()
     /** What the main screens are drawn from: activities, runs, the plan, the day, settings. */
-    fun dataSig(ctx: Context): String = listOf(ActivityStore.stamp(ctx), runsSig(ctx), PlanStore.data(ctx).toString().hashCode(),
+    fun dataSig(ctx: Context): String = listOf(ActivityStore.stamp(ctx), runsSig(ctx), PlanStore.stamp(ctx),
         java.time.LocalDate.now(), ctx.getSharedPreferences("runsettings", 0).all.hashCode(), ctx.getSharedPreferences("hydration", 0).all.hashCode()).joinToString("|")
     private val lastDrawn = java.util.WeakHashMap<android.app.Activity, Pair<String, Long>>()
     /** Coming back to a tab: redraw only if its data changed or it was drawn more than [maxAgeMs] ago (background syncs still redraw). */
-    fun resumeRender(act: android.app.Activity, maxAgeMs: Long = 45_000L, render: () -> Unit) {
-        val sig = try { dataSig(act) } catch (e: Exception) { "" }
+    // ⏱ Dec 10 2026 (owner: tab switching very slow): the data check (reads the activity list, the runs folder, the plan)
+    // now runs in the background instead of holding up the tap, and a screen whose data hasn't changed is kept for
+    // [maxAgeMs] (was 30–45 s, so nearly every real visit rebuilt the whole screen). Background syncs still redraw.
+    fun resumeRender(act: android.app.Activity, maxAgeMs: Long = 10 * 60_000L, render: () -> Unit) {
         val last = lastDrawn[act]
-        if (last != null && last.first == sig && System.currentTimeMillis() - last.second < maxAgeMs) return
-        afterShown(act) { lastDrawn[act] = sig to System.currentTimeMillis(); render() }
+        if (last == null || System.currentTimeMillis() - last.second >= maxAgeMs) { afterShown(act) { drawn(act); render() }; return }
+        Thread {
+            val sig = try { dataSig(act) } catch (e: Exception) { "" }
+            if (sig != last.first) act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) { lastDrawn[act] = sig to System.currentTimeMillis(); render() } }
+        }.start()
     }
-    fun drawn(act: android.app.Activity) { lastDrawn[act] = (try { dataSig(act) } catch (e: Exception) { "" }) to System.currentTimeMillis() }
+    fun drawn(act: android.app.Activity) {
+        val t = System.currentTimeMillis()
+        lastDrawn[act] = (lastDrawn[act]?.first ?: "") to t
+        Thread { val sig = try { dataSig(act) } catch (e: Exception) { "" }; act.runOnUiThread { if (lastDrawn[act]?.second == t) lastDrawn[act] = sig to t } }.start()
+    }
     fun afterShown(act: android.app.Activity, render: () -> Unit) {
         val v = act.window.decorView
         v.postOnAnimation { v.post { if (!act.isFinishing && !act.isDestroyed) render() } }
@@ -178,6 +187,7 @@ object RunUi {
     private fun lastFitnessSide(ctx: Context): Class<*> =
         if (ctx.getSharedPreferences("tabs", 0).getBoolean("activities", false)) ActivitiesActivity::class.java else FitnessActivity::class.java
     private fun go(act: android.app.Activity, cls: Class<*>) {
+        TabSpeed.tap(cls)
         act.startActivity(android.content.Intent(act, cls).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
         @Suppress("DEPRECATION") act.overridePendingTransition(0, 0)
     }

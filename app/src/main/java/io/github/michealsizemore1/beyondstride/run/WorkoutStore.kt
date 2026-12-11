@@ -106,13 +106,18 @@ object WorkoutStore {
                     cal.add(Calendar.DAY_OF_MONTH, 1)
                 }
                 val json = JSONObject().put("library", JSONArray(library(app))).put("plan", upcoming).toString()
+                // ⏱ Dec 10 2026: Today calls this on every visit; send only when something changed (or every 6 h, in case the watch missed it).
+                val h = json.hashCode(); val now = System.currentTimeMillis()
+                if (h == pushedHash && now - pushedAt < 6 * 3_600_000L) return@Thread
                 val bytes = ByteArrayOutputStream().also { bo -> GZIPOutputStream(bo).use { it.write(json.toByteArray()) } }.toByteArray()
                 val req = PutDataMapRequest.create("/workouts").apply {
                     dataMap.putAsset("data", Asset.createFromBytes(bytes))
                     dataMap.putLong("at", System.currentTimeMillis())
                 }.asPutDataRequest().setUrgent()
                 Tasks.await(Wearable.getDataClient(app).putDataItem(req))
+                pushedHash = h; pushedAt = now
             } catch (e: Exception) { }
         }.start()
     }
+    @Volatile private var pushedHash = 0; @Volatile private var pushedAt = 0L
 }

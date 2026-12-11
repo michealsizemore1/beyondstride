@@ -17,7 +17,12 @@ import android.widget.TextView
  */
 class AppsActivity : Activity() {
     override fun onResume() {
-        super.onResume(); render()
+        super.onResume()
+        // ⏱ Dec 10 2026: this used to rebuild every visit, asking Android ~90 times whether each app is installed and loading
+        // every icon on the spot. Now icons/installed states are kept, checked again in the background, and the page is
+        // rebuilt only when something changed (a new app installed, an update with a new icon…).
+        if (drawnSig == null) render()
+        Thread { scan(); runOnUiThread { if (!isFinishing && !isDestroyed && sigNow() != drawnSig) render() } }.start()
         if (queue.isNotEmpty()) window.decorView.postDelayed({ nextInstall() }, 600)
         else if (upStatus.startsWith("Installing")) { upStatus = ""; checkUpdates() }   // all done: re-check so the list is current
     }
@@ -50,6 +55,7 @@ class AppsActivity : Activity() {
         col.addView(listBox)
         fillTiles(listBox)
         setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG); addView(col) }, RunUi.TAB_APPS))
+        drawnSig = sigNow()
     }
 
     // ── ⬆️ Update all my apps (see AppUpdates) ──────────────────────────
@@ -110,7 +116,23 @@ class AppsActivity : Activity() {
 
     private var query = ""
     /** On this phone? (One check for both the count and the tiles: the app is installed and can be opened.) */
-    private fun installed(pkg: String) = try { packageManager.getLaunchIntentForPackage(pkg) != null } catch (e: Exception) { false }
+    private fun installed(pkg: String) = inst[pkg] ?: isInstalled(pkg).also { inst[pkg] = it }
+    private fun isInstalled(pkg: String) = try { packageManager.getLaunchIntentForPackage(pkg) != null } catch (e: Exception) { false }
+    private var drawnSig: String? = null
+    private fun sigNow() = MY_APPS.joinToString(",") { "${it.first}:${inst[it.first]}:${icons[it.first]?.first}" }
+    /** The app's icon, kept until the app is updated (lastUpdateTime changes). */
+    private fun iconOf(pkg: String): android.graphics.drawable.Drawable? {
+        val t = try { packageManager.getPackageInfo(pkg, 0).lastUpdateTime } catch (e: Exception) { icons.remove(pkg); return null }
+        icons[pkg]?.let { if (it.first == t) return it.second }
+        val d = try { packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null } ?: return null
+        icons[pkg] = t to d; return d
+    }
+    /** Background: installed states and icons up to date. */
+    private fun scan() { MY_APPS.forEach { (pkg) -> val i = isInstalled(pkg); inst[pkg] = i; if (i) iconOf(pkg) else icons.remove(pkg) } }
+    companion object {
+        private val inst = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+        private val icons = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, android.graphics.drawable.Drawable>>()
+    }
 
     /** The tiles, grouped by category, two per row; only the ones matching the search (name or category). */
     private fun fillTiles(box: LinearLayout) {
@@ -131,7 +153,7 @@ class AppsActivity : Activity() {
                     addView(LinearLayout(this@AppsActivity).apply {
                         orientation = LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL
                         setPadding(d(8), d(14), d(8), d(12)); background = RunUi.rounded(RunUi.CARD, d(16).toFloat())
-                        val icon = try { packageManager.getApplicationIcon(pkg) } catch (e: Exception) { null }
+                        val icon = (icons[pkg]?.second ?: if (installed(pkg)) iconOf(pkg) else null)?.let { it.constantState?.newDrawable(resources) ?: it }
                         when {
                             icon != null -> addView(android.widget.ImageView(this@AppsActivity).apply { setImageDrawable(icon) }, LinearLayout.LayoutParams(d(56), d(56)))
                             emoji == "msiz" -> addView(TextView(this@AppsActivity).apply {   // a terminal-style icon: green MSIZ on black

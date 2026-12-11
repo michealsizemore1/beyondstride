@@ -65,7 +65,7 @@ open class RunsActivity : Activity() {
             requestPermissions(arrayOf(android.Manifest.permission.SEND_SMS), 31)
         }
         WorkoutStore.pushToWatch(this)   // keeps the watch's "today" plan current
-        if (shownOnce) RunUi.resumeRender(this, 30_000L) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
+        if (shownOnce) RunUi.resumeRender(this, 3 * 60_000L) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
         todayLife?.start()
         // ⚡ Work out Fitness's heavy numbers in the background so the Fitness tab opens quickly.
         run { val app = applicationContext; Thread { try { Thread.sleep(1500); FitnessActivity.prewarm(app) } catch (e: Exception) { } }.apply { priority = Thread.MIN_PRIORITY }.start() }

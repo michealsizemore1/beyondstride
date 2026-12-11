@@ -21,6 +21,8 @@ object PlanStore {
 
     /** The plans (kept and worked out here). */
     fun data(ctx: Context): JSONObject = localView(ctx)
+    /** Changes when the plan changes (cheap: the saved text's hash, no JSON work). */
+    fun stamp(ctx: Context): String = (p(ctx).getString("local", "") ?: "").hashCode().toString() + "." + PlanAdjust.stamp(ctx)
 
     fun action(ctx: Context, x: JSONObject) = localDo(ctx, x)
 

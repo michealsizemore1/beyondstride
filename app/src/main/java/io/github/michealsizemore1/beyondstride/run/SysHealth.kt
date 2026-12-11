@@ -93,6 +93,8 @@ object SysHealth {
                 fix = "Open Life → 📚 Library; each load compares it with the Command Center.", failing = LifeLibraryData.failing(ctx)),
             Check("🌱", "Wellness & Meditation from BeyondStride's copy" + LifeWellnessData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeWellnessData.lastOk(ctx), 24.0 * 3, false,
                 fix = "Open the Life tab; each Daily load compares it with the Command Center.", failing = LifeWellnessData.failing(ctx)),
+            Check("⏱", TabSpeed.info(ctx), TabSpeed.lastAt(ctx).takeIf { it > 0L } ?: System.currentTimeMillis(), 24.0 * 30, false,
+                fix = "Send a screenshot of this line: it shows which screens are slow so they can be fixed.", failing = TabSpeed.slow(ctx)),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
                 AiCheck.lastErr(ctx, "life").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "life")))
         // Your other apps: when each last shared its numbers (only if installed).
