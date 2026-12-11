@@ -888,19 +888,35 @@ class ActivitiesActivity : Activity() {
             "Keep ALL of the original plan's real information -- do not invent, remove, or summarize away any detail, workout, note, or number. Only reorganize and reformat for readability. Reply with ONLY the reformatted plan text, no preamble or commentary.\n\n" +
             "Plan text to reformat:\n\n" + text
         else "You are a running coach. The athlete has " + (if (which == "upcoming") "an upcoming" else "an active") + " training plan and wants to adjust it.\n\nCURRENT PLAN:\n" + text +
-            "\n\nATHLETE'S REQUEST:\n" + instruction + "\n\nPlease rewrite the training plan incorporating the requested adjustments. Keep the same format and structure as the original plan. Return only the updated plan text."
+            "\n\nATHLETE'S REQUEST:\n" + instruction + "\n\nTODAY'S DATE: " + java.time.LocalDate.now() +
+            "\n\nRewrite the training plan incorporating the requested adjustments. Rules:\n" +
+            "- Keep the same format and structure as the original plan, and keep EVERY week and EVERY day, including past weeks, with each day's date header exactly as written (same dates, same wording).\n" +
+            "- Change only what the request asks for. Days before today's date stay exactly as they are unless the request is about them.\n" +
+            "- Do not refuse and do not explain first. If something in the plan looks inconsistent, make the most sensible choice and list it in a short section titled ADJUSTMENT NOTES at the very end.\n" +
+            "- Your reply must start with the plan's own first line. No preamble, no commentary before the plan, no markdown bold around headers."
         val wait = AlertDialog.Builder(this).setMessage(if (instruction == null) "⏳ Reformatting…" else "⏳ Adjusting…").setCancelable(false).show()
         Thread {
             val res = try { Result.success(AiFood.askLong(ctx, prompt)) } catch (e: Exception) { Result.failure(e) }
             runOnUiThread {
                 wait.dismiss(); if (isFinishing) return@runOnUiThread
-                res.onSuccess { (t, stop) ->
+                res.onSuccess { (t0, stop) ->
                     fun lastWeek(x: String) = x.lines().mapNotNull { PlanEngine.WEEK_HEAD.find(it)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
+                    // Dec 11 2026 (owner's December vanished after an Adjust: the AI answered with commentary first and dropped the
+                    // dated days): a chatty opening before the plan's own first line is removed, and an answer that loses dated
+                    // days of the original plan is never saved without asking.
+                    val first = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
+                    val t = t0.indexOf(first).takeIf { first.length >= 6 && it > 0 && PlanEngine.WEEK_HEAD.find(t0.substring(0, it)) == null }?.let { t0.substring(it) } ?: t0
+                    fun dated(x: String): Set<String> = try { PlanEngine.buildSchedule(x, plan.optString("startDate").ifEmpty { java.time.LocalDate.now().toString() }, plan.optInt("weeks")).let { (m, mode) -> if (mode == "dated") m.keys else emptySet() } } catch (e: Exception) { emptySet() }
+                    val lost = (dated(text) - dated(t)).sorted()
                     val save = { planDo(JSONObject().put("action", "setText").put("which", which).put("text", t).put("adjusted", instruction != null).put("rebuild", instruction == null),
                         if (instruction == null) "Plan reformatted." else "Plan adjusted.") }
                     when {
                         t.isBlank() -> android.widget.Toast.makeText(ctx, "The AI did not return any text. Please try again.", android.widget.Toast.LENGTH_LONG).show()
                         stop == "max_tokens" -> AlertDialog.Builder(ctx).setMessage("The AI's answer was cut off before the end of the plan, so nothing was changed. Try a shorter request, or adjust a few weeks at a time.").setPositiveButton("OK", null).show()
+                        lost.isNotEmpty() -> { val f = java.time.format.DateTimeFormatter.ofPattern("MMM d", java.util.Locale.US); fun d(k: String) = try { java.time.LocalDate.parse(k).format(f) } catch (e: Exception) { k }
+                            AlertDialog.Builder(ctx).setTitle("⚠️ Days would go missing")
+                                .setMessage("The AI's version is missing ${lost.size} dated day${if (lost.size == 1) "" else "s"} of your plan (${d(lost.first())}${if (lost.size > 1) " – " + d(lost.last()) else ""}). Saving it would remove those workouts from the calendar, the ✗ for missed days and the watch.\n\nNothing has been changed. Try Adjust again, or ask for a smaller change.")
+                                .setPositiveButton("Keep my plan", null).setNegativeButton("Save anyway") { _, _ -> save() }.show() }
                         lastWeek(t) < lastWeek(text) -> AlertDialog.Builder(ctx).setTitle("The new version is shorter")
                             .setMessage("The original plan goes through Week ${lastWeek(text)}, but the AI's version stops at Week ${lastWeek(t)}. Weeks may be missing. Save it anyway?")
                             .setPositiveButton("Keep the original", null).setNegativeButton("Save anyway") { _, _ -> save() }.show()
