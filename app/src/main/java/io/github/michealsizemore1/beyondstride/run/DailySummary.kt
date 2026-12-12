@@ -32,6 +32,9 @@ object DailySummary {
                 S.num(a, "heartRate").takeIf { it > 0 }?.let { "avg HR ${Math.round(it)}" }, S.num(a, "power").takeIf { it > 0 }?.let { "${Math.round(it)} W" },
                 S.str(a, "temp").ifEmpty { null }?.let { "${it}°F" })
             lines += "Workout: " + parts.joinToString(" · ") + S.str(a, "notes").takeIf { it.isNotBlank() }?.let { " — notes: " + it.take(1500) }.orEmpty()
+            // 💬 Coach AI answers saved to this run in Activities (Dec 11 2026, owner's request): the newest 3, trimmed, so the Day Review can use them.
+            CoachAi.coachNotes(a).takeLast(3).forEach { n -> val ans = n.optString("a").replace(Regex("\\s+"), " ").trim()
+                if (ans.isNotEmpty()) lines += "Coach analysis (saved to this run): Q: " + n.optString("q").replace(Regex("\\s+"), " ").trim().take(200) + " — A: " + ans.take(1200) + (if (ans.length > 1200) "…" else "") }
         }
         // Training plan.
         val plan = PlanStore.data(ctx).optJSONObject("current")

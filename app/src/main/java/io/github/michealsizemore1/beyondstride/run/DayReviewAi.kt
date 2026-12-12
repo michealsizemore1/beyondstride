@@ -97,7 +97,7 @@ object DayReviewAi {
             "Format (easy to scan): inside each string, one point per line, each line starting with \"• \" and separated by \\n. Start every point with a 1–3 word label and a colon (\"• Training:\", \"• Nutrition:\", \"• Sleep:\", \"• Recovery:\") then one clear sentence under 25 words. Do not invent events. Use numbers exactly as written; HRV in ms is not a readiness score.\n" +
             "This is a reflective record of the day, kept for later. Do NOT include tonight's to-dos: " +
             "no lights-out / bedtime times, no bedtime or recovery snack, no drinking before bed, no laying out gear. Focus for tomorrow is about the day itself " +
-            "(training, eating habits), not tonight. Prefer patterns and lessons over restating numbers.\n\n" +
+            "(training, eating habits), not tonight. Prefer patterns and lessons over restating numbers. Lines starting \"Coach analysis\" are the AI coach's earlier take on that run: use them for lessons and focus, without copying them.\n\n" +
             "TODAY (BeyondStride):\n$day\n\nEVENING REPORT (already seen — don't repeat):\n$evening"
         val text = AiFood.askChat(ctx, "You write short, specific, encouraging daily reviews for a runner.", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)), 3000)
         val j = AiFood.jsonLoose(text)
