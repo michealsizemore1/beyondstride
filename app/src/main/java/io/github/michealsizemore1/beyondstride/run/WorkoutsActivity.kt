@@ -25,7 +25,7 @@ class WorkoutsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        tab = intent.getStringExtra("tab") ?: "plan"
+        tab = "library"   // the Plan list was removed Dec 12 2026 (audit item 18): plan days are edited from the Activities calendar
     }
 
     override fun onResume() { super.onResume(); render() }
@@ -36,7 +36,7 @@ class WorkoutsActivity : Activity() {
         val ctx = this
         fun dp(v: Int) = RunUi.dp(ctx, v)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(40)) }
-        col.addView(RunUi.text(this, "Plan", Color.WHITE, 28f, true))
+        col.addView(RunUi.text(this, "Workout library", Color.WHITE, 28f, true))
         // Trails & saved courses.
         col.addView(RunUi.card(this).apply {
             addView(RunUi.text(ctx, "Trails & courses", Color.WHITE, 17f, true))
@@ -48,80 +48,13 @@ class WorkoutsActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) }
         })
 
-        col.addView(LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(12), 0, 0)
-            listOf("plan" to "Plan", "library" to "Library").forEachIndexed { i, (key, name) ->
-                addView(RunUi.button(ctx, name, if (tab == key) RunUi.ACCENT else RunUi.CARD, if (tab == key) Color.BLACK else Color.WHITE) {
-                    tab = key; render()
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i == 0) marginEnd = dp(8) })
-            }
-        })
-
-        if (tab == "plan") renderPlan(col) else renderLibrary(col)
+        watchStatus(col)
+        renderLibrary(col)
 
         setContentView(RunUi.tabbed(this, ScrollView(this).apply {
             setBackgroundColor(RunUi.BG)
             addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }, RunUi.TAB_PLAN))
-    }
-
-    private fun renderPlan(col: LinearLayout) {
-        val ctx = this
-        fun dp(v: Int) = RunUi.dp(ctx, v)
-        val plan = WorkoutStore.plan(this)
-        col.addView(RunUi.text(this,
-            "Workouts go to the watch automatically (your whole plan plus your library). On the watch, today's workout " +
-            "is preloaded on the Running screen; tap Workouts & Plan to pick any planned day or a library workout. " +
-            "Your training plan's workouts can be sent here from Activities → training plan → Send to watch.", RunUi.MUTED, 13f).apply { setPadding(dp(4), dp(12), dp(4), 0) })
-        col.addView(RunUi.button(this, "+ Add a workout to a date", RunUi.CARD, Color.WHITE) { pickDateThenWorkout() }.apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) }
-        })
-        watchStatus(col)
-
-        val cal = Calendar.getInstance()
-        val day = SimpleDateFormat("EEE, MMM d", Locale.getDefault())
-        var shown = 0
-        var weekHeader = ""
-        repeat(250) {
-            val key = WorkoutStore.dayFmt.format(cal.time)
-            val w = plan.optJSONObject(key)
-            if (w != null) {
-                val wk = SimpleDateFormat("'Week of' MMM d", Locale.getDefault()).format(Calendar.getInstance().apply {
-                    time = cal.time; set(Calendar.DAY_OF_WEEK, firstDayOfWeek) }.time)
-                if (wk != weekHeader) { weekHeader = wk; col.addView(RunUi.section(ctx, wk.uppercase())) }
-                col.addView(dayCard(key, if (shown == 0 && it == 0) "Today" else day.format(cal.time), w))
-                shown++
-            }
-            cal.add(Calendar.DAY_OF_MONTH, 1)
-        }
-        if (shown == 0) col.addView(RunUi.text(this, "Nothing planned yet.", RunUi.DIM, 14f).apply { setPadding(dp(4), dp(16), 0, 0) })
-    }
-
-    private fun dayCard(date: String, label: String, w: JSONObject) = RunUi.card(this).apply {
-        val ctx = this@WorkoutsActivity
-        addView(LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(RunUi.text(ctx, label, RunUi.ACCENT, 13f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            val m = Workouts.plannedMeters(w)
-            if (m > 0) addView(RunUi.text(ctx, String.format(Locale.US, "%.1f mi", m / 1609.344), RunUi.MUTED, 13f))
-        })
-        addView(RunUi.text(ctx, w.optString("name"), Color.WHITE, 17f, true))
-        addView(RunUi.text(ctx, outline(w).joinToString("\n"), RunUi.MUTED, 13f))
-        setOnClickListener {
-            startActivity(Intent(ctx, WorkoutEditActivity::class.java).putExtra("date", date))
-        }
-        setOnLongClickListener {
-            AlertDialog.Builder(ctx).setTitle(label)
-                .setItems(arrayOf("Edit", "Replace with a library workout", "Make it a rest day")) { _, which ->
-                    when (which) {
-                        0 -> startActivity(Intent(ctx, WorkoutEditActivity::class.java).putExtra("date", date))
-                        1 -> chooseLibrary { lw -> WorkoutStore.setDay(ctx, date, JSONObject(lw.toString()).put("edited", true)); render() }
-                        2 -> { WorkoutStore.setDay(ctx, date, null); render() }
-                    }
-                }.show()
-            true
-        }
     }
 
     /** Shows what the watch has confirmed receiving, with a button to send again. */
@@ -209,7 +142,4 @@ class WorkoutsActivity : Activity() {
             .setItems(lib.map { it.optString("name") }.toTypedArray()) { _, i -> then(lib[i]) }.show()
     }
 
-    private fun pickDateThenWorkout() = pickDate { d ->
-        chooseLibrary { w -> WorkoutStore.setDay(this, d, JSONObject(w.toString()).put("edited", true)); render() }
-    }
 }

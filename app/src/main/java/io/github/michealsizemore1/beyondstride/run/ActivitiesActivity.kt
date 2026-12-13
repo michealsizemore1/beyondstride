@@ -60,7 +60,6 @@ class ActivitiesActivity : Activity() {
                 counts[k]?.let { n -> addView(txt("$l:$n", Color.WHITE, 10f, true).apply { background = RunUi.rounded(S.SOURCE_COLOR[k] ?: 0xFF888888.toInt(), dp(4).toFloat()); setPadding(dp(5), dp(1), dp(5), dp(1)) }) }
             }
         })
-        CcStatus.line(this).let { (tx, c) -> col.addView(txt(tx, c, 11f, true).apply { setPadding(0, dp(4), 0, 0) }) }
         S.notice(this)?.let { (m, at) -> if (System.currentTimeMillis() - at < 15 * 60_000L) col.addView(txt(m, 0xFF7DD3FC.toInt(), 12f, true).apply { setPadding(0, dp(6), 0, 0) }) }
         if (all.isEmpty() && S.status(this).isNotEmpty()) col.addView(txt(S.status(this), RunUi.MUTED, 11f).apply { setPadding(0, dp(4), 0, 0) })
 
@@ -317,7 +316,7 @@ class ActivitiesActivity : Activity() {
                         background = when { day == today -> RunUi.rounded(0xFF3A4A1C.toInt(), dp(8).toFloat()); acts.isNotEmpty() -> RunUi.rounded(0xFF26302C.toInt(), dp(8).toFloat()); else -> null }
                         addView(txt("${day.dayOfMonth}", if (day == today) RunUi.ACCENT else Color.WHITE, 13f, day == today).apply { gravity = Gravity.CENTER })
                         addView(txt(txtMi.ifEmpty { " " }, c, 11f, true).apply { gravity = Gravity.CENTER })
-                        if (acts.isNotEmpty() || pt.isNotEmpty()) setOnClickListener { dayPopup(key, acts, pt) }
+                        setOnClickListener { dayPopup(key, acts, pt) }   // any day: see it, or edit its watch workout (audit item 18)
                     }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { setMargins(dp(1), dp(1), dp(1), dp(1)) })
                     d = d.plusDays(1)
                 }
@@ -344,6 +343,13 @@ class ActivitiesActivity : Activity() {
         })
         if (acts.isEmpty()) box.addView(txt(if (date < java.time.LocalDate.now().toString()) "No run logged this day." else "Nothing logged yet.", RunUi.MUTED, 14f).apply { setPadding(0, dp(12), 0, 0) })
         acts.forEach { box.addView(card(it, null, false)) }
+        // ✏️ One calendar (Dec 12 2026, audit item 18): this day's watch workout is edited from here (Workouts → Calendar & edit is gone).
+        val wk = WorkoutStore.plan(ctx).optJSONObject(date)
+        box.addView(RunUi.button(ctx, if (wk != null) "✏️ Edit the watch workout: " + wk.optString("name") else "+ Add a watch workout for this day", RunUi.CARD, Color.WHITE) {
+            startActivity(Intent(ctx, WorkoutEditActivity::class.java).putExtra("date", date)) }.apply {
+            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
+        if (wk != null) box.addView(RunUi.text(ctx, "😴 Make it a rest day", RunUi.MUTED, 13f, true).apply { setPadding(dp(4), dp(10), 0, 0)
+            setOnClickListener { WorkoutStore.setDay(ctx, date, null); android.widget.Toast.makeText(ctx, "Rest day — sent to the watch", android.widget.Toast.LENGTH_SHORT).show(); render() } })
         AlertDialog.Builder(ctx).setTitle("📅 " + longDate(date))
             .setView(ScrollView(ctx).apply { setBackgroundColor(RunUi.BG); addView(box) })
             .setPositiveButton("Close", null).show()
@@ -1280,7 +1286,6 @@ class ActivitiesActivity : Activity() {
                 addView(txt(w.optString("name"), Color.WHITE, 13f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             }) }
             addView(FlowLayout(ctx, dp(6), dp(6)).apply { setPadding(0, dp(10), 0, 0)
-                pbtn(this, "📅 Calendar & edit", 0xFF26302C.toInt()) { startActivity(Intent(ctx, WorkoutsActivity::class.java).putExtra("tab", "plan")) }
                 pbtn(this, "📚 Library", 0xFF26302C.toInt()) { startActivity(Intent(ctx, WorkoutsActivity::class.java).putExtra("tab", "library")) }
                 pbtn(this, "🗺 Trails & courses", 0xFF26302C.toInt()) { startActivity(Intent(ctx, TrailsActivity::class.java)) }
             })

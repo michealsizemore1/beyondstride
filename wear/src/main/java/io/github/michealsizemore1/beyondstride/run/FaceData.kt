@@ -53,39 +53,7 @@ object FaceData {
     fun weather(ctx: Context): V? = acts(ctx)?.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 6 * 3600_000L }?.let {
         V("${it.optString("temp")}°", it.optString("alert").ifEmpty { it.optString("icon") }, long = "${it.optString("icon")} ${it.optString("temp")}° ${it.optString("cond")} · H ${it.optString("hi")}° L ${it.optString("lo")}°",
             desc = "${it.optString("temp")} degrees ${it.optString("cond")}" + it.optString("alert").takeIf { a -> a.isNotEmpty() }?.let { a -> ", $a" }.orEmpty()) }
-    fun calories(ctx: Context): V? = today(ctx)?.let { d ->
-        if (d.target <= 0) V(String.format(Locale.US, "%,d", d.cal), "kcal") else {
-            val left = d.target - d.cal
-            V(String.format(Locale.US, "%,d", Math.abs(left)), if (left >= 0) "left" else "over", d.cal.toFloat(), d.target.toFloat(), desc = "Calories $left left of ${d.target}")
-        } }
-    /**
-     * A macro as its share of today's calories vs your ratio goal: "25%", with a dot the face draws — green on target (within 3%),
-     * orange a little off (within 8%), red well off. The ring fills toward the goal %.
-     */
-    private fun macro(ctx: Context, name: String, label: String, grams: (io.github.michealsizemore1.beyondstride.Nutrition.Day) -> Double): V? = today(ctx)?.let { d ->
-        val tile = d.macroTiles()?.firstOrNull { it.name == name }
-        val kcal = d.prot * 4 + d.carbs * 4 + d.fat * 9
-        if (kcal <= 0) return@let V("--", label, 0f, 100f, desc = "$name: nothing logged yet")
-        val pct = tile?.actual ?: (grams(d) * (if (name == "Fat") 9 else 4) / kcal * 100)
-        val goal = tile?.goal ?: 0
-        val diff = Math.abs(pct - goal)
-        // Status dot for the face:
-        // -0.01 = green, -0.02 = orange, -0.03 = red, 0 = no dot (no goal).
-        val status = if (goal <= 0) 0f else if (diff <= 3) GREEN else if (diff <= 8) ORANGE else RED
-        V("${Math.round(pct)}%", label, pct.toFloat(), if (goal > 0) goal.toFloat() else 100f,
-            desc = "$name ${Math.round(pct)} percent of calories" + (if (goal > 0) ", goal $goal percent" else "") + when (status) { GREEN -> ", on target"; ORANGE -> ", a little off"; RED -> ", off target"; else -> "" }, min = status)
-    }
-    fun protein(ctx: Context): V? = macro(ctx, "Protein", "prot") { it.prot }
-    fun carbs(ctx: Context): V? = macro(ctx, "Carbs", "carbs") { it.carbs }
-    fun fat(ctx: Context): V? = macro(ctx, "Fat", "fat") { it.fat }
-    fun fluids(ctx: Context): V? {
-        val d = today(ctx); val t = acts(ctx)?.optJSONObject("face")?.optInt("fluidTarget", 0) ?: 0
-        val oz = d?.waterOz ?: 0
-        // Dot: green 90%+ of today's target, orange 60–89%, red under 60%.
-        val pct = if (t > 0) oz * 100 / t else -1
-        val status = if (pct < 0) 0f else if (pct >= 90) GREEN else if (pct >= 60) ORANGE else RED
-        return V("${oz}oz", "fluid", oz.toFloat(), if (t > 0) t.toFloat() else 100f, desc = "Fluids $oz of $t ounces" + if (pct >= 0) ", $pct percent" else "", min = status)
-    }
+    // (Calories, protein, carbs, fat and fluids complications removed Dec 12 2026, audit item 20: no nutrition on the watch.)
     fun readiness(ctx: Context): V? = acts(ctx)?.optJSONObject("face")?.takeIf { it.optString("date") == todayKey() && it.has("ready") }?.let {
         V("${it.optInt("ready")}", "ready", it.optInt("ready").toFloat(), desc = "Readiness ${it.optInt("ready")} ${it.optString("readyLabel")}") }
     fun workout(ctx: Context): V? {
@@ -141,8 +109,7 @@ object FaceData {
     }
     private fun trim(d: Double) = if (d == Math.floor(d)) d.toInt().toString() else String.format(Locale.US, "%.1f", d)
 
-    val SERVICES = listOf(BatteryComplication::class.java, WeatherComplication::class.java, CaloriesComplication::class.java, ProteinComplication::class.java,
-        FluidsComplication::class.java, CarbsComplication::class.java, FatComplication::class.java, ReadinessComplication::class.java, WorkoutComplication::class.java, WeekMilesComplication::class.java, StepsComplication::class.java,
+    val SERVICES = listOf(BatteryComplication::class.java, WeatherComplication::class.java, ReadinessComplication::class.java, WorkoutComplication::class.java, WeekMilesComplication::class.java, StepsComplication::class.java,
         RaceComplication::class.java, LongRunComplication::class.java, LoadComplication::class.java, SkyComplication::class.java)
     /** New data from the phone: every face showing these refreshes. */
     fun refresh(ctx: Context) = SERVICES.forEach { c -> try { ComplicationDataSourceUpdateRequester.create(ctx, ComponentName(ctx, c)).requestUpdateAll() } catch (e: Exception) { } }
@@ -158,14 +125,9 @@ abstract class FaceComplication : ComplicationDataSourceService() {
 }
 class BatteryComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.battery(ctx); override val sample = FaceData.V("72", "body", 72f) }
 class WeatherComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weather(ctx); override val sample = FaceData.V("54°", "rain 3p", long = "☀️ 54° Clear · H 61° L 38°") }
-class CaloriesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.calories(ctx); override val sample = FaceData.V("1,240", "left", 1800f, 3000f) }
-class ProteinComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.protein(ctx); override val sample = FaceData.V("25%", "prot", 25f, 25f, min = FaceData.GREEN) }
-class FluidsComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.fluids(ctx); override val sample = FaceData.V("64oz", "fluid", 64f, 110f, min = FaceData.ORANGE) }
 class ReadinessComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.readiness(ctx); override val sample = FaceData.V("80", "ready", 80f) }
 class WorkoutComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.workout(ctx); override val sample = FaceData.V("5mi", "today", long = "Easy Run 5 mi") }
 class WeekMilesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weekMiles(ctx); override val sample = FaceData.V("12", "wk mi", 12f, 40f) }
-class CarbsComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.carbs(ctx); override val sample = FaceData.V("54%", "carbs", 54f, 60f, min = FaceData.ORANGE) }
-class FatComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.fat(ctx); override val sample = FaceData.V("27%", "fat", 15f, 15f, min = FaceData.RED) }
 class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 · 6,240 steps", 6240f, 10000f, long = "🏁 134 days · W6/25 · 6,240 steps") }
 class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat", 13f, 31f) }
 class LoadComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.load(ctx); override val sample = FaceData.V("1.12", "load", 1.12f, 2f, min = FaceData.GREEN) }

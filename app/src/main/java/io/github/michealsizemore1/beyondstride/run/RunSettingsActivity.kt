@@ -43,27 +43,9 @@ class RunSettingsActivity : Activity() {
         }
         val titles = mapOf("run" to "Run options", "audio" to "Audio prompts", "zones" to "Zones & power", "cc" to "Command Center", "standalone" to "Stand-alone & cloud copy", "ai" to "AI food search", "backup" to "Backup", "life" to "🌱 Life tab", "about" to "About")
         col.addView(RunUi.text(this, page?.let { titles[it] } ?: "Settings", Color.WHITE, 26f, true))
-        val classic = getSharedPreferences("runsettings", 0).getString("menuStyle", "cards") == "classic"
-        if (page == null && !classic) { renderList(col); return }
-        /** In the classic style every group shows on one long page, with a heading. */
-        fun on(key: String): Boolean {
-            if (page == key) return true
-            if (!(classic && page == null)) return false
-            col.addView(RunUi.section(ctx, (titles[key] ?: key).uppercase()))
-            return true
-        }
-        if (classic && page == null) {
-            col.addView(RunUi.button(this, "Menu style: Classic  (tap for cards)", RunUi.CARD, Color.WHITE) { setMenuStyle("cards") }
-                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) } })
-            col.addView(RunUi.button(this, "Background: " + (if (io.github.michealsizemore1.beyondstride.Theme.light) "Lighter" else "Dark") + "  (tap to switch)", RunUi.CARD, Color.WHITE) { toggleBg() }
-                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
-            col.addView(RunUi.button(this, "📓 Life tab settings ›", RunUi.CARD, Color.WHITE) { page = "life"; render() }
-                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
-            col.addView(RunUi.button(this, "Watch data screens ›", RunUi.ACCENT) { startActivity(Intent(ctx, ScreensActivity::class.java)) }
-                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
-            col.addView(RunUi.button(this, "LiveTrack ›", 0xFF4FA3E0.toInt(), Color.WHITE) { startActivity(Intent(ctx, LiveTrackActivity::class.java)) }
-                .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
-        }
+        // Cards only: the Classic menu style (one long page) was removed Dec 12 2026, audit item 16.
+        if (page == null) { renderList(col); return }
+        fun on(key: String): Boolean = page == key
         val sync = RunUi.text(this, "Same on the watch — changes on either show on both.", RunUi.MUTED, 12f).apply { setPadding(dp(4), dp(4), 0, 0) }
         if (page in setOf("run", "audio", "zones")) col.addView(sync)
 
@@ -201,6 +183,8 @@ class RunSettingsActivity : Activity() {
             RunSettings.save(ctx, mh, rh, c, k, RunSettings.ccUrl(ctx))
             Toast.makeText(ctx, "Saved — sent to your watch", Toast.LENGTH_SHORT).show()
         }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) } })
+        // What your sleep and runs suggest for resting HR and CP (moved here from Readiness, audit item 17).
+        try { ZoneCards.add(this, col) { render() } } catch (e: Exception) { }
         }
 
         // ---- AI food search (Anthropic key, kept on this phone only)
@@ -316,8 +300,6 @@ class RunSettingsActivity : Activity() {
             setOnClickListener { val app = applicationContext; Thread { try { TodayWeather.fetch(app); ActivityStore.watchSummary(app)?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setActs(app, it) }
                 io.github.michealsizemore1.beyondstride.NutritionStore.save(app, io.github.michealsizemore1.beyondstride.NutritionStore.days(app)) } catch (e: Exception) { } }.start()
                 android.widget.Toast.makeText(ctx, "Sent — reopen BeyondStride on the watch", android.widget.Toast.LENGTH_LONG).show() } })
-        col.addView(RunUi.text(this, "Open the morning report ›", RunUi.ACCENT, 13f, true).apply { setPadding(dp(4), 0, 0, dp(6))
-            setOnClickListener { startActivity(Intent(ctx, MorningReportActivity::class.java)) } })
         Reminders.KINDS.forEach { (k, label) -> switch(label, when (k) {
             "prefuel" -> "5–9 pm the day before a long / hard workout: calories and carbs so far vs target"
             "rehydrate" -> "After a run with a post-run weight: how much more to drink"
@@ -412,11 +394,6 @@ class RunSettingsActivity : Activity() {
         T.load(this, "runsettings"); RunSettings.pushToWatch(this); render()
     }
 
-    private fun setMenuStyle(v: String) {
-        getSharedPreferences("runsettings", 0).edit().putString("menuStyle", v).putLong("settingsAt", System.currentTimeMillis()).apply()
-        RunSettings.pushToWatch(this); page = null; render()
-    }
-
     private fun show(col: LinearLayout) = setContentView(RunUi.keepScroll(this, ScrollView(this).apply {
         setBackgroundColor(RunUi.BG)
         addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
@@ -467,7 +444,6 @@ class RunSettingsActivity : Activity() {
             row("🔒", "App lock", if (!L.available(ctx)) "Needs a screen lock on the phone (Settings → Lock screen)" else if (L.enabled(ctx)) "On · asks when you open the app after closing it, or after 5 minutes away · tap to turn off" + L.last(ctx).let { if (it.isEmpty()) "" else "\nLast: $it" } else "Off · tap to require fingerprint or screen lock") {
                 L.setEnabled(ctx, !L.enabled(ctx)); render() } }
         row("ⓘ", "About", "Phone app " + packageManager.getPackageInfo(packageName, 0).versionName) { page = "about"; render() }
-        row("☰", "Menu style", "Cards · tap to switch back to classic (phone and watch)") { setMenuStyle("classic") }
         run { val T = io.github.michealsizemore1.beyondstride.Theme; val S = T.season
             row(S?.emoji ?: "🎨", "Theme", if (S == null) "Off · tap for Halloween, Thanksgiving, Christmas, New Year's, Winter, Spring or 4th of July" else "${S.label} · on phone and watch · tap to change or turn off") { pickTheme() }
             if (S != null) row("✨", Seasons.effectName(S.id), if (T.effects) "On · tap to turn off (phone only)" else "Off · tap to turn on") { Seasons.setEffects(ctx, !T.effects); Seasons.apply(this@RunSettingsActivity); render() } }

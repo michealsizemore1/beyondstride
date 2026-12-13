@@ -350,7 +350,6 @@ class RunActivity : Activity() {
         set("trailMap", if (prefs.getBoolean("trailMapTiles", true)) "On" else "Off")
         set("textScale", when { prefs.getFloat("textScale", 1.25f) >= 1.45f -> "Extra large"; prefs.getFloat("textScale", 1.25f) >= 1.2f -> "Large"; else -> "Normal" } + " ▸")
         set("bgStyle", if (io.github.michealsizemore1.beyondstride.Theme.light) "Lighter" else "Dark (saves battery)")
-        set("menuStyle", if (prefs.getString("menuStyle", "cards") == "classic") "Classic" else "Cards")
         set("cpauto", when (prefs.getString("cpAuto", "ask")) { "auto" -> "Automatically (raises only)"; "off" -> "Off"; else -> "Ask on the phone" })
         set("hrcap", when (Run.hrCapMode) { "off" -> "Off"; "all" -> "Easy days + free runs · under ${Run.hrCap}"; else -> "Easy days · under ${Run.hrCap}" })
         set("live", if (!prefs.getBoolean("liveOn", false)) "Off" else if (Run.isActive) "On · ${LiveTrack.status}" else "On")
@@ -619,30 +618,22 @@ class RunActivity : Activity() {
         val col = column().apply { setPadding(w / 8, w / 7, w / 8, w / 5) }
         col.addView(label("Settings", Color.WHITE, 18f, true))
 
-        val cards = prefs.getString("menuStyle", "cards") != "classic"
+        // Card style only (the Classic menu style was removed Dec 12 2026, audit item 16).
         val icons = mapOf("live" to "◉", "textScale" to "Aa", "trailMap" to "▲", "hrcap" to "♡", "screensRow" to "▦", "voiceRow" to "♪",
             "bottomBtn" to "●", "keepOn" to "☼", "source" to "➤", "stryd" to "S", "hrmax" to "∧", "hrrest" to "∨", "cp" to "W",
             "cpauto" to "↻", "cal" to "±", "gps" to "⌖", "hrmode" to "♡", "hr" to "♥", "autopause" to "Ⅱ", "track" to "⋯", "menuStyle" to "☰", "bgStyle" to "◐")
         fun row(key: String, title: String, onTap: (() -> Unit)?) = LinearLayout(this).apply {
-            if (cards) {
-                // Card style: icon · name · value (green) · ›
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(8), dp(8), dp(8))
-                background = rounded(C.CARD, 16)
-                addView(label(icons[key] ?: "•", C.ACCENT, 15f, true), LinearLayout.LayoutParams(dp(26), WRAP_CONTENT))
-                addView(column().apply {
-                    gravity = Gravity.START; setPadding(dp(6), 0, dp(4), 0)
-                    addView(label(title, Color.WHITE, 12f).apply { gravity = Gravity.START })
-                    addView(label("", 0xFF5FD38D.toInt(), 11f).apply { gravity = Gravity.START }.also { startValues[key] = it })
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                if (onTap != null) addView(label("›", C.MUTED, 16f), LinearLayout.LayoutParams(dp(12), WRAP_CONTENT))
-            } else {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                background = rounded(C.CARD, 14)
-                addView(label(title, C.MUTED, 11f))
-                addView(label("", Color.WHITE, 14f, true).also { startValues[key] = it })
-            }
+            // Card style: icon · name · value (green) · ›
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+            background = rounded(C.CARD, 16)
+            addView(label(icons[key] ?: "•", C.ACCENT, 15f, true), LinearLayout.LayoutParams(dp(26), WRAP_CONTENT))
+            addView(column().apply {
+                gravity = Gravity.START; setPadding(dp(6), 0, dp(4), 0)
+                addView(label(title, Color.WHITE, 12f).apply { gravity = Gravity.START })
+                addView(label("", 0xFF5FD38D.toInt(), 11f).apply { gravity = Gravity.START }.also { startValues[key] = it })
+            }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            if (onTap != null) addView(label("›", C.MUTED, 16f), LinearLayout.LayoutParams(dp(12), WRAP_CONTENT))
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(5) }
             if (onTap != null) setOnClickListener { onTap(); if (editorRotary == null && !overlayOpen) renderStart() }
         }
@@ -727,9 +718,6 @@ class RunActivity : Activity() {
         col.addView(row("bgStyle", "Background") {
             prefs.edit().putString("bgStyle", if (io.github.michealsizemore1.beyondstride.Theme.light) "dark" else "light").apply()
             io.github.michealsizemore1.beyondstride.Theme.load(this, "run"); startBuilt = false
-        })
-        col.addView(row("menuStyle", "Menu style") {
-            prefs.edit().putString("menuStyle", if (cards) "classic" else "cards").apply(); startBuilt = false
         })
         // App update (from GitHub), same as the phone's Settings → About.
         run {
@@ -1237,10 +1225,9 @@ class RunActivity : Activity() {
     }
 
     private fun card(title: String, sub: String, titleColor: Int = Color.WHITE, onTap: () -> Unit) = LinearLayout(this).apply {
-        val cards = prefs.getString("menuStyle", "cards") != "classic"
         background = rounded(C.CARD, 14)
         layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(5) }
-        if (cards && sub.isNotBlank()) {
+        if (sub.isNotBlank()) {
             // Card style: name · value (green) · ›
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(7), dp(8), dp(7))
@@ -1576,12 +1563,6 @@ class RunActivity : Activity() {
                         ld.ratio?.let { addView(label(String.format(java.util.Locale.US, "Ratio %.2f (0.8–1.3 healthy) · usual %.1f mi", it, ld.milesAvg), ld.color, 9f)) }
                         addView(label(ld.advice, C.MUTED, 9f).apply { setPadding(0, dp(2), 0, 0) })
                         addView(label("By stress" + (ld.ratio?.let { String.format(java.util.Locale.US, ": %.2f", it) } ?: ": building baseline"), ld.color, 10f, true).apply { setPadding(0, dp(4), 0, 0) })
-                        io.github.michealsizemore1.beyondstride.NutritionStore.acts(this@RunActivity)?.takeIf { it.has("acwr") }?.let { a ->
-                            val r = a.optDouble("acwr")
-                            val (c, l) = when { r < 0.8 -> 0xFF5DADE2.toInt() to "Low load"; r <= 1.3 -> 0xFF27AE60.toInt() to "Sweet spot"; r <= 1.5 -> 0xFFF39C12.toInt() to "Elevated"; else -> 0xFFE74C3C.toInt() to "Too much too soon" }
-                            addView(label(String.format(java.util.Locale.US, "By miles: %.2f · %s", r, l), c, 10f, true))
-                            addView(label(String.format(java.util.Locale.US, "%.1f mi/day (7d) vs %.1f (28d)", a.optDouble("acute"), a.optDouble("chronic")), C.DIM, 8f))
-                        }
                     })
                 }
 

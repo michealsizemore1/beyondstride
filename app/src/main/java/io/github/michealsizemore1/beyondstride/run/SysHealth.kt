@@ -50,12 +50,21 @@ object SysHealth {
         } }
     }
 
+    private fun autoLine(ctx: Context): Check {
+        val jobs = try { AutoUpdates.phone(ctx) } catch (e: Exception) { emptyList() }
+        val missed = jobs.filter { it.status() == AutoUpdates.St.MISSED }
+        val late = jobs.count { it.status() == AutoUpdates.St.LATE }
+        val name = "Automatic updates · " + when { missed.isNotEmpty() -> "${missed.size} missed: " + missed.joinToString(", ") { it.name.substringBefore(" (") }
+            late > 0 -> "$late late"; else -> "all on time" }
+        return Check("🕒", name, System.currentTimeMillis(), 24.0, false, if (jobs.isEmpty()) "Not checked" else null,
+            "Settings → 🕒 Automatic updates shows when each one last ran.", missed.isNotEmpty())
+    }
+
     fun checks(ctx: Context): List<Check> {
         val cloud = NutritionSync.ready(ctx)
         val sp = { n: String -> ctx.getSharedPreferences(n, 0) }
         val list = mutableListOf(
             Check("⏰", "Background jobs (hourly)", ok(ctx, "hourly"), 4.0, true, fix = "Android may be putting BeyondStride to sleep. Phone Settings → Apps → BeyondStride → Battery → Unrestricted."),
-            Check("☁️", "Daily summaries to the cloud", ok(ctx, "daily"), 24.0, true, if (!cloud) "Not linked" else null, "Tap Sync on Today. Needs internet."),
             Check("☁️", "Cloud copy", sp("cloudcopy").getLong("at", 0L), 48.0, false, if (!cloud) "Not linked" else null, "Tap Sync on Today."),
             Check("⇪", "Backup file", Backup.lastAt(ctx), 48.0, true, if (Backup.uri(ctx) == null) "Not set up" else null, "Settings → Backup → Back up now."),
             // Audit fix #9: the 11:45 PM Downloads/BeyondStride zip on its own line ("Backup file" is also refreshed when a run syncs).
@@ -63,11 +72,11 @@ object SysHealth {
             Backup.dailyLastAt(ctx).let { at -> Check("🌙", "Nightly backup", at, 24.0, true, if (!Backup.dailyOn(ctx)) "Off" else null,
                 Backup.dailyInfo(ctx).takeIf { it.startsWith("Nightly backup failed") } ?: "Settings → Backup. Runs at 11:45 PM; check the phone has free space.",
                 Backup.dailyInfo(ctx).startsWith("Nightly backup failed") || (at > 0L && System.currentTimeMillis() - at > 30 * 3_600_000L)) },
-            Check("🌙", "Phone Day Review (11:50 PM)", ok(ctx, "dayreview"), 48.0, false, if (!AiFood.hasKey(ctx) || !cloud) "Needs the AI key and cloud link" else null, "Runs at night when the phone has internet."),
+            // 🕒 Scheduled jobs (daily summaries, the AI review, weather, update checks…) are listed once, in Automatic updates;
+            // here one line says whether any were missed (Dec 12 2026, audit item 22).
+            autoLine(ctx),
             Check("⌚", "Watch connected", ok(ctx, "watch"), 48.0, false, fix = "Check the watch's Bluetooth and that it's paired with this phone."),
-            Check("🌤", "Weather", sp("todayweather").getLong("at", 0L), 6.0, false, fix = "Pull Today's weather card to refresh."),
             Check("📈", "Markets", sp("markets").getLong("at", 0L), 72.0, false, fix = "Tap the Markets card on Today."),
-            Check("⬆️", "App update check", sp("updater").getLong("checked", 0L), 48.0, false, fix = "Settings → About → Check for updates."),
             Check("🔄", "Sync button last used", Local.lastSyncNow(ctx), 24.0 * 30, false),
             // 🤖 AI: red when the most recent call failed (the error is shown as the fix line).
             Check("🤖", "AI · Coach, Day Review, food", AiCheck.lastOk(ctx, "app"), 24.0 * 14, false, if (!AiFood.hasKey(ctx)) "No key" else null,
@@ -155,7 +164,7 @@ object SysHealth {
     // ── Screen use (to help tidy up later; nothing is removed) ──────────
     private val NAMES = mapOf("RunsActivity" to "Today", "LifeActivity" to "Life", "FitnessActivity" to "Fitness", "ActivitiesActivity" to "Activities",
         "NutritionActivity" to "Nutrition", "AppsActivity" to "Apps", "CoachActivity" to "Coach", "SpendingActivity" to "Spending details",
-        "MorningReportActivity" to "Morning report", "ReadinessActivity" to "Readiness", "RunDetailActivity" to "Run details",
+        "ReadinessActivity" to "Readiness", "RunDetailActivity" to "Run details",
         "WorkoutsActivity" to "Workouts", "WorkoutEditActivity" to "Workout editor", "TrailsActivity" to "Trails", "LiveTrackActivity" to "LiveTrack",
         "NutritionToolsActivity" to "Nutrition tools", "FoodAddActivity" to "Add food", "ScreensActivity" to "Watch screens", "RunSettingsActivity" to "Settings",
         "ActivityEditActivity" to "Edit activity", "SystemHealthActivity" to "System health")

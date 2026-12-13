@@ -107,7 +107,7 @@ open class RunsActivity : Activity() {
             } catch (e: Exception) { "Couldn't read the plan: ${e.message}" }
             runOnUiThread {
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                startActivity(Intent(this, WorkoutsActivity::class.java).putExtra("tab", "plan"))
+                startActivity(Intent(this, ActivitiesActivity::class.java))
             }
         }.start()
     }
@@ -171,70 +171,6 @@ open class RunsActivity : Activity() {
         if (android.os.Build.VERSION.SDK_INT >= 34) { requestPermissions(perms, 86); return }
         try { @Suppress("DEPRECATION") startActivityForResult(androidx.health.connect.client.PermissionController.createRequestPermissionResultContract().createIntent(this, DayStress.PERMS), 86) }
         catch (e: Exception) { android.widget.Toast.makeText(this, "Open Health Connect → BeyondStride and allow Heart rate and Steps.", android.widget.Toast.LENGTH_LONG).show() }
-    }
-
-    /** 🔋 Body Battery card: the number, a bar, what charged / drained it, and the last 7 mornings. */
-    private fun bodyBatteryCard(): android.view.View {
-        val ctx = this; val dp = { v: Int -> RunUi.dp(ctx, v) }
-        val b = BodyBattery.today(this)
-        return RunUi.card(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                addView(RunUi.text(ctx, "🔋 Body Battery", Color.WHITE, 15f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(RunUi.text(ctx, "${b.now}", b.color, 30f, true))
-                addView(RunUi.text(ctx, "  ${b.label}", b.color, 13f, true))
-            })
-            // Bar.
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; background = RunUi.rounded(0xFF2A3330.toInt(), dp(6).toFloat())
-                addView(android.view.View(ctx).apply { background = RunUi.rounded(b.color, dp(6).toFloat()) }, LinearLayout.LayoutParams(0, MATCH_PARENT, b.now.toFloat()))
-                addView(android.view.View(ctx), LinearLayout.LayoutParams(0, MATCH_PARENT, (100 - b.now).toFloat()))
-            }, LinearLayout.LayoutParams(MATCH_PARENT, dp(12)).apply { topMargin = dp(6) })
-            addView(RunUi.text(ctx, "Woke at ${b.wake} · drained ${b.activity + b.daily} so far · ~${b.bedtime} by bedtime", RunUi.MUTED, 12f).apply { setPadding(0, dp(6), 0, 0) })
-            addView(RunUi.text(ctx, b.notes.last(), Color.WHITE, 13f).apply { setPadding(0, dp(4), 0, 0) })
-            // Today, hour by hour.
-            if (b.curve.size >= 2) {
-                addView(RunUi.text(ctx, "Today" + if (b.fromWatch) " · from your watch's heart rate & steps" else " · estimated", RunUi.DIM, 10f).apply { setPadding(0, dp(10), 0, dp(2)) })
-                addView(LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
-                    b.curve.forEach { (h, v) ->
-                        val c = when { v >= 76 -> 0xFF2ECC71.toInt(); v >= 51 -> 0xFF1ABC9C.toInt(); v >= 26 -> 0xFFF1C40F.toInt(); else -> 0xFFE67E22.toInt() }
-                        addView(LinearLayout(ctx).apply {
-                            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-                            addView(android.view.View(ctx).apply { background = RunUi.rounded(c, dp(2).toFloat()) }, LinearLayout.LayoutParams(MATCH_PARENT, Math.max(dp(2), dp(36) * v / 100)).apply { leftMargin = dp(1); rightMargin = dp(1) })
-                            addView(RunUi.text(ctx, if (h % 3 == 0) (if (h % 12 == 0) "12" else "${h % 12}") + (if (h < 12 || h == 24) "a" else "p") else " ", RunUi.DIM, 8f))
-                        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                    }
-                })
-            }
-            // Last 7 mornings.
-            val hist = try { BodyBattery.history(ctx) } catch (e: Exception) { emptyList() }
-            if (hist.isNotEmpty()) addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, dp(10), 0, 0)
-                hist.forEach { (d, v) ->
-                    addView(LinearLayout(ctx).apply {
-                        orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-                        addView(RunUi.text(ctx, "$v", RunUi.MUTED, 10f))
-                        val c = when { v >= 76 -> 0xFF2ECC71.toInt(); v >= 51 -> 0xFF1ABC9C.toInt(); v >= 26 -> 0xFFF1C40F.toInt(); else -> 0xFFE67E22.toInt() }
-                        addView(android.view.View(ctx).apply { background = RunUi.rounded(c, dp(3).toFloat()) }, LinearLayout.LayoutParams(dp(14), Math.max(dp(3), dp(40) * v / 100)))
-                        addView(RunUi.text(ctx, java.time.LocalDate.parse(d).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, Locale.US), RunUi.DIM, 10f))
-                    }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                }
-            })
-            addView(RunUi.text(ctx, "Wake-up level, last 7 days · tap for details", RunUi.DIM, 10f).apply { gravity = Gravity.CENTER; setPadding(0, dp(2), 0, 0) })
-            setOnClickListener {
-                android.app.AlertDialog.Builder(ctx).setTitle("🔋 Body Battery ${b.now} · ${b.label}")
-                    .setMessage(b.notes.joinToString("\n") + "\n\nHow it works: it charges overnight from how long you slept, your sleeping heart rate and this morning's HRV and resting HR vs your normal. " +
-                        (if (b.fromWatch) "Through the day it follows your watch: heart rate near resting recharges it, heart rate above resting (stress) and steps drain it, and each workout drains it by how long and how hard it was. Samsung doesn't share its own stress score, so it's still an estimate.\n\n"
-                        else "Right now it assumes a steady drain every waking hour plus each workout. Tap \"Use my watch's heart rate\" so it follows your real day (heart rate, steps and HRV from the watch).\n\n") +
-                        "76–100 High · 51–75 Good · 26–50 Medium · 11–25 Low · 0–10 Very low")
-                    .setPositiveButton("OK", null)
-                    .apply { if (!b.fromWatch) setNeutralButton("Use my watch's heart rate") { _, _ -> askDayPerms() } }
-                    .show()
-            }
-        }
     }
 
     private fun render() {
@@ -364,10 +300,6 @@ open class RunsActivity : Activity() {
         col.addView(RunUi.card(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
             addView(RunUi.text(ctx, "☀️ This morning", Color.WHITE, 16f, true).apply { setPadding(0, 0, 0, dp(6)) })
-            if (java.time.LocalTime.now().hour < 12 && MorningReport.enabled(ctx)) {
-                addView(RunUi.text(ctx, "Morning report ▸  sleep, readiness, workout, weather, fuel, weight and your week", RunUi.ACCENT, 13f, true).apply {
-                    setPadding(0, 0, 0, dp(6)); setOnClickListener { startActivity(Intent(ctx, MorningReportActivity::class.java)) } })
-            }
             addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
                 if (rd == null) addView(RunUi.text(ctx, "Readiness: do the 2½-min morning check on the watch ▸", RunUi.ACCENT, 15f, true))
@@ -402,8 +334,7 @@ open class RunsActivity : Activity() {
                 })
             }
         })
-        // 🔋 Body Battery: its own tile, right under "This morning" (Nov 26 2026).
-        try { col.addView(bodyBatteryCard()) } catch (e: Exception) { }
+        // (🔋 Body Battery tile removed Dec 12 2026, audit item 11: Readiness + Recovery time cover it.)
         // 🧠 Coach AI: one compact row, right after the morning check.
         col.addView(RunUi.compactRow(this, "🧠", "Ask Coach AI", "Runs, recovery, food, the plan… whatever you pick", 0xFF2A2140.toInt()) {
             startActivity(Intent(ctx, CoachActivity::class.java)) })
@@ -423,7 +354,7 @@ open class RunsActivity : Activity() {
                     addView(RunUi.text(ctx, "Trail: ${t.name} · " + String.format(Locale.US, "%.1f mi", t.lengthM / 1609.344 * (if (oab) 2 else 1)) +
                         (if (oab) " out & back" else ""), 0xFF46C46E.toInt(), 13f, true).apply { setPadding(0, dp(6), 0, 0) })
                 }
-                setOnClickListener { startActivity(Intent(ctx, WorkoutsActivity::class.java)) }
+                setOnClickListener { startActivity(Intent(ctx, ActivitiesActivity::class.java)) }
             })
             // Fuel: today's eating (tap for the Nutrition screen).
             addView(divider())
@@ -468,7 +399,6 @@ open class RunsActivity : Activity() {
             }, lp(true))
         })
 
-        CcStatus.line(this).let { (t, c) -> col.addView(RunUi.text(this, t, c, 12f, true).apply { setPadding(dp(2), dp(6), 0, 0) }) }
 
         // 🌱 Life: My Schedule (next items), Today's Focus and today's checks — the morning screen's Command Center part.
         if (LifeTab.on(this)) {

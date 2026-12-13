@@ -58,7 +58,7 @@ object LifeReviewUpgrade {
             running = false
             p(app).edit().putString("last", "$day · $msg").apply()
             try { w.destroy() } catch (e: Exception) { }
-            if (msg == "done") CcEngine.notifyChanged()
+            if (msg == "done") { CcEngine.notifyChanged(); SysHealth.mark(app, "fullreview") }
             try { done(msg) } catch (e: Exception) { }
         }
         var started = false

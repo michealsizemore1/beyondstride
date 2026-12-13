@@ -77,7 +77,6 @@ class NutritionActivity : Activity() {
         col.addView(RunUi.text(this, "Nutrition", Color.WHITE, 26f, true))
         val at = NutritionStore.fetchedAt(this)
         if (at > 0) col.addView(RunUi.text(this, "Updated " + android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), 60_000L), RunUi.DIM, 11f))
-        CcStatus.line(this).let { (tx, c) -> col.addView(RunUi.text(this, tx, c, 11f, true)) }
 
         // Day picker: ‹ previous day · date (tap for a calendar) · next day ›. Everything below is for that day.
         val vd = java.time.LocalDate.parse(NutriDay.date()); val today0 = java.time.LocalDate.now()
@@ -429,35 +428,7 @@ class NutritionActivity : Activity() {
             col.addView(RunUi.text(ctx, "Tap − / + for a cup (8 oz); press and hold for 1 oz.", RunUi.DIM, 10f).apply { setPadding(dp(2), dp(4), 0, 0) })
         }
 
-        // The last 7 days.
-        val week = days.filter { it.count > 0 }.takeLast(7)
-        if (week.isNotEmpty()) {
-            col.addView(RunUi.section(this, "LAST 7 DAYS"))
-            col.addView(RunUi.card(this).apply {
-                val maxCal = maxOf(week.maxOf { maxOf(it.cal, it.target) }, 1)
-                addView(LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
-                    week.forEach { d ->
-                        addView(LinearLayout(ctx).apply {
-                            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL or Gravity.BOTTOM
-                            val ok = d.target <= 0 || d.cal.toDouble() / d.target in 0.85..1.15
-                            addView(RunUi.text(ctx, "${(d.cal + 50) / 100 / 10.0}k", RunUi.MUTED, 10f).apply { gravity = Gravity.CENTER })
-                            addView(android.view.View(ctx).apply { background = RunUi.rounded(if (ok) 0xFF5FD38D.toInt() else 0xFFF2C94C.toInt(), dp(3).toFloat()) },
-                                LinearLayout.LayoutParams(dp(16), dp(8 + d.cal * 80 / maxCal)))
-                            val dd = java.time.LocalDate.parse(d.date)
-                            addView(RunUi.text(ctx, dd.dayOfWeek.name.take(3).lowercase().replaceFirstChar { it.uppercase() } + "\n" + d.date.substring(5).replace("-", "/"), RunUi.DIM, 10f).apply { gravity = Gravity.CENTER })
-                        }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                    }
-                })
-                val avgCal = week.map { it.cal }.average().toInt()
-                val withT = week.filter { it.target > 0 }
-                addView(RunUi.text(ctx, "Average ${N.kcal(avgCal)} kcal/day" + (if (withT.isNotEmpty()) " · target ${N.kcal(withT.map { it.target }.average().toInt())}" else "") +
-                    "\nProtein ${week.map { it.prot }.average().toInt()} g · carbs ${week.map { it.carbs }.average().toInt()} g · fat ${week.map { it.fat }.average().toInt()} g a day" +
-                    (week.filter { it.microScore > 0 }.takeIf { it.isNotEmpty() }?.let { "\nMicronutrients " + String.format(Locale.US, "%.1f", it.map { d -> d.microScore }.average()) + "/10 average" } ?: ""),
-                    Color.WHITE, 13f).apply { setPadding(0, dp(8), 0, 0) })
-                addView(RunUi.text(ctx, "Green = within 15% of that day's target.", RunUi.DIM, 11f).apply { setPadding(0, dp(4), 0, 0) })
-            })
-        }
+        // (LAST 7 DAYS calorie bars removed Dec 12 2026, audit item 12: THIS WEEK and the tables cover it.)
 
         // 🍎 By day: Nutrition and Micronutrients tables (moved here from Life → Weekly), colored like the Command Center.
         col.addView(RunUi.section(this, "WEEKLY · MONTHLY · YEARLY"))

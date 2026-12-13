@@ -28,7 +28,7 @@ import java.util.concurrent.TimeUnit
  */
 object Reminders {
     val KINDS = listOf("prefuel" to "Pre-fueling the evening before a hard workout", "rehydrate" to "Rehydration after a run",
-        "shoes" to "Shoes nearing replacement", "sunday" to "Sunday weekly summary")
+        "shoes" to "Shoes nearing replacement")
     private fun p(ctx: Context) = ctx.getSharedPreferences("reminders", 0)
     fun on(ctx: Context, k: String) = p(ctx).getBoolean("on_$k", true)
     fun set(ctx: Context, k: String, v: Boolean) = p(ctx).edit().putBoolean("on_$k", v).apply()
@@ -110,7 +110,7 @@ object Reminders {
     }
 
     /** ☀️ Morning report notification (once a day; mirrors to the watch like any notification). */
-    fun morning(ctx: Context) { try { MorningReport.maybeNotify(ctx) { t, x -> notify(ctx, 960, t, x, MorningReportActivity::class.java) } } catch (e: Exception) { } }
+    fun morning(ctx: Context) { try { MorningReport.maybeNotify(ctx) { t, x -> notify(ctx, 960, t, x, RunsActivity::class.java) } } catch (e: Exception) { } }
 
     private fun notify(ctx: Context, id: Int, title: String, text: String, open: Class<*>) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -158,22 +158,6 @@ object Reminders {
             if (level > 0 && once(ctx, "shoe_${id}_$level")) notify(ctx, 7103 + (id.hashCode() and 0xff), if (level == 100) "👟 Time to replace ${sh.optString("name")}" else "👟 ${sh.optString("name")} is at ${pct.toInt()}%",
                 String.format(Locale.US, "%.0f of %.0f miles", mi, max) + if (level == 100) " — it's past its mileage." else " — about ${Math.max(0, (max - mi).toInt())} miles left.", ActivitiesActivity::class.java)
         }
-        // Sunday summary: Sunday from 6 pm.
-        if (on(ctx, "sunday") && today.dayOfWeek == DayOfWeek.SUNDAY && now.hour >= 18 && once(ctx, "sunday_$today")) {
-            SysHealth.mark(ctx, "sunday")
-            // The week that just ended: last Sunday through yesterday (Saturday). Weeks start on Sunday, so
-            // ActivityStore.mileage() would count only today (audit fix Dec 7 2026).
-            val wkFrom = ActivityStore.weekStart(today).minusWeeks(1); val wkTo = today.minusDays(1)
-            val m = ActivityStore.mileageBetween(ctx, wkFrom, wkTo); val goal = ActivityStore.goal(ctx, "week"); val ac = ActivityStore.acwr(ctx)
-            val mon = wkFrom.toString(); val sat = wkTo.toString()
-            val week = NutritionStore.days(ctx).filter { it.date >= mon && it.date <= sat && it.count > 0 }
-            val fq = week.mapNotNull { io.github.michealsizemore1.beyondstride.Food.dayQuality(it)?.score }.takeIf { it.isNotEmpty() }?.average()
-            val streak = ActivityStore.watchSummary(ctx)?.optInt("streak") ?: 0
-            notify(ctx, 7199, "Your week", listOfNotNull(
-                m?.let { (mi, runs) -> String.format(Locale.US, "%.1f mi", mi) + (if (goal > 0) String.format(Locale.US, " of %.0f goal (%d%%)", goal, Math.round(mi / goal * 100)) else "") + " · $runs runs" },
-                ac?.let { String.format(Locale.US, "Training load (miles) %.2f", it.first) },
-                fq?.let { String.format(Locale.US, "Food quality %.1f/10 avg", it) },
-                if (streak > 0) "🔥 $streak-week streak" else null).joinToString(" · ").ifEmpty { "Open BeyondStride for your week." }, RunsActivity::class.java)
-        }
+        // (📊 Sunday "Your week" notification removed Dec 12 2026, audit item 13: Weekly Run Notes and the Life Weekly Review cover the week.)
     }
 }

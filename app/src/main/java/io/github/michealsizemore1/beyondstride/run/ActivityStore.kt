@@ -143,7 +143,6 @@ object ActivityStore {
         // Streak (weeks in a row with an activity) and ACWR from miles.
         var streak = 0; while (streak < 52) { val w0 = mon.minusWeeks(streak.toLong()); if (all.none { a -> d(a)?.let { !it.isBefore(w0) && it.isBefore(w0.plusWeeks(1)) } == true }) break; streak++ }
         o.put("streak", streak)
-        acwr(ctx)?.let { (r, acute, chronic) -> o.put("acwr", Math.round(r * 100) / 100.0).put("acute", Math.round(acute * 10) / 10.0).put("chronic", Math.round(chronic * 10) / 10.0) }
         // Personal Records.
         val pr = org.json.JSONArray(); val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yy", java.util.Locale.US)
         fun best(lbl: String, sel: (JSONObject) -> Double, lower: Boolean, show: (JSONObject) -> String) =
@@ -220,7 +219,8 @@ object ActivityStore {
                 if (lr == null) lr = longIn((7..13).map { sun.plusDays(it.toLong()) })
                 lr?.let { face.put("longDate", it.toString()).put("longMi", pm(it)) }
             } catch (e: Exception) { }
-            try { acwr(ctx)?.let { face.put("load", Math.round(it.first * 100) / 100.0) } } catch (e: Exception) { }
+            // Same training-load ratio as Today and Fitness: by stress (audit item 9, Dec 12 2026).
+            try { stressLoad(ctx)?.ratio?.let { face.put("load", Math.round(it * 100) / 100.0) } } catch (e: Exception) { }
             NutriDay.day(ctx, today.toString())?.let { nd -> if (nd.target > 0 && nd.mtProt > 0) face.put("protTarget", Math.round(nd.target * nd.mtProt / 100.0 / 4))
                 if (nd.target > 0 && nd.mtCarbs > 0) face.put("carbTarget", Math.round(nd.target * nd.mtCarbs / 100.0 / 4))
                 if (nd.target > 0 && nd.mtFat > 0) face.put("fatTarget", Math.round(nd.target * nd.mtFat / 100.0 / 9)) }
@@ -241,14 +241,12 @@ object ActivityStore {
         return o
     }
 
-    /** Training Load Ratio by miles (every activity): (ratio, 7-day mi/day, 28-day mi/day), or null. */
-    fun acwr(ctx: Context): Triple<Double, Double, Double>? {
-        if (fetchedAt(ctx) == 0L) return null
-        val today = java.time.LocalDate.now(); val daily = HashMap<String, Double>()
-        list(ctx).forEach { a -> val d = str(a, "date").take(10); daily[d] = (daily[d] ?: 0.0) + num(a, "distance") }
-        fun lastN(n: Int) = (0 until n).sumOf { daily[today.minusDays(it.toLong()).toString()] ?: 0.0 }
-        val acute = lastN(7) / 7; val chronic = lastN(28) / 28
-        return if (chronic > 0) Triple(acute / chronic, acute, chronic) else null
+    /** The training-load ratio shown everywhere (Today, Fitness, watch face): by stress, from BeyondStride's runs of the
+     *  last 60 days (light copies). Replaced the miles ratio on Dec 12 2026 (audit item 9). */
+    fun stressLoad(ctx: Context): io.github.michealsizemore1.beyondstride.Insights.Load? {
+        val from = System.currentTimeMillis() - 60 * 86_400_000L
+        val runs = PhoneRuns.list(ctx).filter { (it.nameWithoutExtension.toLongOrNull() ?: 0L) >= from }.mapNotNull { PhoneRuns.light(ctx, it) }
+        return if (runs.isEmpty()) null else io.github.michealsizemore1.beyondstride.Insights.load(runs)
     }
 
     /** Weekly Run Notes by Monday (with notes saved here on top). */

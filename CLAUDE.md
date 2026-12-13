@@ -94,3 +94,17 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## Spending card (Dec 3 2026)
 - M&C Money also shares each account's name, type and balance (`accounts:[{n,t,b}]` in the spending JSON, android-app/www/android-bridge.js in the CC repo). TodaySpending shows them as 🏦 Balances (checking/savings, then cards/loans as owed); collapsed line adds the checking total.
+
+## Duplicates audit cuts (Dec 12 2026, owner approved; list in audits/2026-12-12-duplicates.md)
+- 1–7 (nothing visible): All runs screen, TodayComingUp, watch nutrition screens, ActivityAnalysis streak/ACWR/records, the Life Dashboard card (only `LifeDashboard.Chart` kept, now an object), one-time fixes (DecafCatchUp, SugarRecheck, Stryd/Strava cleanup, heat screen), `Standalone.on`/`CommandCenter.autoOn`.
+- 8: one AI Day Review a day — the full one (LifeReviewUpgrade, next morning, marks `fullreview`); DayReviewAi's backup review is off (`WRITE = false`), its 11:50 PM job still runs Weekly Run Notes (marks `dayreview`).
+- 9: one training-load ratio everywhere, by stress (`Insights.load`): Today, Fitness, watch Fitness, watch face (`ActivityStore.stressLoad`, light copies of the last 60 days). The miles ratio (`ActivityStore.acwr`) is gone.
+- 10: Morning Report screen removed; its notification opens Today. 11: Body Battery tile removed from Today (the calculation and the watch's Body Battery complication remain). 12: Nutrition's LAST 7 DAYS bars removed. 13: Sunday "Your week" notification removed.
+- 14: "Ask AI about everything" merged into Coach AI (`CoachAi.appMatches` adds AppSearch hits for the question's words); Life → Tools keeps 📁 Saved AI answers.
+- 15: the "Stand-alone · cloud copy" line only in Settings. 16: Classic menu style removed (phone and watch: cards only).
+- 17: Resting HR for zones + Critical Power suggestions moved from Readiness to Settings → Zones & power (`ZoneCards`); Fitness's CP tile opens that page.
+- 18: one calendar: Activities calendar days open a popup with ✏️ edit / + add the watch workout and 😴 rest day; Workouts is now just the Workout library (+ watch status); Today's workout card opens Activities.
+- 20: watch face nutrition complications (calories, protein, carbs, fat, fluids) removed.
+- 22: System health shows one 🕒 Automatic updates line (missed/late jobs) instead of separate lines for daily summaries, AI review, weather and update checks (hourly jobs and the nightly backup keep their own lines).
+- Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu) and 21 (removing My Schedule from Today's Life card was blocked by a safety check on Life tab changes; needs the owner to ask again).
+

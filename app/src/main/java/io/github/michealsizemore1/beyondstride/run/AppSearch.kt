@@ -7,7 +7,7 @@ import org.json.JSONObject
 /**
  * 🔍 Search everything in BeyondStride (Nov 27 2026). The Life journal is searched by the page (ccNative.search) and
  * passed in; this adds the rest of the app: Activities (titles, notes, injury reports, Fuel AI), food you logged,
- * 📝 My notes, the workout library and plan, and Coach AI conversations. Also builds the facts for 💬 Ask AI.
+ * 📝 My notes, the workout library and plan, and Coach AI conversations. Coach AI adds its matches for the question (audit item 14).
  */
 object AppSearch {
     data class Hit(val date: String, val where: String, val text: String)
@@ -58,23 +58,4 @@ object AppSearch {
         return Regex("[A-Za-z0-9']{3,}").findAll(question.lowercase()).map { it.value.trim('\'') }.filter { it.length >= 3 && it !in stop }.distinct().take(8).toList()
     }
 
-    /**
-     * 💬 Ask AI about everything: the question, Coach AI's facts (runs, plan, sleep, food, weight… as it would pick), the
-     * app's matches for the question's words and the journal matches the page found ([journal]). Uses BeyondStride's own
-     * AI key. Returns the answer. Call off the main thread.
-     */
-    fun ask(ctx: Context, question: String, journal: List<Hit>): String {
-        val words = keywords(question)
-        val hits = words.flatMap { search(ctx, it, 40) }.distinct().take(120)
-        val sb = StringBuilder()
-        sb.append("You are the assistant inside BeyondStride, the owner's personal app for running, health, food, faith, reading and daily life.\n")
-        sb.append("Answer the question using ONLY the data below. Quote dates and numbers. If the data doesn't answer it, say what's missing.\n")
-        sb.append("Keep it readable on a phone: short sections with bold headings and bullets, no tables.\n\nQUESTION: $question\n")
-        if (journal.isNotEmpty()) { sb.append("\n## Life journal matches (journal, daily reviews, Bible notes, priorities…)\n")
-            journal.take(80).forEach { sb.append("- ${it.date} · ${it.where}: ${it.text}\n") } }
-        if (hits.isNotEmpty()) { sb.append("\n## App matches (activities, food, notes, workouts, Coach AI)\n")
-            hits.forEach { sb.append("- ${it.date.ifEmpty { "—" }} · ${it.where}: ${it.text}\n") } }
-        sb.append("\n## Training, health and nutrition data\n").append(try { CoachAi.context(ctx, question) } catch (e: Exception) { "" })
-        return AiFood.askText(ctx, sb.toString(), 3000)
-    }
 }

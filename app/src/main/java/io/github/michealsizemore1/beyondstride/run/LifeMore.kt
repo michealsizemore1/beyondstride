@@ -71,7 +71,7 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
                 card.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT); b.addView(card) } }
         col.addView(LifeUi.FoldGroup(act, listOf(
             fold("search", "🔍 Search everything", searchCard()),
-            fold("ask", "💬 Ask AI about everything", askCard()),
+            fold("saved", "📁 Saved AI answers", savedCard()),
             fold("files", "📁 Files", filesCard()),
             fold("settings", "⚙️ Settings", settings),
             fold("full", "📓 Full view", fullCard()))).view)
@@ -141,31 +141,10 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
         pr.edit().putString("saved", n.toString()).apply(); loadArchive(); saveBtnDone() }
     private val archive = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private fun saveBtnDone() { saveBtn.text = "✓ Saved"; saveBtn.isEnabled = false }
-    private fun askCard() = RunUi.card(act).apply {
-        title(this, "💬 Ask AI about everything")
-        val q = input("e.g. When did my knee start bothering me, and what was I running then?", 2)
-        addView(q, lp())
-        addView(RunUi.button(act, "✨ Ask", 0xFF7C3AED.toInt(), Color.WHITE) {
-            val text = q.text.toString().trim(); if (text.isEmpty()) return@button
-            val app = act.applicationContext
-            if (!AiFood.hasKey(app)) { AlertDialog.Builder(act).setMessage("Ask AI about everything uses BeyondStride's own AI key. Add it in Settings → AI key.").setPositiveButton("OK", null).show(); return@button }
-            answer.text = "✨ Reading your journal and the rest of the app…"; saveBtn.visibility = View.GONE
-            // Journal matches for each important word in the question, then everything else (off the main thread).
-            val words = AppSearch.keywords(text)
-            val journal = java.util.Collections.synchronizedList(ArrayList<AppSearch.Hit>())
-            fun next(i: Int) {
-                if (i < words.size) { journalHits(words[i]) { journal.addAll(it); next(i + 1) }; return }
-                Thread {
-                    val a = try { AppSearch.ask(app, text, journal.distinct().sortedByDescending { it.date }) } catch (e: Exception) { "Couldn't get an answer: ${e.message}" }
-                    act.runOnUiThread { lastQ = text; lastA = a; answer.text = a; saveBtn.text = "📁 Save answer"; saveBtn.isEnabled = true; saveBtn.visibility = View.VISIBLE }
-                }.start()
-            }
-            next(0)
-        }, lp())
-        addView(answer.apply { setPadding(0, d(10), 0, 0) })
-        addView(saveBtn.apply { visibility = View.GONE }, lp())
-        addView(note("Looks through your Life journal (days, reviews, Bible notes) and the rest of BeyondStride (activities, runs, plan, sleep, food, weight, notes, workouts, Coach AI). Uses BeyondStride's AI key."))
-        addView(RunUi.text(act, "📁 Saved AI answers", RunUi.ACCENT, 13f, true).apply { setPadding(0, d(14), 0, d(2)) })
+    /** 📁 Saved AI answers (Dec 12 2026, audit item 14: "Ask AI about everything" merged into 🧠 Coach AI; its saved answers stay here). */
+    private fun savedCard() = RunUi.card(act).apply {
+        title(this, "📁 Saved AI answers")
+        addView(note("To ask about your runs, food, notes and workouts, use 🧠 Coach AI on Today: it now looks through the rest of the app too."))
         addView(archive)
     }
     private val askPoll: Runnable = object : Runnable { override fun run() {

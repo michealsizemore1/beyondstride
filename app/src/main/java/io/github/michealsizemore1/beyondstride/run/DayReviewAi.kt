@@ -14,9 +14,14 @@ import java.time.LocalDateTime
  * food, sleep and recovery, and puts it in the cloud. The Command Center fills its Daily AI Review from it whenever the
  * review is still empty — even if the Command Center wasn't open that night. (Your Command Center journal and tasks
  * aren't on the phone, so this one is based on BeyondStride's data only.) The key itself never leaves the phone.
+ *
+ * Dec 12 2026 (audit item 8, owner): this backup review is no longer written ([WRITE] = false) — the full review
+ * ([LifeReviewUpgrade], next morning) is the one kept, so there's one AI review a day. The 11:50 PM job still runs
+ * for the Weekly Run Notes.
  */
 object DayReviewAi {
     private fun p(ctx: Context) = ctx.getSharedPreferences("dayreviewai", 0)
+    const val WRITE = false
     /** When the Daily (and Sunday's weekly) reviews are written: 11:50 PM (catches almost the whole day). */
     const val REVIEW_AT = 23 * 60 + 50
     fun doneFor(ctx: Context) = p(ctx).getString("done", "") ?: ""
@@ -41,11 +46,13 @@ object DayReviewAi {
             val now = java.time.LocalDateTime.now()
             val booked = inputData.getString("date") ?: (if (now.hour < 12) now.toLocalDate().minusDays(1) else now.toLocalDate()).toString()
             try { if (booked <= Readiness.today()) runFor(applicationContext, booked) } catch (e: Exception) { }
-            try { WeeklyRunWrap.maybeAuto(applicationContext, force = true) } catch (e: Exception) { }; return Result.success() }
+            try { WeeklyRunWrap.maybeAuto(applicationContext, force = true) } catch (e: Exception) { }
+            SysHealth.mark(applicationContext, "dayreview"); return Result.success() }
     }
 
     /** Writes today's review when it's due and not done yet (from report time − 5 min until midnight). Call off the main thread. */
     fun maybeRun(ctx: Context, force: Boolean = false) {
+        if (!WRITE) return
         try { clearEarly(ctx) } catch (e: Exception) { }
         val today = Readiness.today()
         val t = java.time.LocalTime.now(); val mins = t.hour * 60 + t.minute
@@ -55,7 +62,7 @@ object DayReviewAi {
 
     /** Writes [date]'s review unless it's done. Today's waits until 9 PM; a day still to come never gets one. */
     private fun runFor(ctx: Context, date: String) {
-        if (!AiFood.hasKey(ctx) || !NutritionSync.ready(ctx) || doneFor(ctx) == date) return
+        if (!WRITE || !AiFood.hasKey(ctx) || !NutritionSync.ready(ctx) || doneFor(ctx) == date) return
         val today = Readiness.today(); if (date > today) return
         if (date == today && java.time.LocalTime.now().hour < 21) return
         run(ctx, date)

@@ -259,7 +259,15 @@ Finish with 2–4 clear, practical takeaways. Use only the data given — if som
 Keep it readable on a phone: short sections with bold headings, bullets, no tables, no long preambles.
 
 DATA THE RUNNER CHOSE:
-${context(ctx, question)}"""
+${context(ctx, question)}${appMatches(ctx, question)}"""
+
+    /** 🔍 What "Ask AI about everything" used to add (merged into Coach AI Dec 12 2026, audit item 14): the app's own
+     *  matches for the question's words — activities, food, notes, workouts, earlier Coach AI answers. */
+    private fun appMatches(ctx: Context, question: String): String = try {
+        val hits = AppSearch.keywords(question).flatMap { AppSearch.search(ctx, it, 30) }.distinct().take(60)
+        if (hits.isEmpty()) "" else "\n\n## App matches for the question's words (activities, food, notes, workouts, earlier Coach AI)\n" +
+            hits.joinToString("\n") { "- ${it.date.ifEmpty { "—" }} · ${it.where}: ${it.text.take(300)}" }
+    } catch (e: Exception) { "" }
 
     /**
      * ⛽ Fuel AI (folded in from the Nutrition screen): how the food on [nutrDate] likely affected the run on [runDate].
