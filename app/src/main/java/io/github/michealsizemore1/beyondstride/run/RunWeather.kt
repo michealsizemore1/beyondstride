@@ -107,6 +107,122 @@ object RunWeather {
         return Math.round(air / total * 1000) / 10.0
     }
 
+    // ── 🌬️ Wind along the route (Dec 13 2026, owner's request: make Coach AI's run analysis more accurate) ──────────
+    // For a GPS run: the wind each minute (hour-by-hour forecast/archive, blended between hours) against the way you were
+    // running → headwind (+) / tailwind (−) for each mile, and how much of the run was into the wind, with it, or across it.
+    // Saved as weather.windRun; Coach AI reads it (CoachAi.watchMetrics). Wind is the 10 m forecast value.
+
+    /** Wind (mph, from-degrees) at any time, blended between the hourly values of an Open-Meteo answer. */
+    private fun hourlyWind(o: JSONObject): ((Long) -> Pair<Double, Double>?)? {
+        val h = o.optJSONObject("hourly") ?: return null
+        val times = h.optJSONArray("time") ?: return null; val sp = h.optJSONArray("wind_speed_10m") ?: return null
+        val dir = h.optJSONArray("wind_direction_10m") ?: return null
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
+        val pts = ArrayList<DoubleArray>()   // [ms, u, v] (u/v = east/north of the wind's FROM direction × speed)
+        for (i in 0 until times.length()) {
+            if (sp.isNull(i) || dir.isNull(i)) continue
+            val t = try { fmt.parse(times.getString(i))!!.time.toDouble() } catch (e: Exception) { continue }
+            val r = Math.toRadians(dir.getDouble(i)); pts += doubleArrayOf(t, sp.getDouble(i) * Math.sin(r), sp.getDouble(i) * Math.cos(r))
+        }
+        if (pts.isEmpty()) return null
+        return { msL ->
+            val ms = msL.toDouble(); val k = pts.indexOfFirst { it[0] > ms }
+            val (u, v) = when {
+                k <= 0 -> pts[if (k == 0) 0 else pts.size - 1].let { it[1] to it[2] }
+                else -> { val a = pts[k - 1]; val b = pts[k]; val f = (ms - a[0]) / (b[0] - a[0]); (a[1] + (b[1] - a[1]) * f) to (a[2] + (b[2] - a[2]) * f) }
+            }
+            Math.hypot(u, v) to ((Math.toDegrees(Math.atan2(u, v)) + 360) % 360)
+        }
+    }
+
+    /** Headwind/tailwind per mile and the share of the run into / with / across the wind. Null without a GPS route. */
+    fun windRun(run: JSONObject, windAt: (Long) -> Pair<Double, Double>?, hourly: Boolean): JSONObject? {
+        val samples = run.optJSONArray("samples") ?: return null
+        val tr = run.optJSONArray("track") ?: return null
+        if (tr.length() <= 10) return null
+        val start = run.optLong("start")
+        val headings = ArrayList<Pair<Int, Double>>()
+        for (i in 1 until tr.length()) {
+            val a = tr.optJSONArray(i - 1) ?: continue; val b = tr.optJSONArray(i) ?: continue
+            val lat1 = Math.toRadians(a.optDouble(0)); val lat2 = Math.toRadians(b.optDouble(0))
+            val dLon = Math.toRadians(b.optDouble(1) - a.optDouble(1))
+            if (Math.abs(lat2 - lat1) + Math.abs(dLon) < 1e-7) continue
+            headings += b.optInt(2) to Math.toDegrees(Math.atan2(Math.sin(dLon) * Math.cos(lat2), Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLon)))
+        }
+        if (headings.size < 10) return null
+        val perMile = java.util.TreeMap<Int, DoubleArray>()   // mile → [Σ head·s, Σ s, Σ wind·s]
+        val cache = HashMap<Long, Pair<Double, Double>?>()
+        var hd = 0.0; var tl = 0.0; var cr = 0.0; var calm = 0.0; var all = 0.0; var lo = Double.MAX_VALUE; var hiW = 0.0
+        var hi = 0; var lastT = -1
+        for (i in 0 until samples.length()) {
+            val sm = samples.optJSONArray(i) ?: continue
+            val t = sm.optInt(0); val v = sm.optInt(3) / 100.0
+            val dt = if (lastT < 0) 1.0 else (t - lastT).coerceIn(1, 10).toDouble(); lastT = t
+            if (v < 1.0) continue
+            while (hi + 1 < headings.size && headings[hi + 1].first <= t) hi++
+            val minute = (start + sm.optLong(6, t.toLong()) * 1000L) / 60_000L
+            val (spd, from) = cache.getOrPut(minute) { windAt(minute * 60_000L) } ?: continue
+            val head = spd * Math.cos(Math.toRadians(from - headings[hi].second))
+            lo = minOf(lo, spd); hiW = maxOf(hiW, spd); all += dt
+            when { spd < 3 -> calm += dt; head >= spd * 0.5 -> hd += dt; head <= -spd * 0.5 -> tl += dt; else -> cr += dt }
+            val mi = (sm.optInt(1) / 10.0 / 1609.344).toInt()
+            perMile.getOrPut(mi) { DoubleArray(3) }.let { it[0] += head * dt; it[1] += dt; it[2] += spd * dt }
+        }
+        if (all < 120) return null
+        fun pct(x: Double) = Math.round(x / all * 100).toInt()
+        val miles = org.json.JSONArray()
+        perMile.values.forEach { a -> if (a[1] > 0) miles.put(Math.round(a[0] / a[1] * 10) / 10.0) }
+        return JSONObject().put("v", 1).put("src", if (hourly) "hourly" else "mid").put("head", miles)
+            .put("pctHead", pct(hd)).put("pctTail", pct(tl)).put("pctCross", pct(cr)).put("pctCalm", pct(calm))
+            .put("min", Math.round(lo * 10) / 10.0).put("max", Math.round(hiW * 10) / 10.0)
+    }
+
+    /** One line for Coach AI, e.g. "wind along the route: into it 38%, with it 35%, across 27%; per mile (+ head / − tail mph) +6.2, −4.1, …". */
+    fun windLine(w: JSONObject): String? {
+        val r = w.optJSONObject("windRun") ?: return null
+        val m = r.optJSONArray("head")
+        val per = if (m != null && m.length() > 0) "; headwind per mile (+ = into it, − = behind you, mph) " + (0 until m.length()).joinToString(", ") { i ->
+            val x = m.optDouble(i); "${i + 1}: ${if (x > 0) "+" else ""}${x}" } else ""
+        return "wind along the GPS route (${if (r.optString("src") == "hourly") "hour by hour" else "mid-run value"}, ${r.optDouble("min")}–${r.optDouble("max")} mph, from the ${compass(w.optInt("windDir"))}): " +
+            "into it ${r.optInt("pctHead")}% of the time, with it ${r.optInt("pctTail")}%, across ${r.optInt("pctCross")}%" + (if (r.optInt("pctCalm") > 0) ", calm ${r.optInt("pctCalm")}%" else "") + per
+    }
+
+    /** Adds windRun to a run that has weather but no wind-along-the-route yet (older runs). Call off the main thread. */
+    fun addWind(ctx: Context, start: Long): Boolean {
+        val run = PhoneRuns.read(ctx, start) ?: return false
+        val w = run.optJSONObject("weather") ?: return false
+        if (w.has("windRun") || (run.optJSONArray("track")?.length() ?: 0) <= 10) return false
+        val mid = start + run.optLong("elapsedSeconds", run.optLong("movingSeconds")) * 500
+        val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
+        val lat = w.optDouble("lat", Double.NaN).takeIf { !it.isNaN() } ?: place(ctx, run)[0]
+        val lon = w.optDouble("lon", Double.NaN).takeIf { !it.isNaN() } ?: place(ctx, run)[1]
+        val ll = String.format(Locale.US, "latitude=%.4f&longitude=%.4f", lat, lon)
+        val base = if ((System.currentTimeMillis() - mid) / 86_400_000L > 80) "https://archive-api.open-meteo.com/v1/archive" else "https://api.open-meteo.com/v1/forecast"
+        val fn = try { hourlyWind(get("$base?$ll&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&timezone=GMT&start_date=${day.format(Date(mid - 86_400_000L))}&end_date=${day.format(Date(mid + 86_400_000L))}")) } catch (e: Exception) { null }
+        val wr = (if (fn != null) windRun(run, fn, true) else null)
+            ?: w.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && w.has("windDir") }?.let { sp -> windRun(run, { sp to w.optDouble("windDir") }, false) }
+            ?: JSONObject().put("v", 1).put("none", true)   // no route usable: don't try again
+        w.put("windRun", wr); PhoneRuns.save(ctx, run)
+        return !wr.has("none")
+    }
+
+    /** Fills in wind along the route for older runs, a few at a time (hourly job; newest first; stops after 25 a day). */
+    fun backfillWind(ctx: Context) {
+        val pr = ctx.getSharedPreferences("runweather", 0); val today = java.time.LocalDate.now().toString()
+        if (pr.getString("windDone", "") == "all") return
+        var n = if (pr.getString("windDay", "") == today) pr.getInt("windN", 0) else 0
+        var left = false
+        for (f in PhoneRuns.list(ctx).sortedByDescending { it.name }) {
+            val run = PhoneRuns.read(f) ?: continue
+            val w = run.optJSONObject("weather") ?: continue
+            if (w.has("windRun") || (run.optJSONArray("track")?.length() ?: 0) <= 10) continue
+            if (n >= 25) { left = true; break }
+            try { addWind(ctx, run.optLong("start")) } catch (e: Exception) { left = true; break }
+            n++
+        }
+        pr.edit().putString("windDay", today).putInt("windN", n).putString("windDone", if (left) "" else "all").apply()
+    }
+
     /** Looks up and saves the weather into the run file. Call off the main thread. True if it worked. */
     fun fill(ctx: Context, start: Long): Boolean {
         val run = PhoneRuns.read(ctx, start) ?: return false
@@ -129,6 +245,8 @@ object RunWeather {
             at(o, "wind_gusts_10m", mid)?.let { w.put("gustMph", Math.round(it)) }
             at(o, "surface_pressure", mid)?.let { w.put("pressure", Math.round(it)) }
             airEstimate(run, w)?.let { w.put("airPct", it) }
+            (hourlyWind(o)?.let { windRun(run, it, true) } ?: w.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && w.has("windDir") }
+                ?.let { sp -> windRun(run, { sp to w.optDouble("windDir") }, false) })?.let { w.put("windRun", it) }
         } catch (e: Exception) { android.util.Log.w("RunWeather", "weather failed", e) }
         if (!hadWeather) try {
             val o = get("https://air-quality-api.open-meteo.com/v1/air-quality?$ll&hourly=us_aqi&timezone=GMT&start_date=$d0&end_date=$d1")

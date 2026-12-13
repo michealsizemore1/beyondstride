@@ -111,6 +111,9 @@ Read this before you change anything. These are the owner's standing decisions.
 - Dec 13 2026 (owner): the ☀️ Morning Report notification is gone too (`Reminders.morning` no-op, `morningLater` cancels its work, its Settings switch/time and Automatic updates entry removed). `MorningReport.build` still feeds Today/the watch summary and EveningReport.
 - Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu) and 21 (removing My Schedule from Today's Life card was blocked by a safety check on Life tab changes; needs the owner to ask again).
 
+## 🌬️ Wind along the route (Dec 13 2026, owner's request: more accurate Coach AI run analysis)
+- `RunWeather.windRun`: for a GPS run, the wind each minute (`hourlyWind` blends Open-Meteo's hourly 10 m wind between hours; falls back to the mid-run value) against the GPS heading → per-mile average head(+)/tail(−) wind in mph and % of moving time into / with / across the wind (calm < 3 mph), min–max wind. Saved as `weather.windRun` by `fill` for new runs; older runs are filled by `backfillWind` from the hourly System health job (25 a day, newest first; `addWind` refetches hourly wind; a run with no usable route gets `{none:true}`). `CoachAi.watchMetrics` adds `RunWeather.windLine`.
+
 ## Speed (Dec 12 2026)
 - Nutrition froze up to 10.7 s (⏱ Tab speed): `FoodLibrary.photos()` re-parsed the saved-photos JSON (data URLs, several MB) for every food row (up to 200 per redraw). Now parsed once per change (`phCache`); the read-only lists (favorites, Healthy 7+, saved meals) use `libRead()` (cached); anything that changes the library still uses the fresh `lib()`.
 - `TabSpeed.Parts(screen)`: Today and Nutrition mark each section of their redraw (`tp.mark(label)` before each section comment, `tp.done`); parts ≥100 ms are kept and System health's ⏱ line adds "slowest parts: Today › … 1.8 s". Use it to find the next slow piece.

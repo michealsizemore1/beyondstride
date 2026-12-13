@@ -133,6 +133,7 @@ object SysHealth {
     fun hourly(ctx: Context) {
         mark(ctx, "hourly"); watchCheck(ctx)
         try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
+        try { RunWeather.backfillWind(ctx) } catch (e: Exception) { }   // 🌬️ wind along the route for older runs (25 a day)
         if (!warnOn(ctx)) return
         val bad = problems(ctx); if (bad.isEmpty()) return
         val today = java.time.LocalDate.now().toString(); if (p(ctx).getString("notified", "") == today) return

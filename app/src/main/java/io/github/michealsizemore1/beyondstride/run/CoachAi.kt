@@ -107,6 +107,7 @@ object CoachAi {
         run.optJSONArray("zoneSeconds")?.let { z -> if (z.length() >= 5) out += "power zones min " + (0 until z.length()).joinToString("/") { "Z${it + 1} ${Math.round(z.optDouble(it) / 60)}" } }
         run.optJSONObject("weather")?.let { w -> listOfNotNull(w.optLong("tempF", -999).takeIf { it > -999 }?.let { "${it}°F" }, w.optLong("humidity", -1).takeIf { it >= 0 }?.let { "$it% humidity" },
             w.optDouble("windMph", -1.0).takeIf { it >= 0 }?.let { "wind ${Math.round(it)} mph" }, w.optLong("aqi", -1).takeIf { it >= 0 }?.let { "AQI $it" }).takeIf { it.isNotEmpty() }?.let { out += "weather " + it.joinToString(", ") } }
+        run.optJSONObject("weather")?.let { w -> RunWeather.windLine(w)?.let { out += it } }   // 🌬️ headwind/tailwind per mile (Dec 13 2026)
         if (splits) run.optJSONArray("laps")?.let { l -> if (l.length() in 1..60) out += "laps " + (0 until l.length()).mapNotNull { l.optJSONObject(it) }.joinToString("; ") { x ->
             listOfNotNull(x.optDouble("m", 0.0).takeIf { it > 0 }?.let { "${f1(it / 1609.344)} mi" }, x.optInt("sec").takeIf { it > 0 }?.let { clockS(it) },
                 x.optInt("hr").takeIf { it > 0 }?.let { "HR $it" }, x.optInt("pw").takeIf { it > 0 }?.let { "$it W" }, x.optInt("cad").takeIf { it > 0 }?.let { "$it spm" }).joinToString(" ") } }
