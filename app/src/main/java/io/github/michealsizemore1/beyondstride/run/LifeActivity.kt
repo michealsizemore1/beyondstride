@@ -411,7 +411,7 @@ class LifeActivity : Activity() {
             view.addView(nextLine.apply { setPadding(0, d(8), 0, d(2)) })
             view.addView(body)
             view.addView(RunUi.button(this@LifeActivity, "＋ Add to schedule", RunUi.ACCENT) { addItem() }, LinearLayout.LayoutParams(MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) })
-            view.addView(RunUi.text(this@LifeActivity, "＋ Add to schedule adds an item to the day shown. Tap a time to change it, or an item to change its time or delete it. Tap the circle: done → not done → not marked. Reorder items in Tools → 📓 Full view.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
+            view.addView(RunUi.text(this@LifeActivity, "＋ Add to schedule adds an item to the day shown. Tap a time to change it, or an item to rename it, change its time or delete it. Tap the circle: done → not done → not marked. Reorder items in Tools → 📓 Full view.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
         }
         /** ＋ Add your own item (name, optional note, time) to the day shown on Daily. */
         private fun addItem() {
@@ -446,10 +446,12 @@ class LifeActivity : Activity() {
             val every = o.optBoolean("everyOk")
             val opts = mutableListOf("🕒 Change time", if (every) "🗑 Delete just $dn" else "🗑 Delete")
             if (every) opts += "🗑 Delete every day from ${if (other == null) "today" else dn} on"
+            if (o.optBoolean("canRename", false)) opts += "✏️ Rename"
             android.app.AlertDialog.Builder(this@LifeActivity).setTitle(label)
                 .setItems(opts.toTypedArray()) { _, w ->
-                    when (w) {
-                        0 -> editTime(o)
+                    when {
+                        w == 0 -> editTime(o)
+                        opts[w] == "✏️ Rename" -> renameItem(o)
                         else -> { val scope = if (w == 2) "every" else "day"
                             android.app.AlertDialog.Builder(this@LifeActivity)
                                 .setMessage(if (scope == "every") "Delete \"$label\" from My Schedule every day from ${if (other == null) "today" else dn} on? You can bring it back from \"Deleted items\" under the schedule."
@@ -458,6 +460,25 @@ class LifeActivity : Activity() {
                                 .setNegativeButton("Cancel", null).show() }
                     }
                 }.setNegativeButton("Cancel", null).show()
+        }
+        /** ✏️ Rename an item and its note from the day shown on (e.g. a winter version of "Walk Buddy"); "Original name" undoes it. */
+        private fun renameItem(o: JSONObject) {
+            val id = o.optString("id"); val (other, dn) = dayName()
+            val box = LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(d(20), d(8), d(20), 0) }
+            val name = android.widget.EditText(this@LifeActivity).apply { setText(o.optString("label")); hint = "Name"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES; setSelectAllOnFocus(true) }
+            val note = android.widget.EditText(this@LifeActivity).apply { setText(o.optString("detail")); hint = "Note (optional)"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES }
+            box.addView(name); box.addView(note)
+            if (o.optBoolean("everyOk")) box.addView(RunUi.text(this@LifeActivity, "The new name is used from ${if (other == null) "today" else dn} on. Done/not done still works the same way.", RunUi.DIM, 11f).apply { setPadding(0, d(6), 0, 0) })
+            val b = android.app.AlertDialog.Builder(this@LifeActivity).setTitle("Rename").setView(box)
+                .setPositiveButton("Save", null).setNegativeButton("Cancel", null)
+            if (o.optBoolean("renamed")) b.setNeutralButton("Original name") { _, _ -> js("ccNative.setName(${JSONObject.quote(id)},'',''${dayArg()})"); sig = ""; ui.postDelayed(reload, 300) }
+            val dlg = b.create()
+            dlg.setOnShowListener { dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val t = name.text.toString().trim()
+                if (t.isEmpty()) { name.error = "Type a name"; return@setOnClickListener }
+                js("ccNative.setName(${JSONObject.quote(id)},${JSONObject.quote(t)},${JSONObject.quote(note.text.toString().trim())}${dayArg()})"); sig = ""
+                dlg.dismiss(); ui.postDelayed(reload, 300) } }
+            dlg.show(); name.requestFocus()
         }
         private fun editTime(o: JSONObject) {
             val id = o.optString("id"); val label = o.optString("label"); val mins = o.optInt("mins")

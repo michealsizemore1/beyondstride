@@ -76,6 +76,8 @@
     if(hid.join('|')!==before)localStorage.setItem(hk,JSON.stringify(hid));
   }
   function schedHides(){try{var v=JSON.parse(localStorage.getItem('bs_schedule_hides')||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
+  // ✏️ Renamed schedule items (Dec 13 2026, owner: "Walk Buddy" → a winter version): {id:{label,detail,from}}, from that day on.
+  function schedNames(){try{var v=JSON.parse(localStorage.getItem('bs_schedule_names')||'{}');return v&&typeof v==='object'?v:{};}catch(e){return {};}}
   function schedLabels(){try{return JSON.parse(localStorage.getItem('bs_schedule_hidden_labels')||'{}')||{};}catch(e){return {};}}
   if(typeof window.renderJournalSchedule==='function'&&!window.renderJournalSchedule.__bsTimes){
     var origRJS=window.renderJournalSchedule;
@@ -94,10 +96,13 @@
     var now=new Date(),cur=now.getHours()*60+now.getMinutes(),next=-1;
     for(var i=0;i<items.length;i++){if(!items[i].fixed&&!items[i].done&&Number(items[i].mins)>=cur){next=i;break;}}
     if(next<0)next=items.findIndex(function(it){return !it.fixed&&!it.done;});
+    var names=schedNames(),day=dk(today);
     return items.map(function(it,i){
       var st=it.scheduleStatus||(it.done?'green':'');if(st==='blank')st='';
       var o=ovr[it.id]||{};
-      return {id:it.id,time:it.time||'',mins:Number(it.mins)||0,label:String(it.label||''),detail:String(it.detail||'').replace(/<[^>]*>/g,''),done:!!it.done,
+      var nm=names[it.id];if(nm&&day<String(nm.from||''))nm=null;
+      return {id:it.id,time:it.time||'',mins:Number(it.mins)||0,label:nm&&nm.label?String(nm.label):String(it.label||''),detail:nm?String(nm.detail||''):String(it.detail||'').replace(/<[^>]*>/g,''),done:!!it.done,
+        renamed:!!nm,origLabel:String(it.label||''),canRename:TRAIN_IDS.indexOf(it.id)<0,
         partial:!!it.partial,fixed:!!it.fixed,state:st,next:!other&&i===next,
         everyOk:!it.manualCreated&&!it._moveId,changed:!!(o.userTime||(defs[it.id]&&dk(today)>=String(defs[it.id].from||''))||it._moveId)};});
   }
@@ -697,6 +702,12 @@
       else{ids.forEach(function(x){ov[x]=Object.assign({},ov[x]||{},{time:time,mins:mins,userTime:true});delete ov[x].fromDefault;});}
       localStorage.setItem(ok,JSON.stringify(ov));
       try{localStorage.removeItem(journalScheduleOrderKey(key));}catch(e){}   // put the list back in time order
+      try{renderJournalSchedule();}catch(e){}try{save();}catch(e){}refresh();try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return true;},
+    /** My Schedule: rename an item (and its note) from the day shown on. Your own one-day items are changed directly. label '' = back to the original name. */
+    setName:function(id,label,detail,date){goDay(date);try{renderJournalSchedule();}catch(e){}
+      var it=(window._journalScheduleItemsById||{})[id];if(!it||TRAIN_IDS.indexOf(id)>=0)return false;label=String(label||'').trim();detail=String(detail||'').trim();
+      if(it.manualCreated){if(!label)return false;var items=journalManualScheduleItems();items.forEach(function(x){if(x.id===it.manualItemId){x.title=label;x.note=detail;}});localStorage.setItem('journal_manual_schedule_items',JSON.stringify(items));}
+      else{var n=schedNames();if(label)n[id]={label:label,detail:detail,from:dk(today)};else delete n[id];localStorage.setItem('bs_schedule_names',JSON.stringify(n));}
       try{renderJournalSchedule();}catch(e){}try{save();}catch(e){}refresh();try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return true;},
     /** My Schedule: tap cycles done → not done → not marked, exactly like the Command Center's own button. */
     scheduleTap:function(id,date){goDay(date);try{renderJournalSchedule();
