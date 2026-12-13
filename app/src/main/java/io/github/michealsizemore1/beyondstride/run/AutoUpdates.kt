@@ -127,14 +127,17 @@ object AutoUpdates {
         "❤️ Health Records saves a backup to Downloads/Health Records once a day.",
         "🏃 Track & Field and Cross Country download their newest data each time you open them.")
 
-    /** The website's GitHub data feeds: workflow file → (icon, name, schedule). Cron times are UTC. */
+    /** The website's GitHub data feeds: workflow file → (icon, name, schedule). Cron times are UTC.
+     *  GitHub runs scheduled workflows "best effort" and skips some when it's busy (the XC meets feed, every 3 h, often ran
+     *  only every 9–24 h), so the grace here is how stale the data may get before the dot turns, not one skipped slot
+     *  (Dec 12 2026, owner's screenshot: red/yellow dots for feeds that were working). */
     private val FEEDS = listOf(
-        Triple("update-tf-news.yml", "🏟️ Track & Field news", Sched("Every 6 hours", listOf(t(0, 41), t(6, 41), t(12, 41), t(18, 41)), zone = UTC, graceMin = 90)),
-        Triple("update-xc-news.yml", "🌲 Cross Country news", Sched("Every 6 hours", listOf(t(0, 17), t(6, 17), t(12, 17), t(18, 17)), zone = UTC, graceMin = 90)),
-        Triple("update-xc-meets.yml", "🌲 Cross Country meets (website)", Sched("Every 3 hours", (0..21 step 3).map { t(it, 23) }, zone = UTC, graceMin = 90)),
+        Triple("update-tf-news.yml", "🏟️ Track & Field news", Sched("Every 6 hours", listOf(t(0, 41), t(6, 41), t(12, 41), t(18, 41)), zone = UTC, graceMin = 12 * 60)),
+        Triple("update-xc-news.yml", "🌲 Cross Country news", Sched("Every 6 hours", listOf(t(0, 17), t(6, 17), t(12, 17), t(18, 17)), zone = UTC, graceMin = 12 * 60)),
+        Triple("update-xc-meets.yml", "🌲 Cross Country meets (website)", Sched("Every 3 hours", (0..21 step 3).map { t(it, 23) }, zone = UTC, graceMin = 18 * 60)),
         Triple("update-top25-stories.yml", "🏈 Saturday Top 25 stories", Sched("Sundays", listOf(t(18, 0)), setOf(DayOfWeek.SUNDAY), zone = UTC, graceMin = 120)),
         Triple("update-msiz-market-data.yml", "📈 MSIZ market data", Sched("Weekdays every 15 min (6 AM–4 PM), every 30 min overnight Sun–Fri, plus daily",
-            listOf(t(1, 15)), zone = UTC, graceMin = 120)),
+            listOf(t(1, 15)), zone = UTC, graceMin = 20 * 60)),
     )
 
     /** Claude scheduled tasks (cloud): key in data/task-runs.json → (icon, name, schedule). */
