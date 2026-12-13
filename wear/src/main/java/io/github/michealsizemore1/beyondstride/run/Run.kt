@@ -162,6 +162,12 @@ object Run {
     @Volatile var hrCapZone = 2
     /** Top of the cap zone (bpm). */
     val hrCap get() = io.github.michealsizemore1.beyondstride.RunMath.hrBounds(hrMax, hrRest).let { b -> if (hrCapZone in 1..4) b[hrCapZone] - 1 else hrMax.toInt() }
+    /** The ceiling in force right now: a heart-rate step's own top (e.g. Z1 113–127 → 127) when that's lower than the easy-day cap.
+     *  Before Dec 13 2026 a Zone 1 step was only warned above the top of Zone 2 (owner got no warning on a Z1 recovery run). */
+    val capNow: Int get() {
+        val s = currentStep
+        return if (hasWorkout && !workoutDone && s != null && s.optString("target") == "hr" && stepHi > 0) minOf(hrCap, stepHi) else hrCap
+    }
     @Volatile var capOver = false; private set
     private var capOverSec = 0
     private var capUnderSec = 0
@@ -191,7 +197,7 @@ object Run {
         if (!capApplies() || heartRate <= 0 || movingSeconds < 180 || (hasWorkout && !workoutDone && stepSeconds < 45)) {
             capOverSec = 0; capOver = false; return
         }
-        val cap = hrCap
+        val cap = capNow
         if (heartRate > cap) { capOverSec++; capUnderSec = 0 } else { capUnderSec++; capOverSec = 0 }
         val now = System.currentTimeMillis()
         if (capOverSec >= 10 && now - capLastAlert > 45_000) { capLastAlert = now; capOver = true; onEvent?.invoke("hrcap") }

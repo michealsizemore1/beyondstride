@@ -165,8 +165,8 @@ object Speaker {
             "ease" -> if (alerts()) say(targetText(push = false))
             "stryd_lost" -> say("Stryd signal lost. Using GPS for distance.", force = true)
             "stryd_back" -> say("Stryd connected.")
-            "hrcap" -> if (alerts()) say("Heart rate ${Run.heartRate}. Ease up. Stay under ${Run.hrCap}.")
-            "hrcap_ok" -> if (alerts()) say("Back under ${Run.hrCap}. Nice.")
+            "hrcap" -> if (alerts()) say("Heart rate ${Run.heartRate}. Ease up. Stay under ${Run.capNow}.")
+            "hrcap_ok" -> if (alerts()) say("Back under ${Run.capNow}. Nice.")
         }
     }
 
