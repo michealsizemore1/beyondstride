@@ -14,18 +14,13 @@ import android.widget.TextView
 import org.json.JSONObject
 
 /**
- * 🌱 Life card on the Today tab — the morning screen's piece of the Command Center: My Schedule (progress, what's next,
- * tick the next items), Today's Focus (priority tasks and goals, tap a box) and the day's checks by group.
+ * 🌱 Life card on the Today tab — the morning screen's piece of the Command Center: Today's Focus (priority tasks and goals, tap a box) and the day's checks by group.
  * Same data as Life → Daily (one shared page — see [CcEngine]); Life → Daily keeps the full detail. Phone only.
  */
 class TodayLife(private val act: Activity) : CcEngine.Listener {
     private fun d(v: Int) = RunUi.dp(act, v)
     private val ui = LifeUi.ui
-    private val head = RunUi.text(act, "", RunUi.MUTED, 13f, true)
     private val status = RunUi.text(act, "Loading your day…", RunUi.MUTED, 12f)
-    private val bar = FrameLayout(act); private val barFill = View(act)
-    private val nextLine = RunUi.text(act, "", RunUi.ACCENT, 14f, true)
-    private val sched = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val focus = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private val checks = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private var tries = 0
@@ -34,16 +29,9 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
         setOnClickListener { act.startActivity(Intent(act, RunSettingsActivity::class.java).putExtra("page", "life")) } }
     private var sig = ""
 
+    // 🕒 My Schedule was taken off this card Dec 13 2026 (owner: "only keep the things under Today's Focus"); it stays in Life → Daily.
     val view: LinearLayout = RunUi.card(act).apply {
-        addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(RunUi.text(act, "🕒 My Schedule", Color.WHITE, 16f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            addView(head) })
         addView(status)
-        bar.background = RunUi.rounded(0xFF2A3430.toInt(), d(4).toFloat()); barFill.background = RunUi.rounded(RunUi.ACCENT, d(4).toFloat())
-        bar.addView(barFill, FrameLayout.LayoutParams(0, d(8)))
-        addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, d(8)).apply { topMargin = d(8) })
-        addView(nextLine.apply { setPadding(0, d(8), 0, d(2)) })
-        addView(sched)
         addView(focus)
         addView(checks)
         addView(storageWarn)
@@ -85,37 +73,13 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
     private fun fill(j: JSONObject) {
         val s = (j.optJSONArray("schedule")?.toString() ?: "") + (j.optJSONArray("items")?.toString() ?: "") + (j.optJSONArray("checks")?.toString() ?: "")
         if (s == sig) return; sig = s
-        // 🕒 My Schedule: progress, what's next, and the next three to tick.
-        val arr = j.optJSONArray("schedule")
-        val items = if (arr == null) emptyList() else (0 until arr.length()).map { arr.getJSONObject(it) }
-        val track = items.filter { !it.optBoolean("fixed") }; val done = track.count { it.optBoolean("done") }
-        head.text = "$done/${track.size}"
-        val pct = if (track.isEmpty()) 0f else done.toFloat() / track.size
-        bar.post { barFill.layoutParams = FrameLayout.LayoutParams((bar.width * pct).toInt(), d(8)); barFill.requestLayout() }
-        val nx = items.firstOrNull { it.optBoolean("next") }
-        nextLine.text = nx?.let { "Next: ${it.optString("time")} — ${it.optString("label")}" } ?: if (track.isNotEmpty() && done == track.size) "Schedule complete 🎉" else ""
-        sched.removeAllViews()
-        val ni = items.indexOfFirst { it.optBoolean("next") }.coerceAtLeast(0)
-        val upcoming = items.drop(ni).filter { !it.optBoolean("fixed") && !it.optBoolean("done") }.take(3)
-        upcoming.forEach { o ->
-            val row = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(d(6), d(6), d(6), d(6)) }
-            row.addView(RunUi.text(act, o.optString("time"), RunUi.MUTED, 12f, true), LinearLayout.LayoutParams(d(68), WRAP_CONTENT))
-            row.addView(LinearLayout(act).apply { orientation = LinearLayout.VERTICAL
-                addView(RunUi.text(act, o.optString("label"), Color.WHITE, 14f, true))
-                o.optString("detail").takeIf { it.isNotBlank() }?.let { addView(RunUi.text(act, it, RunUi.DIM, 11f)) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            var st = o.optString("state"); val id = o.optString("id")
-            val b = dot(st, o.optBoolean("partial"))
-            b.setOnClickListener { st = when (st) { "green" -> "red"; "red" -> ""; else -> "green" }; paintDot(b, st, false); js("ccNative.scheduleTap(${JSONObject.quote(id)})") }
-            row.addView(b, LinearLayout.LayoutParams(d(30), d(30)).apply { marginStart = d(8) })
-            sched.addView(row)
-        }
         // 🎯 Today's Focus: the six lines with their boxes (type them in Life → Daily).
         focus.removeAllViews()
         val f = j.optJSONArray("items")
         if (f != null) {
             val list = (0 until f.length()).map { f.getJSONObject(it) }
             val greens = list.count { it.optString("state") == "green" }
-            focus.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, d(14), 0, d(2))
+            focus.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(0, 0, 0, d(2))
                 addView(RunUi.text(act, "🎯 Today's Focus", Color.WHITE, 16f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                 addView(RunUi.text(act, "$greens/${list.size}", RunUi.MUTED, 13f, true)) })
             val filled = list.filter { it.optString("text").isNotBlank() }

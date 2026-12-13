@@ -113,7 +113,7 @@ Read this before you change anything. These are the owner's standing decisions.
 - 22: System health shows one 🕒 Automatic updates line (missed/late jobs) instead of separate lines for daily summaries, AI review, weather and update checks (hourly jobs and the nightly backup keep their own lines).
 - Dec 12 2026 (owner): Nutrition's "🧠 Ask Coach about today's food" row removed; Coach AI on Today (pick Nutrition) covers it.
 - Dec 13 2026 (owner): the ☀️ Morning Report notification is gone too (`morningLater` cancels its work, its Settings switch/time and Automatic updates entry removed).
-- Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu). 21: owner decided Dec 13 2026 to KEEP My Schedule on Today's Life card (a quick look).
+- Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu). 21: done later on Dec 13 2026 after all — owner (seeing the card): on Today's Life card "only keep the things under Today's Focus": TodayLife now shows Today's Focus, Today's checks and the Open Life link; My Schedule stays in Life → Daily.
 
 ## Duplicates audit round 2 (Dec 13 2026, owner approved all but 9; list in audits/2026-12-13-round2.md)
 - 1–2: MorningReport.kt and EveningReport.kt deleted (no notification, no watch card left to feed); DayReviewAi is now only the 11:50 PM job for Weekly Run Notes (`Work` class kept for booked jobs; `Reminders.MorningWork` kept too). The watch summary no longer has `morning`.
