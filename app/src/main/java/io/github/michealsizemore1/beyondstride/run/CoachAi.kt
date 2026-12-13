@@ -89,10 +89,17 @@ object CoachAi {
      * Everything the watch recorded for a run (if BeyondStride recorded it): decoupling, execution score, max HR / power,
      * cadence, stride, normalized power, stress, HR zone minutes, weather and (optionally) mile splits.
      */
+    private val windNow = java.util.concurrent.atomic.AtomicInteger(0)
     fun watchMetrics(ctx: Context, a: JSONObject, splits: Boolean = false): String? {
         val start = S.idOf(a).toLongOrNull() ?: return null
-        val run = PhoneRuns.file(ctx, start).takeIf { it.exists() }?.let { PhoneRuns.read(it) } ?: return null
+        var run = PhoneRuns.file(ctx, start).takeIf { it.exists() }?.let { PhoneRuns.read(it) } ?: return null
+        // 🌬️ A recent GPS run without its wind along the route yet: work it out now (background thread; a few per question).
+        val gps = (run.optJSONArray("track")?.length() ?: 0) > 10
+        if (gps && run.optJSONObject("weather")?.let { it.has("windMph") && !it.has("windRun") } == true
+            && System.currentTimeMillis() - start < 21 * 86_400_000L && windNow.incrementAndGet() <= 6)
+            try { RunWeather.addWind(ctx, start); PhoneRuns.read(ctx, start)?.let { run = it } } catch (e: Exception) { }
         val out = ArrayList<String>()
+        out += if (gps) "GPS route recorded (${run.optJSONArray("track")?.length()} points)" else "no GPS route (Stryd/indoor only: running direction unknown)"
         io.github.michealsizemore1.beyondstride.Decoupling.of(run)?.let { d -> d.main?.let { m -> out += "decoupling ${f1(m)}% (${if (io.github.michealsizemore1.beyondstride.Decoupling.isQuality(run)) "quality run: reference only, don't grade it" else "easy run: goal 5% or under"})" + (d.pwHr?.let { " (power:HR ${f1(it)}%" } ?: " (") + (d.paHr?.let { " pace:HR ${f1(it)}%" } ?: "") + ", HR ${d.hr1}→${d.hr2}, ${d.minutes} min" + (if (!d.steady) ", uneven effort" else "") + ")" } }
         ExecScores.forRun(ctx, start)?.let { out += "execution score ${it.score}/100 (${it.label})" }
         run.optInt("maxHr").takeIf { it > 0 }?.let { out += "max HR $it" }
@@ -330,6 +337,7 @@ ${context(ctx, question)}${appMatches(ctx, question)}"""
     fun clearImages(ctx: Context) = try { imageDir(ctx).listFiles()?.forEach { it.delete() } } catch (e: Exception) { }
 
     fun ask(ctx: Context, question: String, hidden: String? = null, image: String? = null): String {
+        windNow.set(0)
         val chat = chat(ctx)
         val msgs = JSONArray(); val from = Math.max(0, chat.length() - 12)
         // Photos are re-sent for the last two questions (so follow-ups can still see them); older ones become a note.
