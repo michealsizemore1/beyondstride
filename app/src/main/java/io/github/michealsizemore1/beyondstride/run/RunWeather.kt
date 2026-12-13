@@ -187,40 +187,101 @@ object RunWeather {
             "into it ${r.optInt("pctHead")}% of the time, with it ${r.optInt("pctTail")}%, across ${r.optInt("pctCross")}%" + (if (r.optInt("pctCalm") > 0) ", calm ${r.optInt("pctCalm")}%" else "") + per
     }
 
-    /** Adds windRun to a run that has weather but no wind-along-the-route yet (older runs). Call off the main thread. */
+    private fun needsWind(run: JSONObject, w: JSONObject) = !w.has("windRun") && (run.optJSONArray("track")?.length() ?: 0) > 10
+    /** True if a run with weather is still missing wind along the route (GPS runs) or rain/snow (any run). */
+    fun needsExtras(run: JSONObject) = run.optJSONObject("weather")?.let { needsWind(run, it) || !it.has("sky") } == true
+
+    /** Adds windRun (GPS runs) and sky (rain/snow during and before the run) to a run that has weather but not these yet (older runs). Call off the main thread. */
     fun addWind(ctx: Context, start: Long): Boolean {
         val run = PhoneRuns.read(ctx, start) ?: return false
         val w = run.optJSONObject("weather") ?: return false
-        if (w.has("windRun") || (run.optJSONArray("track")?.length() ?: 0) <= 10) return false
+        val wantWind = needsWind(run, w); val wantSky = !w.has("sky")
+        if (!wantWind && !wantSky) return false
         val mid = start + run.optLong("elapsedSeconds", run.optLong("movingSeconds")) * 500
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
         val lat = w.optDouble("lat", Double.NaN).takeIf { !it.isNaN() } ?: place(ctx, run)[0]
         val lon = w.optDouble("lon", Double.NaN).takeIf { !it.isNaN() } ?: place(ctx, run)[1]
         val ll = String.format(Locale.US, "latitude=%.4f&longitude=%.4f", lat, lon)
         val base = if ((System.currentTimeMillis() - mid) / 86_400_000L > 80) "https://archive-api.open-meteo.com/v1/archive" else "https://api.open-meteo.com/v1/forecast"
-        val fn = try { hourlyWind(get("$base?$ll&hourly=wind_speed_10m,wind_direction_10m&wind_speed_unit=mph&timezone=GMT&start_date=${day.format(Date(mid - 86_400_000L))}&end_date=${day.format(Date(mid + 86_400_000L))}")) } catch (e: Exception) { null }
-        val wr = (if (fn != null) windRun(run, fn, true) else null)
-            ?: w.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && w.has("windDir") }?.let { sp -> windRun(run, { sp to w.optDouble("windDir") }, false) }
-            ?: JSONObject().put("v", 1).put("none", true)   // no route usable: don't try again
-        w.put("windRun", wr); PhoneRuns.save(ctx, run)
-        return !wr.has("none")
+        val o = try { get("$base?$ll&hourly=wind_speed_10m,wind_direction_10m,$SKY&wind_speed_unit=mph&timezone=GMT&start_date=${day.format(Date(mid - 86_400_000L))}&end_date=${day.format(Date(mid + 86_400_000L))}") } catch (e: Exception) { null }
+        if (o == null && wantSky) throw RuntimeException("rain/snow lookup failed")   // try again later
+        if (wantWind) {
+            val fn = o?.let { hourlyWind(it) }
+            val wr = (if (fn != null) windRun(run, fn, true) else null)
+                ?: w.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && w.has("windDir") }?.let { sp -> windRun(run, { sp to w.optDouble("windDir") }, false) }
+                ?: JSONObject().put("v", 1).put("none", true)   // no route usable: don't try again
+            w.put("windRun", wr)
+        }
+        if (wantSky) w.put("sky", o?.let { skyRun(it, start, runEnd(run, start)) } ?: JSONObject().put("v", 1).put("none", true))
+        PhoneRuns.save(ctx, run)
+        return true
+    }
+
+    // 🌨️ Rain / snow (owner's request, Dec 13 2026). Open-Meteo hourly values are the total for the hour ENDING at the time shown.
+    private const val SKY = "precipitation,rain,snowfall,weather_code,snow_depth"
+    private fun runEnd(run: JSONObject, start: Long) = start + maxOf(run.optLong("elapsedSeconds"), run.optLong("movingSeconds"), 60L) * 1000L
+
+    /** What fell during the run and in the 12 hours before, the worst conditions and snow on the ground. Metric from the API, saved in inches. */
+    fun skyRun(o: JSONObject, start: Long, end: Long): JSONObject? {
+        val h = o.optJSONObject("hourly") ?: return null
+        val times = h.optJSONArray("time") ?: return null
+        val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
+        fun v(k: String, i: Int) = h.optJSONArray(k)?.takeIf { !it.isNull(i) }?.optDouble(i)?.takeIf { !it.isNaN() }
+        var snow = 0.0; var pr = 0.0; var prB = 0.0; var snowB = 0.0; var hours = 0
+        var worst = -1; var depth: Double? = null; var depthD = Long.MAX_VALUE
+        for (i in 0 until times.length()) {
+            val t = try { fmt.parse(times.getString(i))!!.time } catch (e: Exception) { continue }
+            val hs = t - 3600_000L   // this value covers (t-1h, t]
+            if (t > start && hs < end) {   // overlaps the run
+                hours++
+                pr += v("precipitation", i) ?: 0.0; snow += v("snowfall", i) ?: 0.0
+                v("weather_code", i)?.toInt()?.let { if (rank(it) > rank(worst)) worst = it }
+            } else if (t <= start && t > start - 12 * 3600_000L) { prB += v("precipitation", i) ?: 0.0; snowB += v("snowfall", i) ?: 0.0 }
+            v("snow_depth", i)?.let { val d = Math.abs(t - start); if (d < depthD) { depthD = d; depth = it } }
+        }
+        if (hours == 0) return null
+        fun inch(mm: Double) = Math.round(mm / 25.4 * 100) / 100.0
+        return JSONObject().put("v", 1).put("code", worst).put("label", label(worst))
+            // precipitation (mm) = rain + showers + snow's water; Open-Meteo makes snowfall (cm) at 0.7 cm per mm of water.
+            .put("rainIn", inch((pr - snow / 0.7).coerceAtLeast(0.0))).put("snowIn", inch(snow * 10))
+            .put("rainBeforeIn", inch((prB - snowB / 0.7).coerceAtLeast(0.0))).put("snowBeforeIn", inch(snowB * 10))
+            .apply { depth?.let { put("snowDepthIn", Math.round(it * 39.37 * 10) / 10.0) } }   // metres
+    }
+
+    /** How bad a WMO weather code is for running (higher = worse). */
+    private fun rank(c: Int) = when (c) { in 95..99 -> 9; 75, 86 -> 8; 65, 67, 82 -> 7; 73, 85 -> 6; 63, 81, 66, 57 -> 5; 71, 77 -> 4; 61, 80, 56 -> 3; in 51..55 -> 2; 45, 48 -> 1; in 0..3 -> 0; else -> -1 }
+    fun label(c: Int) = when (c) { 0 -> "clear"; 1 -> "mostly clear"; 2 -> "partly cloudy"; 3 -> "overcast"; 45, 48 -> "fog" + (if (c == 48) " with rime ice" else "")
+        51 -> "light drizzle"; 53 -> "drizzle"; 55 -> "heavy drizzle"; 56, 57 -> "freezing drizzle"; 61 -> "light rain"; 63 -> "rain"; 65 -> "heavy rain"; 66, 67 -> "freezing rain"
+        71 -> "light snow"; 73 -> "snow"; 75 -> "heavy snow"; 77 -> "snow grains"; 80 -> "light rain showers"; 81 -> "rain showers"; 82 -> "heavy rain showers"
+        85 -> "light snow showers"; 86 -> "heavy snow showers"; 95 -> "thunderstorm"; 96, 99 -> "thunderstorm with hail"; else -> "unknown" }
+
+    /** One line for Coach AI about rain/snow during the run, what fell before it (wet/snowy ground) and snow on the ground. */
+    fun skyLine(w: JSONObject): String? {
+        val s = w.optJSONObject("sky")?.takeIf { !it.has("none") } ?: return null
+        val parts = ArrayList<String>()
+        val falling = listOfNotNull(s.optDouble("rainIn").takeIf { it >= 0.01 }?.let { "$it in rain" }, s.optDouble("snowIn").takeIf { it >= 0.05 }?.let { "$it in snow" })
+        parts += "conditions during the run: ${s.optString("label")}" + (if (falling.isNotEmpty()) " (" + falling.joinToString(", ") + " fell during the run)" else if (s.optInt("code") >= 51) " (very light)" else ", nothing falling")
+        val before = listOfNotNull(s.optDouble("rainBeforeIn").takeIf { it >= 0.02 }?.let { "$it in rain" }, s.optDouble("snowBeforeIn").takeIf { it >= 0.1 }?.let { "$it in snow" })
+        if (before.isNotEmpty()) parts += "in the 12 hours before: " + before.joinToString(", ") + " (ground likely wet/slick)"
+        s.optDouble("snowDepthIn", 0.0).takeIf { it >= 0.5 }?.let { parts += "about $it in of snow on the ground" }
+        return parts.joinToString("; ") + " [weather-model estimate for the run's place and time, not a measurement]"
     }
 
     /** Fills in wind along the route for older runs, a few at a time (hourly job; newest first; stops after 25 a day). */
     fun backfillWind(ctx: Context) {
         val pr = ctx.getSharedPreferences("runweather", 0); val today = java.time.LocalDate.now().toString()
-        if (pr.getString("windDone", "") == "all") return
+        if (pr.getString("extrasDone", "") == "all") return
         var n = if (pr.getString("windDay", "") == today) pr.getInt("windN", 0) else 0
         var left = false
         for (f in PhoneRuns.list(ctx).sortedByDescending { it.name }) {
             val run = PhoneRuns.read(f) ?: continue
             val w = run.optJSONObject("weather") ?: continue
-            if (w.has("windRun") || (run.optJSONArray("track")?.length() ?: 0) <= 10) continue
+            if (!needsExtras(run)) continue
             if (n >= 25) { left = true; break }
             try { addWind(ctx, run.optLong("start")) } catch (e: Exception) { left = true; break }
             n++
         }
-        pr.edit().putString("windDay", today).putInt("windN", n).putString("windDone", if (left) "" else "all").apply()
+        pr.edit().putString("windDay", today).putInt("windN", n).putString("extrasDone", if (left) "" else "all").apply()
     }
 
     /** Looks up and saves the weather into the run file. Call off the main thread. True if it worked. */
@@ -270,6 +331,7 @@ object RunWeather {
         if (!w.has("tempF") && !w.has("aqi")) { if (run.has("elevGain")) PhoneRuns.save(ctx, run); return false }
         w.put("lat", lat).put("lon", lon)
         PhoneRuns.save(ctx, run.put("weather", w))
+        try { addWind(ctx, start) } catch (e: Exception) { }   // 🌨️ rain/snow (separate request)
         return true
     }
 }

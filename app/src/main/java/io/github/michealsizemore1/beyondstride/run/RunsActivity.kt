@@ -331,6 +331,25 @@ open class RunsActivity : Activity() {
                 }
                 setOnClickListener { startActivity(Intent(ctx, ReadinessActivity::class.java)) }
             })
+            // ⚖️ Wake-up weight (owner's request, Dec 13 2026): the morning weigh-in (scale via Health Connect or typed on Nutrition),
+            // change since the last weigh-in and the 7-day average.
+            try {
+                val wts = (0..7).map { i -> NutriDay.day(ctx, java.time.LocalDate.now().minusDays(i.toLong()).toString())?.weight ?: 0.0 }
+                fun f1(d: Double) = String.format(java.util.Locale.US, "%.1f", d)
+                addView(divider())
+                val w0 = wts[0]
+                addView(LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL
+                    if (w0 > 70) {
+                        addView(RunUi.text(ctx, "⚖️ ${f1(w0)} lb wake-up weight", Color.WHITE, 15f, true))
+                        val prev = wts.drop(1).firstOrNull { it > 70 }
+                        val avg = wts.drop(1).filter { it > 70 }.takeIf { it.size >= 2 }?.average()
+                        listOfNotNull(prev?.let { val d = w0 - it; (if (d >= 0.05) "+" else if (d <= -0.05) "−" else "±") + f1(Math.abs(d)) + " lb since last weigh-in" },
+                            avg?.let { "7-day average ${f1(it)} lb" }).joinToString(" · ").takeIf { it.isNotEmpty() }
+                            ?.let { addView(RunUi.text(ctx, it, RunUi.MUTED, 12f)) }
+                    } else addView(RunUi.text(ctx, "⚖️ No wake-up weight yet — step on the scale or add it ▸", RunUi.MUTED, 13f))
+                    setOnClickListener { startActivity(Intent(ctx, NutritionActivity::class.java)) }
+                })
+            } catch (e: Exception) { }
             // 😴 Last night: time asleep, BeyondStride's Sleep Score, stages and bed / wake times.
             val todayKey = R.today()
             io.github.michealsizemore1.beyondstride.ReadinessSync.nights(ctx).lastOrNull { it.day == todayKey && it.minutes > 0 }?.let { n ->
