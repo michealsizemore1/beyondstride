@@ -111,9 +111,7 @@ class NutritionActivity : Activity() {
         col.addView(RunUi.section(this, if (NutriDay.isToday()) "TODAY" else vd.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", Locale.US)).uppercase()))
         col.addView(RunUi.card(this).apply { NutritionUi.today(this@NutritionActivity, this, withMicros = false, big = true, chips = false) { render() } })
         tp.mark("Today calories macros fluids a")
-        // 🧠 Ask Coach about today's food (Coach AI with Nutrition picked).
-        if (NutriDay.isToday()) col.addView(RunUi.compactRow(this, "🧠", "Ask Coach about today's food", "Coach AI with your nutrition picked", 0xFF2A2140.toInt()) {
-            startActivity(android.content.Intent(this, CoachActivity::class.java).putExtra("scope", "food")) })
+        // (🧠 "Ask Coach about today's food" removed Dec 12 2026, owner's request: Coach AI on Today covers it.)
 
         tp.mark("Ask Coach about todays food Co")
         // Macros & Micronutrients: food quality, macro ratio, micronutrient quality and tiles.
