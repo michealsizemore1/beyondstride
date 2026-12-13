@@ -175,6 +175,18 @@ class RunDetailActivity : Activity() {
         // Stryd metrics (from your Stryd account).
         // Stryd's own metrics: only shown when a run actually has them (needs Stryd offline sync).
         val s = run.optJSONObject("stryd")
+        // 📡 Connection details go in the same section (Dec 13 2026, audit round 2: was a second "STRYD CONNECTION" section).
+        val fb = run.optInt("gpsFallbackSeconds")
+        val log = run.optJSONArray("strydLog")
+        fun strydConn(card: LinearLayout) {
+            if (fb > 0) card.addView(RunUi.text(ctx, "GPS stood in for Stryd for ${RunMath.clock(fb)} of this run.", 0xFFF2C94C.toInt(), 13f, true).apply { setPadding(0, dp(6), 0, 0) })
+            log?.let { l -> card.addView(RunUi.text(ctx, "Connection log:\n" + (0 until l.length()).joinToString("\n") { l.optString(it) }, RunUi.MUTED, 11f)
+                .apply { setPadding(0, dp(6), 0, 0) }) }
+        }
+        if (s == null && (fb > 0 || log != null)) {
+            col.addView(RunUi.section(this, "STRYD"))
+            col.addView(RunUi.card(this).apply { strydConn(this) })
+        }
         if (s != null) {
             col.addView(RunUi.section(this, "STRYD"))
             fun d(k: String) = s.optDouble(k).takeIf { !it.isNaN() }
@@ -193,6 +205,7 @@ class RunDetailActivity : Activity() {
                     d("temp")?.let { Triple("${Math.round(it * 9 / 5 + 32)}°", "temp °F", Color.WHITE) },
                     d("humidity")?.let { Triple("${it.toInt()}%", "humidity", Color.WHITE) },
                 )))
+                strydConn(this)
             })
         }
 
@@ -285,7 +298,10 @@ class RunDetailActivity : Activity() {
 
         // Laps (lap button / workout steps).
         val laps = run.optJSONArray("laps")
-        if (laps != null && laps.length() > 0) {
+        // Hidden when they're just the watch's automatic mile laps (the same as MILE SPLITS above) — Dec 13 2026, audit round 2.
+        val autoMiles = laps != null && mileSplits.isNotEmpty() && (0 until laps.length()).all { i -> val l = laps.optJSONObject(i)
+            l != null && l.optString("name").isBlank() && (i == laps.length() - 1 || Math.abs(l.optDouble("m") - RunMath.METERS_PER_MILE) < RunMath.METERS_PER_MILE * 0.03) }
+        if (laps != null && laps.length() > 0 && !autoMiles) {
             col.addView(RunUi.section(this, "LAPS"))
             col.addView(RunUi.card(this).apply {
                 fun row(cells: List<String>, color: Int, bold: Boolean) = LinearLayout(ctx).apply {
@@ -339,18 +355,6 @@ class RunDetailActivity : Activity() {
             col.addView(RunUi.section(this, "LIVETRACK TEXTS"))
             col.addView(RunUi.card(this).apply { addView(RunUi.text(ctx, (0 until l.length()).joinToString("\n") { l.optString(it) }, RunUi.MUTED, 12f)) })
         }
-        // Stryd connection details (for troubleshooting).
-        val fb = run.optInt("gpsFallbackSeconds")
-        val log = run.optJSONArray("strydLog")
-        if (fb > 0 || log != null) {
-            col.addView(RunUi.section(this, "STRYD CONNECTION"))
-            col.addView(RunUi.card(this).apply {
-                if (fb > 0) addView(RunUi.text(ctx, "GPS stood in for Stryd for ${RunMath.clock(fb)} of this run.", 0xFFF2C94C.toInt(), 13f, true))
-                log?.let { l -> addView(RunUi.text(ctx, (0 until l.length()).joinToString("\n") { l.optString(it) }, RunUi.MUTED, 11f)
-                    .apply { setPadding(0, dp(6), 0, 0) }) }
-            })
-        }
-
         // ✂️ Trim: for when the watch kept recording after the run.
         run.optJSONObject("trimmed")?.let { t ->
             col.addView(RunUi.text(ctx, "✂️ Trimmed at ${RunMath.clock(t.optInt("cut"))} · was ${RunMath.miles(t.optDouble("origDistance"))} mi in ${RunMath.clock(t.optInt("origElapsed"))}", RunUi.MUTED, 12f).apply {

@@ -429,7 +429,7 @@ class RunSettingsActivity : Activity() {
         row("✨", "AI food search", if (AiFood.hasKey(ctx)) "Key saved · AI search and label photos on" else "Add your Anthropic key") { page = "ai"; render() }
         row("⇪", "Backup", Backup.lastAt(ctx).takeIf { it > 0 }?.let { "Last: " + java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) +
             (if (Backup.auto(ctx) && Backup.uri(ctx) != null) " · auto" else "") } ?: "Not set up") { page = "backup"; render() }
-        row("🧰", "Tools", "Search everything · Ask AI about everything · files · full view") {
+        row("🧰", "Tools", "Search everything · saved AI answers · files · full view") {
             startActivity(Intent(ctx, LifeActivity::class.java).putExtra("tools", true).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         row("🩺", "System health", SysHealth.problems(ctx).let { b -> if (b.isEmpty()) "Everything working · last sync, backups, background jobs" else "${b.size} need a look: " + b.joinToString(", ") { it.name } }) {
             startActivity(Intent(ctx, SystemHealthActivity::class.java)) }
@@ -500,18 +500,7 @@ class RunSettingsActivity : Activity() {
                 }.setNegativeButton("Cancel", null).show()
             }.apply { layoutParams = lp() })
         })
-        // Command Center Daily / Weekly Review (read-only summary).
-        col.addView(RunUi.text(this, "📝 Command Center Daily & Weekly Review", Color.WHITE, 15f, true).apply { setPadding(0, dp(14), 0, 0) })
-        col.addView(RunUi.card(this).apply {
-            addView(RunUi.text(ctx, "Each day's runs, training plan, sleep / HRV / readiness and nutrition are posted as a short summary that the Command Center's " +
-                "AI Fill Day Review and AI Fill Review read. One way only — nothing comes back into BeyondStride.", RunUi.MUTED, 12f))
-            if (CloudCopy.ready(ctx)) addView(RunUi.button(ctx, "Link the Command Center review", RunUi.CARD, Color.WHITE) {
-                Thread { try { DailySummary.publish(applicationContext, force = true) } catch (e: Exception) { } }.start()
-                val url = android.net.Uri.parse(RunSettings.ccUrl(ctx).substringBefore("#") + "#app=bs" + NutritionSync.linkPart(ctx))
-                try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (e: Exception) { Toast.makeText(ctx, "Couldn't open the Command Center", Toast.LENGTH_LONG).show() }
-            }.apply { layoutParams = lp(10) })
-            addView(RunUi.text(ctx, "Tap once: the Command Center opens in your browser and remembers the link (if it was linked before, it already works).", RunUi.DIM, 11f).apply { setPadding(0, dp(6), 0, 0) })
-        })
+        // (📝 "Command Center Daily & Weekly Review" link removed Dec 13 2026, audit round 2: the website stopped reading BeyondStride data Nov 21.)
         // Smart scale (Health Connect).
         col.addView(RunUi.text(this, "⚖ Weight from your scale (Health Connect)", Color.WHITE, 15f, true).apply { setPadding(0, dp(14), 0, 0) })
         col.addView(RunUi.card(this).apply {

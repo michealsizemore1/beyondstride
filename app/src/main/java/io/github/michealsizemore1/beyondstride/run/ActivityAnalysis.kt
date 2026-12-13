@@ -62,12 +62,6 @@ class ActivityAnalysis(private val act: Activity, private val open: MutableSet<S
     }
     private fun chart(box: LinearLayout, h: Int, setup: ActChart.() -> Unit) = box.addView(ActChart(act).apply(setup), LinearLayout.LayoutParams(MATCH_PARENT, dp(h)).apply { topMargin = dp(6) })
 
-    /** 📈 Charts: 12-week streak, 26-week volume and daily miles (collapsible). */
-    fun charts(col: LinearLayout, all: List<JSONObject>) {
-        if (!toggle(col, "charts", "📈 Charts  (26 weeks · 60 days)")) return
-        volume(col, all); dailyMiles(col, all)
-    }
-
     // ── 🏁 Estimated Race Times ──
     fun racePredictor(col: LinearLayout, all: List<JSONObject>) {
         var best: JSONObject? = null; var bestP = 0
@@ -92,57 +86,8 @@ class ActivityAnalysis(private val act: Activity, private val open: MutableSet<S
         box.addView(txt("The top number is the same flat Riegel projection stretched out to ultra distance — Riegel is only validated up to about marathon length, so by itself it tends to run optimistic at 50K and beyond. \"Adjusted\" layers on two corrections: a distance-based fatigue/fueling allowance (+8% at 50K, +15% at 50mi, +22% at 100K, +30% at 100mi — rough estimates from aggregate ultrarunning race data, not a validated constant), and a terrain cost from the Minetti running-economy equation, applied to this distance’s average grade assuming your 5,000 ft of climbing is spread over half the distance and mirrored on the way down. Both numbers are ballparks, not predictions.", RunUi.DIM, 11f).apply { setPadding(0, dp(6), 0, 0) })
     }
 
-    // ── 📊 26-Week Volume (Miles / Power) ──
-    fun volume(col: LinearLayout, all: List<JSONObject>) {
-        val power = "volPower" in open
-        val thisMon = monday(today); val N = 26
-        val mi = DoubleArray(N); val ps = DoubleArray(N); val pc = IntArray(N); val cnt = IntArray(N)
-        all.forEach { a -> val d = date(a) ?: return@forEach; val slot = N - 1 - (ChronoUnit.DAYS.between(monday(d), thisMon) / 7).toInt()
-            if (slot in 0 until N) { cnt[slot]++; mi[slot] += S.num(a, "distance"); val p = S.num(a, "power"); if (p > 0) { ps[slot] += p; pc[slot]++ } } }
-        // Weeks in a row with an activity (was the 12-week streak chart).
-        var streak = 0; for (i in N - 1 downTo 0) { if (cnt[i] > 0) streak++ else break }
-        val vals = if (power) (0 until N).map { if (pc[it] > 0) Math.round(ps[it] / pc[it]).toDouble() else 0.0 } else mi.toList()
-        val box = card(col)
-        box.addView(LinearLayout(act).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(LinearLayout(act).apply { orientation = LinearLayout.VERTICAL
-                addView(txt("📊 26-Week Volume", Color.WHITE, 14f, true))
-                if (streak > 0) addView(txt("🔥 $streak-week streak", ORANGE, 12f, true)) }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            listOf("Miles" to false, "Power" to true).forEach { (l, pw) -> addView(txt(l, if (pw == power) Color.BLACK else Color.WHITE, 12f, true).apply {
-                background = RunUi.rounded(if (pw == power) ORANGE else 0xFF26302C.toInt(), dp(6).toFloat()); setPadding(dp(10), dp(4), dp(10), dp(4))
-                layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = dp(4) }
-                setOnClickListener { if (pw) open.add("volPower") else open.remove("volPower"); redraw() } }) }
-        })
-        if (all.isEmpty()) { box.addView(txt("No activities yet", RunUi.DIM, 12f)); return }
-        chart(box, 130) {
-            values = vals; colors = (0 until N).map { if (it == N - 1) ORANGE else if (vals[it] > 0) 0xFFF0A050.toInt() else 0xFF3A3F3D.toInt() }
-            labels = (0 until N).map { val m = thisMon.minusWeeks((N - 1 - it).toLong()); "${m.monthValue}/${m.dayOfMonth}" }
-            showLabel = { (N - 1 - it) % 4 == 0 }
-            barText = { i -> if (vals[i] > 0 && (i % 2 == 1 || i == N - 1)) (if (power) n(vals[i]) else f1(vals[i])) else null }
-            tip = { i -> labels[i] + ": " + (if (power) "${n(vals[i])} W" else "${f1(vals[i])} mi") }
-        }
-    }
+    // (📈 Charts — 26-week volume, streak and daily miles — removed Dec 13 2026, audit round 2: Mileage tables cover them.)
 
-    // ── Daily Miles (last 60 days) ──
-    fun dailyMiles(col: LinearLayout, all: List<JSONObject>) {
-        val ex = S.exMiles(act)
-        val byDay = HashMap<String, Double>(); all.forEach { a -> byDay[S.str(a, "date")] = (byDay[S.str(a, "date")] ?: 0.0) + S.num(a, "distance") }
-        val days = (59 downTo 0).map { today.minusDays(it.toLong()) }
-        val vals = days.map { d -> (byDay[d.toString()] ?: 0.0).takeIf { it > 0 } ?: ex[d.toString()] ?: 0.0 }
-        val box = card(col)
-        box.addView(txt("🏃 Daily Miles", Color.WHITE, 14f, true))
-        val with = vals.filter { it > 0 }
-        if (with.isEmpty()) { box.addView(txt("No mileage logged in the last 60 days. Log a run on the Activities tab to see it here.", RunUi.MUTED, 12f)); return }
-        chart(box, 120) {
-            values = vals; color = 0xBF27AE60.toInt(); yMin = 0.0; yMax = (vals.maxOrNull() ?: 0.0) + 0.5
-            labels = days.map { "${it.monthValue}/${it.dayOfMonth}" }; showLabel = { it % 10 == 0 || it == 59 }
-            tip = { i -> labels[i] + ": " + f1(vals[i]) + " mi" }
-        }
-        val tot = with.sum()
-        box.addView(txt("60-day total: ${f1(tot)} mi  •  Avg run day: ${f1(tot / with.size)} mi  (${with.size} run days)", RunUi.MUTED, 11f).apply { gravity = Gravity.CENTER })
-    }
-
-    // ── ❤️🌡️ Cardiovascular Drift ──
     private fun zones(): List<Triple<String, Pair<Int, Int>, Int>> {
         val st = S.settings(act); val max = st.optDouble("maxHr", 0.0).takeIf { it > 0 } ?: 174.0; val rest = st.optDouble("restHr", 0.0).takeIf { it > 0 } ?: 55.0
         val b = listOf(0.5, 0.6, 0.7, 0.8, 0.9).map { Math.round(rest + Math.max(1.0, max - rest) * it).toInt() }

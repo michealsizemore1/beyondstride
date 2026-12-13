@@ -121,12 +121,16 @@ class NutritionActivity : Activity() {
         }
 
         tp.mark("Macros & Micronutrients food q")
+        // ⛽ FUELING (Dec 13 2026, audit round 2): the pre-run meal ideas and long-run fueling share one section.
+        val lrFuel = if (NutriDay.isToday()) try { Insights.longRun(this) } catch (e: Exception) { null } else null
+        val hasIdeas = t?.prerun?.takeIf { it.isNotEmpty() && NutriDay.isToday() }?.let { try { (org.json.JSONObject(it).optJSONArray("sets")?.length() ?: 0) > 0 } catch (e: Exception) { false } } == true
+        if (hasIdeas || lrFuel != null) col.addView(RunUi.section(this, "FUELING"))
         // 🍽️ Pre-Run Meal Ideas — the day before a hard workout, from your Healthy 7+ foods (🔀 Shuffle for others). Tap a food to log it.
         t?.prerun?.takeIf { it.isNotEmpty() && NutriDay.isToday() }?.let { pj -> try {
             val o = org.json.JSONObject(pj); val sets = o.optJSONArray("sets")
             if (sets != null && sets.length() > 0) col.addView(RunUi.card(this).apply {
                 background = RunUi.rounded(0xFF1E2A4A.toInt(), dp(14).toFloat())
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) }
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4) }
                 addView(LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                     addView(RunUi.text(ctx, o.optString("title"), 0xFFBFDBFE.toInt(), 15f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                     addView(RunUi.text(ctx, "🔀 Shuffle", Color.WHITE, 12f, true).apply { background = RunUi.rounded(0xFF1E3A8A.toInt(), dp(7).toFloat()); setPadding(dp(10), dp(5), dp(10), dp(5))
@@ -149,9 +153,9 @@ class NutritionActivity : Activity() {
 
         tp.mark("Pre-Run Meal Ideas  the day be")
         // 🏃 Long-run fueling (today's or tomorrow's long run).
-        if (NutriDay.isToday()) Insights.longRun(this)?.let { lr ->
-            col.addView(RunUi.section(this, "LONG-RUN FUELING"))
+        lrFuel?.let { lr ->
             col.addView(RunUi.card(this).apply {
+                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(if (hasIdeas) 8 else 4) }
                 addView(RunUi.text(ctx, "🏃 " + lr.title, 0xFFF2C94C.toInt(), 15f, true))
                 lr.lines.forEach { addView(RunUi.text(ctx, "• $it", Color.WHITE, 13f).apply { setPadding(0, dp(4), 0, 0) }) }
                 addView(RunUi.text(ctx, "General sports-nutrition guidance (ACSM) scaled to your weight, pace and sweat rate — adjust to what your stomach tolerates.", RunUi.DIM, 11f).apply { setPadding(0, dp(6), 0, 0) })

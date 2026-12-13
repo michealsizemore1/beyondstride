@@ -215,7 +215,7 @@ class RunReceiverService : WearableListenerService() {
         // A morning check just came in: the morning report goes out now if the weigh-in is in, else in 15 minutes.
         if (events.any { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == io.github.michealsizemore1.beyondstride.ReadinessSync.CHECKS }) {
             try { WeightImport.takeIf { it.enabled(this) }?.sync(this) } catch (e: Exception) { }
-            Reminders.morning(this); Reminders.morningLater(this)
+            Reminders.morningLater(this)
         }
         // The watch's own step count for today (the phone keeps the higher of it and Samsung Health's).
         events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == "/steps" }.forEach { e ->

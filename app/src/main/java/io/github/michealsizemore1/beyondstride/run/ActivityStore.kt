@@ -183,7 +183,6 @@ object ActivityStore {
         }
         // Planned vs done, recovery warning, drink target / sweat rate, long-run fueling.
         try { o.put("insights", Insights.watch(ctx)) } catch (e: Exception) { }
-        try { o.put("morning", MorningReport.json(MorningReport.build(ctx))) } catch (e: Exception) { }
         // For the watch face: readiness, today's workout and targets.
         try {
             val face = JSONObject().put("date", today.toString())

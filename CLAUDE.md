@@ -112,8 +112,16 @@ Read this before you change anything. These are the owner's standing decisions.
 - 20: watch face nutrition complications (calories, protein, carbs, fat, fluids) removed.
 - 22: System health shows one 🕒 Automatic updates line (missed/late jobs) instead of separate lines for daily summaries, AI review, weather and update checks (hourly jobs and the nightly backup keep their own lines).
 - Dec 12 2026 (owner): Nutrition's "🧠 Ask Coach about today's food" row removed; Coach AI on Today (pick Nutrition) covers it.
-- Dec 13 2026 (owner): the ☀️ Morning Report notification is gone too (`Reminders.morning` no-op, `morningLater` cancels its work, its Settings switch/time and Automatic updates entry removed). `MorningReport.build` still feeds Today/the watch summary and EveningReport.
-- Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu) and 21 (removing My Schedule from Today's Life card was blocked by a safety check on Life tab changes; needs the owner to ask again).
+- Dec 13 2026 (owner): the ☀️ Morning Report notification is gone too (`morningLater` cancels its work, its Settings switch/time and Automatic updates entry removed).
+- Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu). 21: owner decided Dec 13 2026 to KEEP My Schedule on Today's Life card (a quick look).
+
+## Duplicates audit round 2 (Dec 13 2026, owner approved all but 9; list in audits/2026-12-13-round2.md)
+- 1–2: MorningReport.kt and EveningReport.kt deleted (no notification, no watch card left to feed); DayReviewAi is now only the 11:50 PM job for Weekly Run Notes (`Work` class kept for booked jobs; `Reminders.MorningWork` kept too). The watch summary no longer has `morning`.
+- 3: Settings' "Link the Command Center review" card removed (website stopped reading BeyondStride data Nov 21). 4: Settings → Tools text no longer says "Ask AI about everything".
+- 5–6: watch start screen 🔋 Body Battery and ☀️ Morning report cards removed (the Body Battery complication and `battery` data stay).
+- 7: Run detail LAPS hidden when they're just the automatic mile laps (`autoMiles`). 8: Stryd connection log folded into the STRYD section (`strydConn`).
+- 9 (Activities Run Metrics Summary) kept by the owner.
+- 10: Activities 📈 Charts (26-week volume, streak, daily miles) removed. 11: Nutrition's Pre-Run Meal Ideas and long-run fueling under one FUELING section. 12: Today's LAST RUN card removed.
 
 ## 🌬️ Wind along the route (Dec 13 2026, owner's request: more accurate Coach AI run analysis)
 - `RunWeather.windRun`: for a GPS run, the wind each minute (`hourlyWind` blends Open-Meteo's hourly 10 m wind between hours; falls back to the mid-run value) against the GPS heading → per-mile average head(+)/tail(−) wind in mph and % of moving time into / with / across the wind (calm < 3 mph), min–max wind. Saved as `weather.windRun` by `fill` for new runs; older runs are filled by `backfillWind` from the hourly System health job (25 a day, newest first; `addWind` refetches hourly wind; a run with no usable route gets `{none:true}`). `CoachAi.watchMetrics` adds `RunWeather.windLine`, says whether a GPS route was recorded, and works out a missing windRun on the spot for runs from the last 21 days (6 per question). GPS is on (and the route kept) whenever Stryd isn't the only source: GPS map track, LiveTrack, a trail, or GPS pace.

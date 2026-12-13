@@ -448,15 +448,7 @@ class RunActivity : Activity() {
             setOnClickListener { startRun() }
         })
 
-        // ☀️ Morning report from the phone (today, until noon).
-        io.github.michealsizemore1.beyondstride.NutritionStore.acts(this)?.optJSONObject("morning")?.takeIf {
-            it.optString("date") == java.time.LocalDate.now().toString() && java.time.LocalTime.now().hour < 12 }?.let { m ->
-            col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF243B2E.toInt(), 16); setPadding(dp(12), dp(8), dp(12), dp(8))
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) }
-                addView(label("☀️ Morning report ▸", Color.WHITE, 12f, true)); addView(label(m.optString("headline"), C.MUTED, 9f))
-                setOnClickListener { showMorning() } })
-        }
-        // Same as the phone's Today: 📝 My notes, 🔋 Body Battery, 🌤 weather, 🌙 evening report.
+        // Same as the phone's Today: 📝 My notes, 🌤 weather. (☀️ Morning report and 🔋 Body Battery cards removed Dec 13 2026, audit round 2.)
         todayCards(col)
         // 🧘 Meditate (the one Life feature on the watch; sessions go to the phone's Life tab).
         col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(0xFF2E2549.toInt(), 16); setPadding(dp(12), dp(8), dp(12), dp(8))
@@ -1151,20 +1143,6 @@ class RunActivity : Activity() {
                 setOnClickListener { overlay { c -> c.addView(label("📝 My notes", Color.WHITE, 16f, true)); c.addView(label(t, Color.WHITE, 10f).apply { gravity = Gravity.START; setPadding(0, dp(6), 0, 0) })
                     c.addView(label("Edit on the phone (Today → My notes)", C.MUTED, 8f).apply { setPadding(0, dp(6), 0, 0) }); backLink(c) } } }
         }
-        acts.optJSONObject("battery")?.takeIf { it.optString("date") == today }?.let { b ->
-            card(C.CARD) {
-                addView(LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-                    addView(label("🔋 ", Color.WHITE, 13f, true)); addView(label("${b.optInt("now")}", b.optInt("color", Color.WHITE), 20f, true)); addView(label("  " + b.optString("label"), b.optInt("color", Color.WHITE), 10f, true)) })
-                addView(curveBars(b, 22))
-                setOnClickListener { overlay { c -> c.addView(label("🔋 Body Battery", Color.WHITE, 16f, true))
-                    c.addView(label("${b.optInt("now")} · ${b.optString("label")}", b.optInt("color", Color.WHITE), 18f, true))
-                    c.addView(curveBars(b, 40))
-                    c.addView(label("Woke at ${b.optInt("wake")} · drained ${b.optInt("drained")} · ~${b.optInt("bed")} by bedtime", C.MUTED, 9f).apply { setPadding(0, dp(4), 0, dp(4)) })
-                    val n = b.optJSONArray("notes"); for (i in 0 until (n?.length() ?: 0)) c.addView(label(n!!.optString(i), Color.WHITE, 9f).apply { gravity = Gravity.START; setPadding(0, dp(2), 0, 0) })
-                    c.addView(label(if (b.optBoolean("watch")) "From your heart rate & steps" else "Estimated — allow heart rate & steps on the phone", C.MUTED, 8f).apply { setPadding(0, dp(6), 0, 0) })
-                    backLink(c) } }
-            }
-        }
         acts.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 6 * 3600_000L }?.let { w ->
             card(C.CARD) {
                 addView(label("${w.optString("icon")} ${w.optString("temp")}°  ${w.optString("place")}", Color.WHITE, 13f, true))
@@ -1185,35 +1163,7 @@ class RunActivity : Activity() {
         // When the phone last sent this (helps tell if the watch is getting updates).
         acts.optLong("at").takeIf { it > 0 }?.let { at -> col.addView(label("From phone " + java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date(at)), C.MUTED, 8f).apply { setPadding(0, dp(6), 0, 0) }) }
     }
-    private fun curveBars(b: org.json.JSONObject, hDp: Int): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; setPadding(0, dp(4), 0, 0)
-        val cv = b.optJSONArray("curve")
-        for (i in 0 until (cv?.length() ?: 0)) { val v = cv!!.optJSONArray(i)?.optInt(1) ?: continue
-            val c = when { v >= 76 -> 0xFF2ECC71.toInt(); v >= 51 -> 0xFF1ABC9C.toInt(); v >= 26 -> 0xFFF1C40F.toInt(); else -> 0xFFE67E22.toInt() }
-            addView(View(context).apply { background = rounded(c, 3) }, LinearLayout.LayoutParams(0, Math.max(dp(2), dp(hDp) * v / 100), 1f).apply { leftMargin = dp(1); rightMargin = dp(1) }) }
-    }
     private fun backLink(c: LinearLayout) = c.addView(label("‹ Back", C.ACCENT, 12f, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { overlayOpen = false; startBuilt = false; renderStart() } })
-
-    /** ☀️ Morning report (same as the phone's). */
-    private fun showMorning() = showReport("morning", "☀️ Morning", 0xFF243B2E.toInt())
-    private fun showReport(key: String, title: String, bg: Int): Unit = overlay { col ->
-        val m = io.github.michealsizemore1.beyondstride.NutritionStore.acts(this)?.optJSONObject(key)
-        col.addView(label(title, Color.WHITE, 18f, true))
-        if (m == null) { col.addView(label("Open BeyondStride on the phone once to send it here.", C.MUTED, 10f)); return@overlay }
-        col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(bg, 16); setPadding(dp(10), dp(8), dp(10), dp(8))
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
-            addView(label(m.optString("advice"), Color.WHITE, 10f, true)) })
-        val secs = m.optJSONArray("sections")
-        for (i in 0 until (secs?.length() ?: 0)) { val sct = secs!!.optJSONObject(i) ?: continue
-            col.addView(LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; background = rounded(C.CARD, 16); setPadding(dp(10), dp(6), dp(10), dp(6))
-                layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
-                addView(label(sct.optString("icon") + " " + sct.optString("title").uppercase(), C.MUTED, 9f, true))
-                addView(label(sct.optString("main"), sct.optInt("color", Color.WHITE), 13f, true))
-                val ls = sct.optJSONArray("lines"); for (j in 0 until (ls?.length() ?: 0)) addView(label(ls!!.optString(j), Color.WHITE, 9f).apply { gravity = Gravity.START })
-            })
-        }
-        col.addView(label("‹ Back", C.ACCENT, 12f, true).apply { setPadding(0, dp(10), 0, 0); setOnClickListener { overlayOpen = false; startBuilt = false; renderStart() } })
-    }
 
     private fun overlay(build: (LinearLayout) -> Unit) {
         overlayOpen = true; startBuilt = false

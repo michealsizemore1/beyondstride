@@ -105,13 +105,11 @@ object Reminders {
     }
     class MorningWork(c: Context, w: WorkerParameters) : Worker(c, w) {
         override fun doWork(): Result { try { WeightImport.takeIf { it.enabled(applicationContext) }?.sync(applicationContext) } catch (e: Exception) { }
-            morning(applicationContext); return Result.success() }
+            return Result.success() }
     }
 
-    /** ☀️ Morning report notification (once a day; mirrors to the watch like any notification). */
-    // ☀️ The Morning Report notification was removed Dec 13 2026 (owner: not needed; the screen went Dec 12). Today and the
-    // watch still use MorningReport's numbers. Kept as a no-op so its callers stay simple.
-    @Suppress("UNUSED_PARAMETER") fun morning(ctx: Context) { }
+    // ☀️ The Morning Report notification was removed Dec 13 2026 (owner: not needed; the screen went Dec 12), and its code
+    // (MorningReport.kt, EveningReport.kt) in round 2 of the audit the same day. MorningWork stays so booked jobs find a worker.
 
     private fun notify(ctx: Context, id: Int, title: String, text: String, open: Class<*>) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
@@ -129,11 +127,10 @@ object Reminders {
         try { CalendarReminders.refresh(ctx) } catch (e: Exception) { }
         try { Local.upkeep(ctx, hourly = true) } catch (e: Exception) { }
         try { Backup.daily(ctx); Backup.scheduleDaily(ctx) } catch (e: Exception) { }
-        try { DayReviewAi.maybeRun(ctx); DayReviewAi.schedule(ctx) } catch (e: Exception) { }
+        try { DayReviewAi.schedule(ctx) } catch (e: Exception) { }
         try { SysHealth.hourly(ctx) } catch (e: Exception) { }   // 🩺 System health heartbeat + warning
         try { DailySummary.prune(ctx) } catch (e: Exception) { }   // 🧹 old sig_/sent_ date keys, once a day (audit N10)
-        try { WeeklyRunWrap.maybeAuto(ctx) } catch (e: Exception) { }   // 📝 Weekly Run Notes on Sunday night   // 🌙 backup Day Review for the Command Center   // 🌙 nightly backup (catches up if a night was missed)
-        morning(ctx)
+        try { WeeklyRunWrap.maybeAuto(ctx) } catch (e: Exception) { }   // 📝 Weekly Run Notes on Saturday night
         try { schedulePre(ctx) } catch (e: Exception) { }
         val d = Nutrition.today(NutritionStore.days(ctx))
 

@@ -72,7 +72,7 @@ class ActivitiesActivity : Activity() {
         // Collapsible sections, most-used first: how training is going → records / race times → conditions →
         // notes → setup and gear (zones, shoes, plan upload). Each starts closed.
         ActivityAnalysis(this, panels) { render() }.apply {
-            metrics(col, all); charts(col, all)   // race times, heat & humidity and training zones are on Fitness
+            metrics(col, all)   // (charts removed Dec 13 2026) race times, heat & humidity and training zones are on Fitness
         }
         weekNotes(col)
         shoes(col)

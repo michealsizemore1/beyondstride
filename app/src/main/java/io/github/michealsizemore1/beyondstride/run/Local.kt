@@ -130,7 +130,6 @@ object Local {
         try { TodayWeather.fetch(ctx, force = true) } catch (e: Exception) { }
         try { TodayMarkets.fetch(ctx); out += "📈 markets updated" } catch (e: Exception) { }
         try { CalendarReminders.refresh(ctx) } catch (e: Exception) { }
-        try { Reminders.morning(ctx) } catch (e: Exception) { }
         // ⌚ The watch: today's summary, plan, workouts, morning checks, settings.
         try { ActivityStore.watchSummary(ctx)?.let { NutritionStore.setActs(ctx, it) } } catch (e: Exception) { }
         try { PlanStore.syncWatchIfNeeded(ctx) } catch (e: Exception) { }
@@ -159,7 +158,6 @@ object Local {
         }
         commit(ctx)
         try { PlanStore.syncWatchIfNeeded(ctx) } catch (e: Exception) { }
-        Reminders.morning(ctx)
         if (WeightImport.enabled(ctx) && (hourly || now - p.getLong("wtAt", 0L) > 15 * 60_000L)) { p.edit().putLong("wtAt", now).apply(); try { if (WeightImport.sync(ctx) > 0) DailySummary.publish(ctx, force = true) } catch (e: Exception) { } }
         if (BpImport.enabled(ctx) && (hourly || now - p.getLong("bpAt", 0L) > 15 * 60_000L)) { p.edit().putLong("bpAt", now).apply(); try { if (BpImport.sync(ctx)) DailySummary.publish(ctx, force = true) } catch (e: Exception) { } }
         var sleepNew = false

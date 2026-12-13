@@ -478,37 +478,7 @@ open class RunsActivity : Activity() {
         })
 
         }
-        col.addView(RunUi.section(this, "LAST RUN"))
-        if (runs.isEmpty()) {
-            col.addView(RunUi.text(this, "No runs yet. Finish a run on the watch and it appears here automatically " +
-                "(the watch sends it whenever it's connected to this phone).", RunUi.MUTED, 14f).apply { setPadding(dp(4), dp(10), dp(4), 0) })
-        }
-        val fmt = SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault())
-        runs.take(1).forEach { run ->
-            val start = run.optLong("start")
-            col.addView(RunUi.card(this).apply {
-                addView(LinearLayout(ctx).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    addView(RunUi.text(ctx, PhoneRuns.title(run), Color.WHITE, 17f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                    val badges = buildList {
-                        if (run.has("stryd")) add("Stryd ✓")
-                        if (PhoneRuns.sentToCommandCenter(ctx, start)) add("In Activities ✓")
-                    }.joinToString("  ")
-                    addView(RunUi.text(ctx, badges, RunUi.MUTED, 12f))
-                })
-                addView(RunUi.text(ctx, fmt.format(Date(start)), RunUi.MUTED, 12f))
-                addView(RunUi.statGrid(ctx, listOf(
-                    Triple(RunMath.miles(run.optDouble("distance")), "miles", Color.WHITE),
-                    Triple(RunMath.clock(run.optInt("movingSeconds")), "time", Color.WHITE),
-                    Triple(RunMath.paceFor(run.optInt("movingSeconds"), run.optDouble("distance")), "pace /mi", Color.WHITE),
-                ) + listOfNotNull(
-                    run.optInt("avgHr").takeIf { it > 0 }?.let { Triple("$it", "avg HR", RunUi.HR) },
-                    run.optInt("avgPower").takeIf { it > 0 }?.let { Triple("$it", "avg W", RunUi.POWER) },
-                    run.optInt("stress").takeIf { it > 0 }?.let { Triple("$it", "stress", Color.WHITE) },
-                )))
-                setOnClickListener { startActivity(Intent(ctx, RunDetailActivity::class.java).putExtra("start", start)) }
-            })
-        }
+        // (LAST RUN card removed Dec 13 2026, audit round 2: the newest run tops Activities and the watch.)
         tp.mark("Same miles as Activities  Mile")
         // 📝 My notes: ideas to add later (bottom of Today).
         col.addView(notesCard())
