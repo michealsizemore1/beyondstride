@@ -47,14 +47,69 @@ object CoachAi {
     fun setScopes(ctx: Context, s: Set<String>) = p(ctx).edit().putStringSet("scopes", s).apply()
     fun runIds(ctx: Context): MutableList<String> = (p(ctx).getString("runs", "") ?: "").split(",").filter { it.isNotBlank() }.toMutableList()
     fun setRunIds(ctx: Context, ids: List<String>) = p(ctx).edit().putString("runs", ids.joinToString(",")).apply()
-    fun chat(ctx: Context): JSONArray = try { val all = JSONArray(p(ctx).getString("chat", "[]"))
+    /** 🌱 Life mode (Dec 13 2026, owner: from the Life tab, no running stuff): its own conversation, its own data. */
+    private fun chatKey(life: Boolean) = if (life) "lifechat" else "chat"
+    fun chat(ctx: Context, life: Boolean = false): JSONArray = try { val all = JSONArray(p(ctx).getString(chatKey(life), "[]"))
         // Blank coach answers (thinking used up the reply, early Dec 2026) are dropped.
         JSONArray().also { out -> for (i in 0 until all.length()) all.optJSONObject(i)?.let { m -> if (!(m.optString("role") == "assistant" && m.optString("content").isBlank())) out.put(m) } }
     } catch (e: Exception) { JSONArray() }
-    fun saveChat(ctx: Context, a: JSONArray) {
+    fun saveChat(ctx: Context, a: JSONArray, life: Boolean = false) {
         val keep = JSONArray(); val from = Math.max(0, a.length() - 40); for (i in from until a.length()) keep.put(a.get(i))
-        p(ctx).edit().putString("chat", keep.toString()).apply()
+        p(ctx).edit().putString(chatKey(life), keep.toString()).apply()
     }
+
+    val LIFE_QUICK = listOf(
+        "What patterns do you see in my daily reviews over the last two weeks?",
+        "Which habits am I keeping up, and which am I slipping on?",
+        "What have I been learning in my Bible study lately?",
+        "What's coming up on my calendar in the next two weeks?",
+        "Help me pick three priorities for tomorrow.",
+        "Summarize my week: wins, struggles and what to focus on.",
+    )
+
+    /** Life tab data for Life mode: 14 days of focus, notes, checks and Daily AI Reviews, weekly reviews, habits, Bible study,
+     *  calendar (next 14 days) and books — all from BeyondStride's own copy (LifeStore). Nothing about runs or food. */
+    fun lifeContext(ctx: Context): String {
+        val sb = StringBuilder(); val today = LocalDate.now()
+        fun fmt(d: LocalDate) = d.format(java.time.format.DateTimeFormatter.ofPattern("EEE MMM d", Locale.US))
+        sb.append("Today is ${fmt(today)}.\n")
+        sb.append("\n## Last 14 days (Today's Focus, notes, checks, Daily AI Review)\n")
+        for (i in 0 until 14) { val d = today.minusDays(i.toLong()); val ds = d.toString(); val lines = ArrayList<String>()
+            try { LifeDaily.focus(ctx, ds).optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("text").isNotBlank() }
+                .takeIf { it.isNotEmpty() }?.let { l -> lines += "Focus: " + l.joinToString("; ") { o -> o.optString("text") + when (o.optString("state")) { "green" -> " (done)"; "red" -> " (not done)"; "purple" -> " (partly)"; else -> "" } } } } } catch (e: Exception) { }
+            try { LifeDaily.day(ctx, ds)?.optString("jNotes")?.takeIf { it.isNotBlank() }?.let { lines += "Notes: " + it.take(800) } } catch (e: Exception) { }
+            try { LifeDaily.checks(ctx, ds)?.let { a -> val l = (0 until a.length()).map { a.getJSONObject(it) }
+                val done = l.filter { it.optString("state") == "green" }.map { it.optString("label") }; val missed = l.filter { it.optString("state") == "red" }.map { it.optString("label") }
+                if (done.isNotEmpty() || missed.isNotEmpty()) lines += "Checks done: " + done.joinToString(", ").ifEmpty { "none" } + (if (missed.isNotEmpty()) " · not done: " + missed.joinToString(", ") else "") } } catch (e: Exception) { }
+            try { LifeReviewData.day(ctx, ds).optJSONArray("fields")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optString("value").isNotBlank() }
+                .forEach { f -> lines += f.optString("label") + ": " + f.optString("value").replace("\n", " ").take(600) } } } catch (e: Exception) { }
+            if (lines.isNotEmpty()) sb.append("### ${fmt(d)}\n" + lines.joinToString("\n") + "\n")
+        }
+        for (off in 0 downTo -2) try { val w = LifeReviewData.weekly(ctx, off); val f = w.optJSONArray("fields") ?: continue
+            val l = (0 until f.length()).map { f.getJSONObject(it) }.filter { it.optString("value").isNotBlank() }
+            if (l.isNotEmpty()) sb.append("\n## Weekly Review, week of ${w.optString("week")}\n" + l.joinToString("\n") { it.optString("label") + ": " + it.optString("value").replace("\n", " ").take(600) } + "\n") } catch (e: Exception) { }
+        try { LifeHabitsData.page(ctx, 0)?.let { h -> val a = h.optJSONArray("habits") ?: JSONArray()
+            sb.append("\n## Habits (today ${h.optInt("done")}/${h.optInt("due")} due done, momentum ${h.optInt("momentum")}%, perfect days in 30: ${h.optInt("perfect")})\n")
+            for (i in 0 until a.length()) { val o = a.getJSONObject(i)
+                sb.append("- ${o.optString("name")}: streak ${o.optInt("streak")}, best ${o.optInt("best")}, ${o.optInt("rate")}% kept; last 30 days ${o.optString("month")} (d done, p partly, s skipped, m missed, n not due)\n") } } } catch (e: Exception) { }
+        try { val b = LifeBibleData.info(ctx)
+            sb.append("\n## Bible study\nToday: ${b.optString("label")} — ${b.optString("passages")} (${b.optString("status")})" + b.optString("memory").takeIf { it.isNotBlank() }?.let { "; memory verse: $it" }.orEmpty() + "\n")
+            LifeBibleData.dates(ctx).takeLast(10).reversed().forEach { d -> LifeStore.get(ctx, "bstudy_$d")?.let { raw -> try { val o = JSONObject(raw)
+                val t = listOf("label", "notes", "reflection", "prayer", "takeaway", "application").mapNotNull { k -> o.optString(k).takeIf { it.isNotBlank() && it.length < 2000 }?.let { "$k: " + it.replace("\n", " ").take(400) } }
+                if (t.isNotEmpty()) sb.append("- $d: " + t.joinToString(" · ") + "\n") } catch (e: Exception) { } } } } catch (e: Exception) { }
+        try { val all = LifeCalendarData.mine(ctx) + LifeCalendarData.moneyEvents(ctx); val ev = ArrayList<String>()
+            for (i in 0 until 14) { val d = today.plusDays(i.toLong()); val a = LifeCalendarData.events(ctx, d.toString(), all)
+                for (k in 0 until a.length()) a.optJSONObject(k)?.let { e -> ev += "- ${fmt(d)}: " + listOf(e.optString("timeLabel"), e.optString("title"), e.optString("note")).filter { it.isNotBlank() }.joinToString(" · ") } }
+            if (ev.isNotEmpty()) sb.append("\n## Calendar, next 14 days\n" + ev.joinToString("\n") + "\n") } catch (e: Exception) { }
+        try { LifeLibraryData.page(ctx, "recent").let { p -> sb.append("\n## Library\n" + p.toString().take(2500) + "\n") } } catch (e: Exception) { }
+        return sb.toString().take(45_000)
+    }
+    fun lifeSystem(ctx: Context, question: String) = """You are Ask AI inside BeyondStride, answering about the owner's Life tab: his daily focus and notes, daily checks, Daily AI Reviews and Weekly Reviews, habits, Bible study, calendar and books. He is also a distance runner, but here he wants help with his life and faith, not training.
+Answer from the data below and the app matches; quote dates. Be warm, specific and practical. Don't give running or nutrition advice unless he asks. If something isn't in the data, say so instead of guessing.
+Keep it readable on a phone: short sections with bold headings, bullets, no tables, no long preambles.
+
+HIS LIFE TAB:
+${lifeContext(ctx)}${appMatches(ctx, question)}"""
 
     fun id(a: JSONObject) = S.str(a, "id").ifEmpty { S.str(a, "date") + "|" + S.num(a, "distance") }
     fun isRun(a: JSONObject) = Regex("run|jog|tempo|interval|race|long|recovery|easy|fartlek|stride", RegexOption.IGNORE_CASE)
@@ -337,9 +392,9 @@ ${context(ctx, question)}${appMatches(ctx, question)}"""
     fun imageDir(ctx: Context) = java.io.File(ctx.filesDir, "coach").apply { mkdirs() }
     fun clearImages(ctx: Context) = try { imageDir(ctx).listFiles()?.forEach { it.delete() } } catch (e: Exception) { }
 
-    fun ask(ctx: Context, question: String, hidden: String? = null, image: String? = null): String {
+    fun ask(ctx: Context, question: String, hidden: String? = null, image: String? = null, life: Boolean = false): String {
         windNow.set(0)
-        val chat = chat(ctx)
+        val chat = chat(ctx, life)
         val msgs = JSONArray(); val from = Math.max(0, chat.length() - 12)
         // Photos are re-sent for the last two questions (so follow-ups can still see them); older ones become a note.
         val userIdx = (from until chat.length()).filter { chat.getJSONObject(it).optString("role") == "user" }
@@ -349,9 +404,10 @@ ${context(ctx, question)}${appMatches(ctx, question)}"""
         }
         val full = if (hidden.isNullOrBlank()) question else hidden + "\n\n" + question
         msgs.put(JSONObject().put("role", "user").put("content", content(full, image)))
-        val answer = AiFood.askChat(ctx, system(ctx, question + " " + (0 until chat.length()).filter { chat.getJSONObject(it).optString("role") == "user" }.takeLast(2).joinToString(" ") { chat.getJSONObject(it).optString("show", chat.getJSONObject(it).optString("content")) }), msgs)
+        val words = question + " " + (0 until chat.length()).filter { chat.getJSONObject(it).optString("role") == "user" }.takeLast(2).joinToString(" ") { chat.getJSONObject(it).optString("show", chat.getJSONObject(it).optString("content")) }
+        val answer = AiFood.askChat(ctx, if (life) lifeSystem(ctx, words) else system(ctx, words), msgs)
         chat.put(JSONObject().put("role", "user").put("content", full).put("show", question).apply { if (!image.isNullOrBlank()) put("img", image) }); chat.put(JSONObject().put("role", "assistant").put("content", answer))
-        saveChat(ctx, chat)
+        saveChat(ctx, chat, life)
         return answer
     }
 }

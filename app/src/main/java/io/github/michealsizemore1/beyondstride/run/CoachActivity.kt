@@ -27,6 +27,8 @@ class CoachActivity : Activity() {
     private var pending: String? = null
     private var askedPick = false
     private var attached: ByteArray? = null
+    /** 🌱 Opened from the Life tab: Life data only, its own conversation, no running/food buttons. */
+    private val life by lazy { intent.getStringExtra("from") == "life" }
     private lateinit var preview: LinearLayout
     private fun dp(v: Int) = RunUi.dp(this, v)
 
@@ -87,12 +89,14 @@ class CoachActivity : Activity() {
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(RunUi.text(ctx, "🧠 Ask AI", Color.WHITE, 26f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-            if (CoachAi.chat(ctx).length() > 0) addView(chip("New chat", false) { AlertDialog.Builder(ctx).setMessage("Start a new conversation?").setPositiveButton("New chat") { _, _ -> CoachAi.saveChat(ctx, org.json.JSONArray()); CoachAi.clearImages(ctx); render() }.setNegativeButton("Cancel", null).show() })
+            if (CoachAi.chat(ctx, life).length() > 0) addView(chip("New chat", false) { AlertDialog.Builder(ctx).setMessage("Start a new conversation?").setPositiveButton("New chat") { _, _ -> CoachAi.saveChat(ctx, org.json.JSONArray(), life); if (!life) CoachAi.clearImages(ctx); render() }.setNegativeButton("Cancel", null).show() })
         })
-        col.addView(RunUi.text(this, "Analyzes and compares your runs — and anything else you pick below. Ask follow-up questions like a conversation.", RunUi.MUTED, 12f).apply { setPadding(0, dp(2), 0, dp(10)) })
+        col.addView(RunUi.text(this, if (life) "🌱 Your Life tab: daily focus and notes, checks, daily and weekly reviews, habits, Bible study, calendar and books. Ask follow-up questions like a conversation."
+            else "Analyzes and compares your runs — and anything else you pick below. Ask follow-up questions like a conversation.", RunUi.MUTED, 12f).apply { setPadding(0, dp(2), 0, dp(10)) })
         if (!AiFood.hasKey(this)) col.addView(RunUi.text(this, "Add your Anthropic key in Settings → AI food search to use Ask AI.", 0xFFFF8A80.toInt(), 13f, true).apply { setPadding(0, 0, 0, dp(8)) })
 
-        // What it looks at.
+        // What it looks at (running / food mode only).
+        if (!life) {
         col.addView(RunUi.text(this, "WHAT TO LOOK AT", RunUi.MUTED, 11f, true))
         val sel = CoachAi.scopes(this)
         col.addView(flow(CoachAi.SCOPES.map { s -> chip(s.label, s.key in sel) {
@@ -121,12 +125,13 @@ class CoachActivity : Activity() {
             addView(RunUi.text(ctx, "How a day's eating likely affected a run — pick the food day and the run day", RunUi.MUTED, 12f))
             setOnClickListener { fuelDialog() }
         })
+        }
 
         // Conversation (or ideas to start).
-        val chat = CoachAi.chat(this)
+        val chat = CoachAi.chat(this, life)
         if (chat.length() == 0 && pending == null) {
             col.addView(RunUi.text(this, "TRY ASKING", RunUi.MUTED, 11f, true).apply { setPadding(0, dp(14), 0, dp(2)) })
-            CoachAi.QUICK.forEach { q -> col.addView(RunUi.text(this, q, Color.WHITE, 13f).apply {
+            (if (life) CoachAi.LIFE_QUICK else CoachAi.QUICK).forEach { q -> col.addView(RunUi.text(this, q, Color.WHITE, 13f).apply {
                 background = RunUi.rounded(0xFF1E2A26.toInt(), dp(12).toFloat()); setPadding(dp(12), dp(9), dp(12), dp(9))
                 layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6) }
                 setOnClickListener { if (q.contains("runs I picked")) pickRuns { send(q) } else send(q) } }) }
@@ -134,7 +139,7 @@ class CoachActivity : Activity() {
             col.addView(View(this), LinearLayout.LayoutParams(1, dp(8)))
             for (i in 0 until chat.length()) { val m = chat.getJSONObject(i); bubble(m)
                 // 📌 Under each answer: save this question and answer onto a run (shows in Activities).
-                if (m.optString("role") != "user" && m.optString("content").isNotBlank()) {
+                if (!life && m.optString("role") != "user" && m.optString("content").isNotBlank()) {
                     val q = (i - 1 downTo 0).map { chat.getJSONObject(it) }.firstOrNull { it.optString("role") == "user" }?.let { it.optString("show", it.optString("content")) }.orEmpty()
                     col.addView(RunUi.text(this, "📌 Save to a run", RunUi.ACCENT, 12f, true).apply { setPadding(dp(4), dp(4), dp(4), dp(2))
                         setOnClickListener { saveToRun(q, m.optString("content")) } })
@@ -248,7 +253,7 @@ class CoachActivity : Activity() {
         val app = applicationContext
         Thread {
             val img = photo?.let { b -> try { java.io.File(CoachAi.imageDir(app), "${System.currentTimeMillis()}.jpg").apply { writeBytes(b) }.absolutePath } catch (e: Exception) { null } }
-            val err = try { val ans = CoachAi.ask(app, q, hidden, img); onAnswer?.invoke(ans); null } catch (e: Exception) { e.message ?: "Something went wrong" }
+            val err = try { val ans = CoachAi.ask(app, q, hidden, img, life); onAnswer?.invoke(ans); null } catch (e: Exception) { e.message ?: "Something went wrong" }
             runOnUiThread {
                 busy = false; pending = null; if (isFinishing) return@runOnUiThread
                 render()
