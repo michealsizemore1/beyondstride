@@ -17,64 +17,10 @@ import org.json.JSONTokener
 import java.util.Locale
 
 /**
- * 📈 Dashboard card for the Life tab's Reviews page — the Command Center's numbers (weight, blood pressure, pulse /
- * morning HR, sleep, sleep score, miles, steps) as simple charts over 7, 30 or 90 days.
+ * 📈 What's left of the Life tab's old Dashboard card (removed Dec 12 2026, it was no longer shown): its small chart,
+ * used by the Wellness section's 60-day charts.
  */
-class LifeDashboard(private val act: Activity, private val web: WebView) {
-    val view = RunUi.card(act)
-    private var days = 30
-    private val body = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-    private val ranges = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL }
-    private fun d(v: Int) = RunUi.dp(act, v)
-
-    init {
-        view.addView(RunUi.text(act, "📈 Dashboard", Color.WHITE, 16f, true))
-        view.addView(ranges.apply { setPadding(0, d(6), 0, 0) })
-        view.addView(body)
-        drawRanges()
-    }
-    private fun drawRanges() {
-        ranges.removeAllViews()
-        listOf(7 to "7 days", 30 to "30 days", 90 to "90 days").forEach { (n, l) ->
-            ranges.addView(RunUi.text(act, l, if (n == days) Color.BLACK else Color.WHITE, 12f, true).apply {
-                setPadding(d(12), d(5), d(12), d(5)); background = RunUi.rounded(if (n == days) RunUi.ACCENT else 0xFF2A3430.toInt(), d(14).toFloat())
-                setOnClickListener { days = n; drawRanges(); load() }
-            }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginEnd = d(6) })
-        }
-    }
-
-    fun load() {
-        web.evaluateJavascript("window.ccNative&&ccNative.dash?ccNative.dash($days):null") { r ->
-            val arr = try { JSONArray(JSONTokener(r).nextValue() as String) } catch (e: Exception) { null } ?: run { view.visibility = View.GONE; return@evaluateJavascript }
-            view.visibility = View.VISIBLE; fill(arr)
-        }
-    }
-
-    private fun series(arr: JSONArray, key: String) = (0 until arr.length()).map { arr.getJSONObject(it).optDouble(key, 0.0).takeIf { v -> v > 0 } }
-    private fun fill(arr: JSONArray) {
-        body.removeAllViews()
-        val labels = (0 until arr.length()).map { arr.getJSONObject(it).optString("d") }
-        fun chart(title: String, unit: String, lines: List<Pair<List<Double?>, Int>>, bars: Boolean = false, fmt: (Double) -> String = { String.format(Locale.US, "%.1f", it) }) {
-            val all = lines.flatMap { it.first }.filterNotNull()
-            body.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(14), 0, d(4))
-                addView(RunUi.text(act, title, RunUi.ACCENT, 13f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(RunUi.text(act, if (all.isEmpty()) "no data" else {
-                    val last = lines.first().first.lastOrNull { it != null }
-                    val avg = lines.first().first.filterNotNull().let { if (it.isEmpty()) 0.0 else it.average() }
-                    if (bars) "total ${fmt(lines.first().first.filterNotNull().sum())}$unit · avg ${fmt(avg)}" else "latest ${last?.let(fmt) ?: "–"}$unit · avg ${fmt(avg)}"
-                }, RunUi.MUTED, 11f)) })
-            if (all.isNotEmpty()) body.addView(Chart(act, lines, bars, labels), LinearLayout.LayoutParams(MATCH_PARENT, d(120)))
-        }
-        chart("⚖️ Weight", " lb", listOf(series(arr, "weight") to 0xFFEF4444.toInt()))
-        chart("🩺 Blood pressure", "", listOf(series(arr, "sys") to 0xFFF97316.toInt(), series(arr, "dia") to 0xFF60A5FA.toInt())) { it.toInt().toString() }
-        chart("💓 Morning HR", " bpm", listOf(series(arr, "restHR") to 0xFFF472B6.toInt())) { it.toInt().toString() }
-        chart("😴 Sleep", " h", listOf(series(arr, "sleep") to 0xFFA78BFA.toInt()))
-        chart("⌛ Sleep score", "", listOf(series(arr, "sleepScore") to 0xFF818CF8.toInt())) { it.toInt().toString() }
-        chart("🏃 Miles", " mi", listOf(series(arr, "miles") to 0xFF2DD4BF.toInt()), bars = true)
-        chart("👟 Steps", "", listOf(series(arr, "steps") to 0xFFD4E635.toInt()), bars = true) { String.format(Locale.US, "%,d", it.toLong()) }
-        body.addView(RunUi.text(act, "Blood pressure: orange systolic, blue diastolic. The BP report and habit streak chart are in 📓 Full → Dashboard.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
-    }
-
+object LifeDashboard {
     /** A small line (or bar) chart: min / max on the left, first and last date along the bottom. */
     /** Also used by the Wellness section's 60-day charts. */
     class Chart(ctx: Context, val lines: List<Pair<List<Double?>, Int>>, val bars: Boolean, val labels: List<String>) : View(ctx) {

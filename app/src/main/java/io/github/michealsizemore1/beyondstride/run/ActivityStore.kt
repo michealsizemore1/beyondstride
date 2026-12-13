@@ -143,10 +143,7 @@ object ActivityStore {
         // Streak (weeks in a row with an activity) and ACWR from miles.
         var streak = 0; while (streak < 52) { val w0 = mon.minusWeeks(streak.toLong()); if (all.none { a -> d(a)?.let { !it.isBefore(w0) && it.isBefore(w0.plusWeeks(1)) } == true }) break; streak++ }
         o.put("streak", streak)
-        val daily = HashMap<java.time.LocalDate, Double>(); all.forEach { a -> d(a)?.let { dd -> daily[dd] = (daily[dd] ?: 0.0) + num(a, "distance") } }
-        fun lastN(n: Int) = (0 until n).sumOf { daily[today.minusDays(it.toLong())] ?: 0.0 }
-        val acute = lastN(7) / 7; val chronic = lastN(28) / 28
-        if (chronic > 0) o.put("acwr", Math.round(acute / chronic * 100) / 100.0).put("acute", Math.round(acute * 10) / 10.0).put("chronic", Math.round(chronic * 10) / 10.0)
+        acwr(ctx)?.let { (r, acute, chronic) -> o.put("acwr", Math.round(r * 100) / 100.0).put("acute", Math.round(acute * 10) / 10.0).put("chronic", Math.round(chronic * 10) / 10.0) }
         // Personal Records.
         val pr = org.json.JSONArray(); val fmt = java.time.format.DateTimeFormatter.ofPattern("MMM d, yy", java.util.Locale.US)
         fun best(lbl: String, sel: (JSONObject) -> Double, lower: Boolean, show: (JSONObject) -> String) =

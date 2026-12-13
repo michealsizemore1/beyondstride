@@ -155,7 +155,7 @@ object SysHealth {
     // ── Screen use (to help tidy up later; nothing is removed) ──────────
     private val NAMES = mapOf("RunsActivity" to "Today", "LifeActivity" to "Life", "FitnessActivity" to "Fitness", "ActivitiesActivity" to "Activities",
         "NutritionActivity" to "Nutrition", "AppsActivity" to "Apps", "CoachActivity" to "Coach", "SpendingActivity" to "Spending details",
-        "MorningReportActivity" to "Morning report", "ReadinessActivity" to "Readiness", "RunDetailActivity" to "Run details", "AllRunsActivity" to "All runs",
+        "MorningReportActivity" to "Morning report", "ReadinessActivity" to "Readiness", "RunDetailActivity" to "Run details",
         "WorkoutsActivity" to "Workouts", "WorkoutEditActivity" to "Workout editor", "TrailsActivity" to "Trails", "LiveTrackActivity" to "LiveTrack",
         "NutritionToolsActivity" to "Nutrition tools", "FoodAddActivity" to "Add food", "ScreensActivity" to "Watch screens", "RunSettingsActivity" to "Settings",
         "ActivityEditActivity" to "Edit activity", "SystemHealthActivity" to "System health")

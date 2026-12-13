@@ -8,6 +8,5 @@ import android.content.Context
  */
 object Standalone {
     private fun p(ctx: Context) = ctx.getSharedPreferences("standalone", 0)
-    @Suppress("UNUSED_PARAMETER") fun on(ctx: Context) = true
     fun since(ctx: Context) = p(ctx).getLong("at", 0L)
 }

@@ -134,20 +134,6 @@ object RunSettings {
     fun screens(ctx: Context): org.json.JSONArray = try {
         org.json.JSONArray(p(ctx).getString("screens", null) ?: "").takeIf { it.length() > 0 }
     } catch (e: Exception) { null } ?: io.github.michealsizemore1.beyondstride.RunFields.defaults()
-    /** Once: the heat-adjusted pace screen is added to the end of your watch screens. */
-    fun addHeatScreenOnce(ctx: Context) {
-        // The 4-field heat screen added first becomes the 8-field one (wherever you moved it), once.
-        if (!p(ctx).getBoolean("heatScreen8", false)) {
-            p(ctx).edit().putBoolean("heatScreen8", true).apply()
-            val a = screens(ctx); val old = """["heatPace","pace","heatPct","heatAvgPace"]"""
-            for (i in 0 until a.length()) if (a.optJSONObject(i)?.optJSONArray("fields")?.toString() == old) { a.put(i, io.github.michealsizemore1.beyondstride.RunFields.heatScreen()); saveScreens(ctx, a); break }
-        }
-        if (p(ctx).getBoolean("heatScreenAdded", false)) return
-        p(ctx).edit().putBoolean("heatScreenAdded", true).apply()
-        val a = screens(ctx)
-        if ((0 until a.length()).any { a.optJSONObject(it)?.optJSONArray("fields")?.toString()?.contains("heatPace") == true }) return
-        a.put(io.github.michealsizemore1.beyondstride.RunFields.heatScreen()); saveScreens(ctx, a)
-    }
     fun saveScreens(ctx: Context, a: org.json.JSONArray) {
         p(ctx).edit().putString("screens", a.toString()).putLong("settingsAt", System.currentTimeMillis()).apply(); pushToWatch(ctx)
     }
@@ -267,7 +253,7 @@ class RunReceiverService : WearableListenerService() {
                     try { CpUpdate.afterRun(this) } catch (e: Exception) { }
                     try { Backup.autoUpdate(this) } catch (e: Exception) { }
                     // Straight to the Command Center (through the cloud) — no tap needed.
-                    val sent = try { CommandCenter.autoOn(this) && CommandCenter.upload(this, listOf(json.optLong("start"))) > 0 } catch (e: Exception) { false }
+                    val sent = try { CommandCenter.upload(this, listOf(json.optLong("start"))) > 0 } catch (e: Exception) { false }
                     notifyRun(PhoneRuns.read(this, json.optLong("start")) ?: json, sent)
                     // ⚖️ Weigh-in reminder a few minutes after the run is logged (if it was today).
                     try { if (java.time.Instant.ofEpochMilli(json.optLong("start")).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()) Reminders.afterRun(this) } catch (e: Exception) { }

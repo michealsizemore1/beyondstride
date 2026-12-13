@@ -29,18 +29,9 @@ open class RunsActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        try { RunSettings.addHeatScreenOnce(this) } catch (e: Exception) { }
         if (io.github.michealsizemore1.beyondstride.WrongDevice.check(this, isWatchApp = false)) { wrongDevice = true; return }
-        // One-time cleanup: cancel any leftover background Stryd lookups from older versions.
-        getSharedPreferences("runflags", 0).let { f -> if (!f.getBoolean("strydJobsCleared", false)) {
-            try { val wm = androidx.work.WorkManager.getInstance(this)
-                PhoneRuns.list(this).forEach { wm.cancelUniqueWork("stryd-" + it.nameWithoutExtension) } } catch (e: Exception) { }
-            f.edit().putBoolean("strydJobsCleared", true).apply()
-        } }
         handleLink(intent)
         Reminders.schedule(this)
-        // Clear the sign-in left from the removed Strava connection.
-        try { deleteSharedPreferences("strava") } catch (e: Exception) { }
     }
 
     private var onScreen = false
@@ -166,7 +157,7 @@ open class RunsActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 86) dayPermsDone()
-        if (requestCode == TodaySpending.REQ || requestCode == TodayRetirement.REQ || requestCode == TodayHealth.REQ || requestCode == TodayComingUp.REQ) render()
+        if (requestCode == TodaySpending.REQ || requestCode == TodayRetirement.REQ || requestCode == TodayHealth.REQ) render()
     }
     @Deprecated("") override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
@@ -257,9 +248,9 @@ open class RunsActivity : Activity() {
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(RunUi.text(ctx, if (this@RunsActivity is AllRunsActivity) "Runs" else "BeyondStride", Color.WHITE, 28f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(RunUi.text(ctx, "BeyondStride", Color.WHITE, 28f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             // 🔄 Sync everything now (weigh-ins, BP, sleep + HRV, steps, food, weather, markets, spending, watch, Life tab, reminders, Firebase, cloud copy, backup, updates).
-            if (this@RunsActivity !is AllRunsActivity) addView(RunUi.button(ctx, "🔄", RunUi.CARD, Color.WHITE) {}.also { b ->
+            addView(RunUi.button(ctx, "🔄", RunUi.CARD, Color.WHITE) {}.also { b ->
                 b.contentDescription = "Sync now"
                 b.setOnClickListener {
                     b.isEnabled = false; b.text = "⏳"
@@ -287,8 +278,7 @@ open class RunsActivity : Activity() {
 
         val files = PhoneRuns.list(this)
         val runs = files.mapNotNull { PhoneRuns.read(it) }
-        val showAll = this is AllRunsActivity
-        if (!showAll) {
+        run {
         val I = io.github.michealsizemore1.beyondstride.Insights
         val R = io.github.michealsizemore1.beyondstride.Readiness
         val hrMax = RunSettings.hrMax(this); val hrRest = RunSettings.hrRest(this)
@@ -298,7 +288,7 @@ open class RunsActivity : Activity() {
         // (📝 My notes is at the bottom of Today; 🧠 Coach AI sits under "This morning".)
 
         // 🎨 Seasonal theme: a countdown under the title in the theme's colors.
-        if (io.github.michealsizemore1.beyondstride.Theme.xmas && this !is AllRunsActivity) Seasons.countdown()?.let { t ->
+        if (io.github.michealsizemore1.beyondstride.Theme.xmas) Seasons.countdown()?.let { t ->
             col.addView(RunUi.text(ctx, t, RunUi.ACCENT, 15f, true).apply {
                 background = RunUi.rounded((io.github.michealsizemore1.beyondstride.Theme.season?.edge ?: 0) and 0x00FFFFFF or 0x40000000, dp(14).toFloat()); setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10); bottomMargin = dp(4) } }) }
@@ -355,7 +345,6 @@ open class RunsActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
             TodayCalendar.fill(this@RunsActivity, this)
         })
-        // (📅 Coming up card removed from Today at the owner's request, Nov 27 2026. TodayComingUp.kt is kept unused.)
         // 🌤 Weather.
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -482,7 +471,7 @@ open class RunsActivity : Activity() {
         CcStatus.line(this).let { (t, c) -> col.addView(RunUi.text(this, t, c, 12f, true).apply { setPadding(dp(2), dp(6), 0, 0) }) }
 
         // 🌱 Life: My Schedule (next items), Today's Focus and today's checks — the morning screen's Command Center part.
-        if (this !is AllRunsActivity && LifeTab.on(this)) {
+        if (LifeTab.on(this)) {
             val tl = todayLife ?: TodayLife(this).also { todayLife = it }
             (tl.view.parent as? android.view.ViewGroup)?.removeView(tl.view)
             col.addView(RunUi.section(this, "LIFE"))
@@ -518,14 +507,14 @@ open class RunsActivity : Activity() {
             setOnClickListener { startActivity(Intent(ctx, FitnessActivity::class.java)) }
         })
 
-        }  // !showAll
-        col.addView(RunUi.section(this, if (showAll) "ALL RUNS" else "LAST RUN"))
+        }
+        col.addView(RunUi.section(this, "LAST RUN"))
         if (runs.isEmpty()) {
             col.addView(RunUi.text(this, "No runs yet. Finish a run on the watch and it appears here automatically " +
                 "(the watch sends it whenever it's connected to this phone).", RunUi.MUTED, 14f).apply { setPadding(dp(4), dp(10), dp(4), 0) })
         }
         val fmt = SimpleDateFormat("EEE, MMM d · h:mm a", Locale.getDefault())
-        (if (showAll) runs else runs.take(1)).forEach { run ->
+        runs.take(1).forEach { run ->
             val start = run.optLong("start")
             col.addView(RunUi.card(this).apply {
                 addView(LinearLayout(ctx).apply {
@@ -551,14 +540,13 @@ open class RunsActivity : Activity() {
             })
         }
         // 📝 My notes: ideas to add later (bottom of Today).
-        if (!showAll) col.addView(notesCard())
+        col.addView(notesCard())
         setContentView(RunUi.tabbed(this, ScrollView(this).apply {
             setBackgroundColor(RunUi.BG)
             addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
-        }, if (showAll) RunUi.TAB_RUNS else RunUi.TAB_TODAY))
+        }, RunUi.TAB_TODAY))
     }
 
 }
 
 /** Every run (the Runs tab). */
-class AllRunsActivity : RunsActivity()

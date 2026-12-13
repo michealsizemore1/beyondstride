@@ -75,7 +75,6 @@ class LifeActivity : Activity() {
     private lateinit var sectionCol: LinearLayout
     private lateinit var sectionScroll: ScrollView
     private var section = ""
-    private var dashCard: LifeDashboard? = null
     private lateinit var more: LifeMore
     private lateinit var moreScroll: ScrollView
     private lateinit var tabMore: TextView
@@ -244,7 +243,6 @@ class LifeActivity : Activity() {
             "meditate" -> listOfNotNull(medHeader?.view, more.meditView)
             "library" -> listOfNotNull(lifeLibrary?.view, libPeriods?.view)
             "habits2" -> listOfNotNull(habitsCard?.view)
-            "dash" -> listOfNotNull(dashCard?.view)
             "brain" -> listOf(brain.view)
             else -> emptyList()
         }
@@ -257,11 +255,10 @@ class LifeActivity : Activity() {
             addView(RunUi.text(this@LifeActivity, "‹", RunUi.ACCENT, 26f, true).apply { setPadding(d(2), 0, d(12), 0); setOnClickListener { brain.stop(); showPage(0) } })
             addView(RunUi.text(this@LifeActivity, title, Color.WHITE, 20f, true)) })
         views.forEach { v -> (v.parent as? ViewGroup)?.removeView(v); sectionCol.addView(v) }
-        if (name != "dash" && name != "brain") sectionCol.addView(RunUi.text(this, "Open the full ${title.substringAfter(' ')} page ›", 0xFFA78BFA.toInt(), 13f, true).apply {
+        if (name != "brain") sectionCol.addView(RunUi.text(this, "Open the full ${title.substringAfter(' ')} page ›", 0xFFA78BFA.toInt(), 13f, true).apply {
             setPadding(0, d(14), 0, 0); setOnClickListener { openCcPage(name) } })
         showPage(6); sectionScroll.scrollTo(0, 0)
         if (name == "habits2") habitsCard?.load()
-        if (name == "dash") dashCard?.load()
         if (name == "brain") brain.show() else brain.stop()
         if (name == "meditate") { more.load(); more.loadSounds() }
         if (name == "bible") { lifeBible?.load(); biblePeriods?.load() }
@@ -335,7 +332,6 @@ class LifeActivity : Activity() {
         journalCard = JournalCard()   // on 📝 Review, above today's review (AI Fill reads it)
         // Weekly · Monthly · Yearly · Review each get their own page (showReviews puts the right card on it).
         weekTab = WeekTabCard(); weekCard = WeeklyCard(); monthCard = PeriodCard("monthly"); yearCard = PeriodCard("yearly")
-        dashCard = LifeDashboard(this, web)   // no longer shown: its charts moved under Wellness
         nativeCol.addView(RunUi.text(this, "Bible 📖, Habits 🌱, Library 📚, Meditate 🧘, Wellness ❤️ (with the BP report) and Brain Games 🧠 are the icons along the top, between Daily and Review; search, Ask AI, files and the full view are in Settings → Tools. Your journal and the day's and week's reviews are in 📝 Review.", RunUi.DIM, 11f).apply { setPadding(0, RunUi.dp(this@LifeActivity, 12), 0, 0) })
     }
 

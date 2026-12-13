@@ -68,53 +68,6 @@ class ActivityAnalysis(private val act: Activity, private val open: MutableSet<S
         volume(col, all); dailyMiles(col, all)
     }
 
-    // ── Streak + 12-week load ──
-    fun streakLoad(col: LinearLayout, all: List<JSONObject>) {
-        val thisMon = monday(today); val N = 12
-        val mi = DoubleArray(N); val cnt = IntArray(N)
-        all.forEach { a -> val d = date(a) ?: return@forEach; val slot = N - 1 - (ChronoUnit.DAYS.between(monday(d), thisMon) / 7).toInt(); if (slot in 0 until N) { mi[slot] += S.num(a, "distance"); cnt[slot]++ } }
-        var streak = 0; for (i in N - 1 downTo 0) { if (cnt[i] > 0) streak++ else break }
-        val box = card(col)
-        if (streak > 0) box.addView(txt("🔥 $streak-week streak", ORANGE, 14f, true))
-        chart(box, 64) {
-            values = mi.toList(); colors = (0 until N).map { if (it == N - 1) ORANGE else 0xFFF0C080.toInt() }
-            labels = (0 until N).map { val m = thisMon.minusWeeks((N - 1 - it).toLong()); if (it % 3 == 0) m.monthValue.toString() else "" }
-            tip = { val m = thisMon.minusWeeks((N - 1 - it).toLong()); "${m.monthValue}/${m.dayOfMonth}: ${f1(mi[it])} mi" }
-        }
-    }
-
-    // ── ⚡ Training Load Ratio (ACWR) ──
-    fun acwr(col: LinearLayout, all: List<JSONObject>) {
-        val daily = HashMap<LocalDate, Double>()
-        all.forEach { a -> val d = date(a) ?: return@forEach; val m = S.num(a, "distance"); if (m > 0) daily[d] = (daily[d] ?: 0.0) + m }
-        fun last(n: Int) = (0 until n).sumOf { daily[today.minusDays(it.toLong())] ?: 0.0 }
-        val acute = last(7) / 7; val chronic = last(28) / 28
-        if (chronic <= 0) return
-        val r = acute / chronic
-        val (c, l) = when { r < 0.8 -> 0xFF5DADE2.toInt() to "Low load (easing back)"; r <= 1.3 -> 0xFF27AE60.toInt() to "Sweet spot"
-            r <= 1.5 -> 0xFFF39C12.toInt() to "Elevated — watch for soreness"; else -> 0xFFE74C3C.toInt() to "High — classic \"too much too soon\" range" }
-        val box = card(col)
-        box.addView(head("⚡ Training Load Ratio (ACWR · miles)"))
-        box.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM
-            addView(txt(f2(r), c, 22f, true)); addView(txt("   $l", c, 13f, true)) })
-        box.addView(txt("Last 7 days’ daily average (${f1(acute)} mi/day) vs. last 28 days’ (${f1(chronic)} mi/day). An estimate from your logged mileage — not a medical assessment.", RunUi.DIM, 11f))
-    }
-
-    // ── 🏆 Personal Records ──
-    fun prs(col: LinearLayout, all: List<JSONObject>) {
-        fun best(sel: (JSONObject) -> Double, lower: Boolean = false) = all.filter { sel(it) > 0 }.let { l -> if (lower) l.minByOrNull(sel) else l.maxByOrNull(sel) }
-        val fmt = { a: JSONObject -> fmtD(date(a), "MMM d, yy") }
-        val cells = ArrayList<Triple<String, String, String?>>()
-        best({ S.num(it, "distance") })?.let { cells += Triple(f2(S.num(it, "distance")) + " mi", "Longest Run", fmt(it)) }
-        best({ S.paceSec(S.str(it, "pace")).toDouble() }, true)?.let { cells += Triple(S.str(it, "pace") + "/mi", "Fastest Pace", fmt(it)) }
-        best({ S.num(it, "power") })?.let { cells += Triple(n(S.num(it, "power")) + "W", "Peak Avg Power", fmt(it)) }
-        best({ S.num(it, "elevGain") })?.let { cells += Triple(comma(S.num(it, "elevGain")) + " ft", "Most Elev Gain", fmt(it)) }
-        best({ S.num(it, "calories") })?.let { cells += Triple(comma(S.num(it, "calories")) + " cal", "Most Calories", fmt(it)) }
-        if (cells.isEmpty()) return
-        if (!toggle(col, "pr", "🏆 Personal Records")) return
-        grid(col, cells)
-    }
-
     // ── 🏁 Estimated Race Times ──
     fun racePredictor(col: LinearLayout, all: List<JSONObject>) {
         var best: JSONObject? = null; var bestP = 0

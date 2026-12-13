@@ -150,9 +150,6 @@ object CommandCenter {
         }
     }
 
-    /** Finished runs go into Activities automatically. */
-    fun autoOn(@Suppress("UNUSED_PARAMETER") ctx: Context) = true
-
     /** Puts each run into BeyondStride's own Activities (once). Returns how many were added. Call off the main thread. */
     fun upload(ctx: Context, starts: List<Long>): Int {
         var n = 0
