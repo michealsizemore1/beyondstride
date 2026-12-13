@@ -753,7 +753,7 @@ class LifeActivity : Activity() {
         init {
             view.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 medBox.gravity = android.view.Gravity.CENTER; medBox.textSize = 14f
-                medBox.setOnClickListener { st = CYCLE[(CYCLE.indexOf(st) + 1) % CYCLE.size]; paintBox(medBox, st); js("ccNative.setCheck('spMeditation',${JSONObject.quote(st)})") }
+                medBox.setOnClickListener { st = CYCLE[(CYCLE.indexOf(st) + 1) % CYCLE.size]; paintBox(medBox, st); LifeWrite.check(this@LifeActivity, web, null, "spMeditation", st) }   // ✍️ step 2b
                 addView(medBox, LinearLayout.LayoutParams(d(28), d(28)))
                 addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(d(10), 0, 0, 0)
                     addView(RunUi.text(this@LifeActivity, "🧘 Meditation today", Color.WHITE, 16f, true)); addView(medLine); addView(medWeek) }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) })
@@ -1274,7 +1274,7 @@ class LifeActivity : Activity() {
             inputType = if (number) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_DONE
             background = RunUi.rounded(0xFF26302C.toInt(), d(8).toFloat()); setPadding(d(10), d(6), d(10), d(6))
-            val commit = Runnable { js("ccNative.setField(${JSONObject.quote(id)},${JSONObject.quote(text.toString())})") }
+            val commit = Runnable { LifeWrite.field(this@LifeActivity, web, id, text.toString()) }   // ✍️ step 2b
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -1292,7 +1292,7 @@ class LifeActivity : Activity() {
             card.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(if (key == null) d(38) else 0, d(5), 0, d(5))
                 if (key != null) {
                     val box = TextView(this@LifeActivity).apply { gravity = android.view.Gravity.CENTER; textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-                        setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); js("ccNative.setCheck(${JSONObject.quote(key)},${JSONObject.quote(n)})") } }
+                        setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); LifeWrite.check(this@LifeActivity, web, null, key, n) }   // ✍️ step 2b: saved by BeyondStride first }
                     boxes[key] = box; paintBox(box, ""); addView(box, LinearLayout.LayoutParams(d(28), d(28)).apply { marginEnd = d(10) })
                 }
                 addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0) })

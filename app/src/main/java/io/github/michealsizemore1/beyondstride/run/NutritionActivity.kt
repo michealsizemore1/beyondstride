@@ -68,6 +68,7 @@ class NutritionActivity : Activity() {
     }
 
     private fun render() {
+        val tp = TabSpeed.Parts("Nutrition")
         val ctx = this
         fun dp(v: Int) = RunUi.dp(ctx, v)
         val N = Nutrition
@@ -78,6 +79,7 @@ class NutritionActivity : Activity() {
         val at = NutritionStore.fetchedAt(this)
         if (at > 0) col.addView(RunUi.text(this, "Updated " + android.text.format.DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), 60_000L), RunUi.DIM, 11f))
 
+        tp.mark("start")
         // Day picker: ‹ previous day · date (tap for a calendar) · next day ›. Everything below is for that day.
         val vd = java.time.LocalDate.parse(NutriDay.date()); val today0 = java.time.LocalDate.now()
         fun go(d: java.time.LocalDate) {
@@ -104,19 +106,23 @@ class NutritionActivity : Activity() {
             col.addView(RunUi.text(ctx, "Back to today ▸", RunUi.ACCENT, 13f, true).apply { setPadding(0, dp(6), 0, 0); setOnClickListener { go(today0) } })
         }
 
+        tp.mark("Day picker  previous day  date")
         // Today: calories, macros, fluids (and weights).
         col.addView(RunUi.section(this, if (NutriDay.isToday()) "TODAY" else vd.format(java.time.format.DateTimeFormatter.ofPattern("EEEE", Locale.US)).uppercase()))
         col.addView(RunUi.card(this).apply { NutritionUi.today(this@NutritionActivity, this, withMicros = false, big = true, chips = false) { render() } })
+        tp.mark("Today calories macros fluids a")
         // 🧠 Ask Coach about today's food (Coach AI with Nutrition picked).
         if (NutriDay.isToday()) col.addView(RunUi.compactRow(this, "🧠", "Ask Coach about today's food", "Coach AI with your nutrition picked", 0xFF2A2140.toInt()) {
             startActivity(android.content.Intent(this, CoachActivity::class.java).putExtra("scope", "food")) })
 
+        tp.mark("Ask Coach about todays food Co")
         // Macros & Micronutrients: food quality, macro ratio, micronutrient quality and tiles.
         if (t != null && t.count > 0) {
             col.addView(RunUi.section(this, "MACROS & MICRONUTRIENTS"))
             col.addView(RunUi.card(this).apply { NutritionUi.macrosMicros(this@NutritionActivity, this, t) })
         }
 
+        tp.mark("Macros & Micronutrients food q")
         // 🍽️ Pre-Run Meal Ideas — the day before a hard workout, from your Healthy 7+ foods (🔀 Shuffle for others). Tap a food to log it.
         t?.prerun?.takeIf { it.isNotEmpty() && NutriDay.isToday() }?.let { pj -> try {
             val o = org.json.JSONObject(pj); val sets = o.optJSONArray("sets")
@@ -143,6 +149,7 @@ class NutritionActivity : Activity() {
             })
         } catch (e: Exception) { } }
 
+        tp.mark("Pre-Run Meal Ideas  the day be")
         // 🏃 Long-run fueling (today's or tomorrow's long run).
         if (NutriDay.isToday()) Insights.longRun(this)?.let { lr ->
             col.addView(RunUi.section(this, "LONG-RUN FUELING"))
@@ -153,8 +160,10 @@ class NutritionActivity : Activity() {
             })
         }
 
+        tp.mark("Long-run fueling todays or tom")
         // FOOD LOG: every meal with its foods. Tap a food to change it; ＋ to add.
         col.addView(RunUi.section(this, "FOOD LOG"))
+        tp.mark("FOOD LOG every meal with its f")
         // Food log tools — the Command Center's six buttons, same colors and place (above the meals).
         run {
             fun tools(mode: String) = startActivity(android.content.Intent(ctx, NutritionToolsActivity::class.java).putExtra("mode", mode))
@@ -177,6 +186,7 @@ class NutritionActivity : Activity() {
             col.addView(RunUi.text(ctx, "Your foods are below the meals. For something new, tap + Add on the meal. Tap a food in a meal to change or delete it; hold a meal to clear it.", RunUi.DIM, 10f).apply { setPadding(dp(2), dp(4), 0, 0) })
         }
 
+        tp.mark("Food log tools  the Command Ce")
         // One card per meal, like the Command Center: icon · name · count and kcal · 💾 · colored ＋ Add · ▸ to open/close.
         run {
             val foods = t?.foods ?: emptyList()
@@ -268,6 +278,7 @@ class NutritionActivity : Activity() {
             }
         }
 
+        tp.mark("One card per meal like the Com")
         // Your foods, like the Command Center's panel: Recent · Food Database · Healthy 7+ · Saved Meals, search, sort, "Add to …".
         col.addView(RunUi.card(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(14) }
@@ -387,6 +398,7 @@ class NutritionActivity : Activity() {
             fill()
         })
 
+        tp.mark("Your foods like the Command Ce")
         // LIQUIDS — like the Command Center's: Water, Sports Nutrition Drinks, Other Drinks (tap ± for a cup, hold for 1 oz).
         col.addView(RunUi.section(this, "LIQUIDS"))
         run {
@@ -428,12 +440,15 @@ class NutritionActivity : Activity() {
             col.addView(RunUi.text(ctx, "Tap − / + for a cup (8 oz); press and hold for 1 oz.", RunUi.DIM, 10f).apply { setPadding(dp(2), dp(4), 0, 0) })
         }
 
+        tp.mark("LIQUIDS  like the Command Cent")
         // (LAST 7 DAYS calorie bars removed Dec 12 2026, audit item 12: THIS WEEK and the tables cover it.)
 
+        tp.mark("LAST 7 DAYS calorie bars remov")
         // 🍎 By day: Nutrition and Micronutrients tables (moved here from Life → Weekly), colored like the Command Center.
         col.addView(RunUi.section(this, "WEEKLY · MONTHLY · YEARLY"))
         WeekTables.nutritionSections(this).forEach { col.addView(it) }
 
+        tp.mark("By day Nutrition and Micronutr")
         // THIS WEEK: the Command Center's three charts (Sun–Sat).
         run {
             val W = io.github.michealsizemore1.beyondstride.WeekChart
@@ -456,6 +471,7 @@ class NutritionActivity : Activity() {
                 0xFF16A085.toInt(), " oz") { it.waterOz.toDouble() }
         }
 
+        tp.mark("THIS WEEK the Command Centers")
         // Keep the page where it was when it's redrawn (opening a meal, adding or editing a food…).
         val keepY = scroller?.scrollY ?: 0
         val sv = ScrollView(this).apply {
@@ -463,6 +479,7 @@ class NutritionActivity : Activity() {
             addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
         }
         scroller = sv
+        tp.mark("Keep the page where it was whe"); tp.done(this)
         setContentView(RunUi.tabbed(this, sv, RunUi.TAB_NUTRITION))
         if (keepY > 0) sv.post { sv.scrollTo(0, keepY) }
     }

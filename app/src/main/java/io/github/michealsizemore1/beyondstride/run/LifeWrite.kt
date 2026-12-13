@@ -31,7 +31,7 @@ object LifeWrite {
     fun setOn(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("on", v).apply()
 
     /** A change waiting for the Command Center: field of planner_<date> → value (String state/text or Boolean), the call. */
-    private class W(val date: String, val field: String, val value: Any, val call: String, val at: Long, var applied: Long = 0L, var tries: Int = 0)
+    private class W(val date: String, val field: String, val value: Any, val call: String, val at: Long, var applied: Long = 0L, var tries: Int = 0, val loose: Boolean = false)
     private val waiting = java.util.concurrent.ConcurrentHashMap<String, W>()
     @Volatile private var loaded = false
     private fun keyOf(date: String, field: String) = "$date|$field"
@@ -39,10 +39,10 @@ object LifeWrite {
     private fun load(ctx: Context) { if (loaded) return; synchronized(this) { if (loaded) return
         try { val a = org.json.JSONArray(p(ctx).getString("waiting", "[]")); for (i in 0 until a.length()) { val o = a.getJSONObject(i)
             val v: Any = if (o.has("b")) o.getBoolean("b") else o.optString("v")
-            waiting[keyOf(o.getString("d"), o.getString("f"))] = W(o.getString("d"), o.getString("f"), v, o.getString("c"), o.getLong("at"), o.optLong("ap"), o.optInt("t")) } } catch (e: Exception) { }
+            waiting[keyOf(o.getString("d"), o.getString("f"))] = W(o.getString("d"), o.getString("f"), v, o.getString("c"), o.getLong("at"), o.optLong("ap"), o.optInt("t"), o.optBoolean("l")) } } catch (e: Exception) { }
         loaded = true } }
     private fun persist(ctx: Context) {
-        val a = org.json.JSONArray(); waiting.values.forEach { w -> a.put(JSONObject().put("d", w.date).put("f", w.field).put("c", w.call).put("at", w.at).put("ap", w.applied).put("t", w.tries)
+        val a = org.json.JSONArray(); waiting.values.forEach { w -> a.put(JSONObject().put("d", w.date).put("f", w.field).put("c", w.call).put("at", w.at).put("ap", w.applied).put("t", w.tries).put("l", w.loose)
             .apply { if (w.value is Boolean) put("b", w.value) else put("v", w.value) }) }
         p(ctx).edit().putString("waiting", a.toString()).apply()
     }
@@ -68,11 +68,20 @@ object LifeWrite {
     fun focusText(ctx: Context, web: WebView?, date: String?, id: String, text: String) {
         val d = date ?: today(); save(ctx, web, d, id + "t", text, "ccNative.setText(${q(id)},${q(text)},${q(d)})") }
 
-    private fun save(ctx: Context, web: WebView?, date: String, field: String, value: Any, call: String) {
+    // ── Step 2b (Dec 12 2026, owner's screenshot: Daily in step, every 🌱 check green): Wellness & Meditation ──
+    // The Wellness and Meditation check boxes use [check] (same planner_<date> fields). Typed Wellness values (BP, pulse,
+    // weight, sleep, dog walk, steps…) are always for today, like the Command Center's own Wellness boxes; its auto-checks
+    // (typing a value ticks the box) still happen in the Command Center and come back through the copy, so they're not
+    // copied here. The meditation session log (medit_sessions) still goes through the Command Center.
+    /** A Wellness value field (wBPVal, wPulseVal, wRestHRVal, wMedsVal, wWghtVal, wSleepVal, wSleepScore, exDogWalkVal, exSteps). */
+    fun field(ctx: Context, web: WebView?, id: String, value: String) {
+        save(ctx, web, today(), id, value, "ccNative.setField(${q(id)},${q(value)})", loose = true) }
+
+    private fun save(ctx: Context, web: WebView?, date: String, field: String, value: Any, call: String, loose: Boolean = false) {
         val app = ctx.applicationContext
         if (!on(app)) { web?.evaluateJavascript("window.ccNative&&$call", null); return }
         load(app)
-        val w = W(date, field, value, call, System.currentTimeMillis()); waiting[keyOf(date, field)] = w; persist(app)
+        val w = W(date, field, value, call, System.currentTimeMillis(), loose = loose); waiting[keyOf(date, field)] = w; persist(app)
         // 1. BeyondStride's own copy first (same thread as the page's saves, so the order is kept).
         LifeStore.edit(app, "planner_$date") { cur -> val o = try { JSONObject(cur ?: "{}") } catch (e: Exception) { JSONObject() }
             o.put(field, value); o.toString() }
@@ -105,6 +114,8 @@ object LifeWrite {
         mine.forEach { w ->
             val same = if (w.value is Boolean) o.has(w.field) && o.optBoolean(w.field) == w.value else o.optString(w.field) == w.value
             if (same) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") }
+            // A typed Wellness value the Command Center took but tidied (e.g. sleep 7.5 → 7:30): its version wins.
+            else if (w.loose && w.applied > 0L && o.has(w.field)) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") }
             else { o.put(w.field, w.value); changed = true }
         }
         if (done) persist(ctx)
@@ -120,7 +131,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily checks and Focus saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Daily, Wellness & Meditation saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

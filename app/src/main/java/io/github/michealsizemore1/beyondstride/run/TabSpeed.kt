@@ -57,6 +57,16 @@ object TabSpeed {
         } } catch (e: Exception) { }
     }
 
+    /**
+     * Section timer for a screen's redraw (Dec 12 2026): mark("weather") after each part; done() keeps the parts that took
+     * 100 ms or more, so System health can name the slow piece ("Today › weather 1.8 s"), not just the screen.
+     */
+    class Parts(private val screen: String) {
+        private var t = SystemClock.uptimeMillis(); private val slow = ArrayList<Pair<String, Long>>()
+        fun mark(label: String) { val n = SystemClock.uptimeMillis(); if (n - t >= 100L) slow += label to (n - t); t = n }
+        fun done(ctx: Context) { slow.forEach { (l, ms) -> add(ctx, "part", "$screen › $l", ms) } }
+    }
+
     private val lock = Any()
     private fun add(ctx: Context, kind: String, screen: String, ms: Long) {
         if (screen.isEmpty()) return
@@ -84,6 +94,8 @@ object TabSpeed {
         val worst = fr.groupBy { it.screen }.map { (k, v) -> Triple(k, v.size, v.maxOf { it.ms }) }.sortedByDescending { it.third }.take(4)
         if (worst.isNotEmpty()) out.append(" · freezes (3 days): " + worst.joinToString(", ") { "${it.first} ${it.second}× up to ${s(it.third)}" })
         else out.append(" · no freezes in 3 days")
+        list(ctx, "part").groupBy { it.screen }.map { (k, v) -> k to v.maxOf { it.ms } }.sortedByDescending { it.second }.take(3)
+            .takeIf { it.isNotEmpty() }?.let { l -> out.append(" · slowest parts: " + l.joinToString(", ") { "${it.first} ${s(it.second)}" }) }
         return out.toString()
     }
     /** Red when a tab typically takes over a second, or the screen froze for 2 s+ in the last day. */

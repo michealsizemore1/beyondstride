@@ -16,9 +16,18 @@ object FoodLibrary {
 
     private fun p(ctx: Context) = ctx.getSharedPreferences("foodlib", 0)
     private fun lib(ctx: Context): JSONObject = try { JSONObject(p(ctx).getString("lib", "{}")) } catch (e: Exception) { JSONObject() }
+    /** Read-only copy for the lists (favorites, Healthy 7+, saved meals), parsed once per change (Dec 12 2026, Nutrition speed).
+     *  Anything that changes the library still uses [lib] (a fresh copy). */
+    @Volatile private var libCache: Pair<String, JSONObject>? = null
+    private fun libRead(ctx: Context): JSONObject {
+        val raw = p(ctx).getString("lib", "{}") ?: "{}"
+        libCache?.let { (k, o) -> if (k === raw || (k.length == raw.length && k == raw)) return o }
+        val o = try { JSONObject(raw) } catch (e: Exception) { JSONObject() }
+        libCache = raw to o; return o
+    }
 
     fun favorites(ctx: Context): List<Food.Item> {
-        val l = Food.parseList(lib(ctx).optJSONArray("favorites"))
+        val l = Food.parseList(libRead(ctx).optJSONArray("favorites"))
         // ⭐ tapped here but not in the Command Center's list yet: show them already.
         val names = l.map { it.name.lowercase().trim() }.toSet()
         val pend = io.github.michealsizemore1.beyondstride.Hydration.changes(ctx).filter { it.f == "favAdd" }
@@ -45,9 +54,17 @@ object FoodLibrary {
     }
 
     /** Photos taken here for foods in a meal: by food id and by name (so the same food shows it again). */
-    private fun photos(ctx: Context): JSONObject = try { JSONObject(p(ctx).getString("photos", "{}")) } catch (e: Exception) { JSONObject() }
+    // Parsed once per change (Dec 12 2026): the saved photos are data URLs, so this text can be several MB, and it was parsed
+    // again for every food row (up to 200 per Nutrition redraw) — the cause of Nutrition's 10-second freezes (⏱ Tab speed).
+    @Volatile private var phCache: Pair<String, JSONObject>? = null
+    private fun photos(ctx: Context): JSONObject {
+        val raw = p(ctx).getString("photos", "{}") ?: "{}"
+        phCache?.let { (k, o) -> if (k === raw || (k.length == raw.length && k == raw)) return o }
+        val o = try { JSONObject(raw) } catch (e: Exception) { JSONObject() }
+        phCache = raw to o; return o
+    }
     fun setPhoto(ctx: Context, f: Food.Item, dataUrl: String, date: String) {
-        val ph = photos(ctx).put("id:" + f.id, dataUrl).put("n:" + f.name.lowercase().trim(), dataUrl)
+        val ph = JSONObject(photos(ctx).toString()).put("id:" + f.id, dataUrl).put("n:" + f.name.lowercase().trim(), dataUrl)
         p(ctx).edit().putString("photos", ph.toString()).apply()
         io.github.michealsizemore1.beyondstride.Hydration.queue(ctx, "foodPhoto", JSONObject().put("id", f.id).put("image", dataUrl), date)
         Thread { HydrationSync.flush(ctx.applicationContext) }.start()
@@ -60,20 +77,20 @@ object FoodLibrary {
         fix(l.optJSONArray("favorites")); fix(l.optJSONArray("healthy"))
         l.optJSONArray("meals")?.let { m -> for (i in 0 until m.length()) fix(m.optJSONObject(i)?.optJSONArray("items")) }
         if (changed) { setLib(ctx, l); libraryToWatch(ctx); quickToWatch(ctx) }
-        val ph = photos(ctx); ph.optString("n:$key").takeIf { it.isNotEmpty() }?.let { ph.put("n:" + new.trim().lowercase(), it); p(ctx).edit().putString("photos", ph.toString()).apply() }
+        val ph = JSONObject(photos(ctx).toString()); ph.optString("n:$key").takeIf { it.isNotEmpty() }?.let { ph.put("n:" + new.trim().lowercase(), it); p(ctx).edit().putString("photos", ph.toString()).apply() }
     }
 
     /** Stand-alone: the database saved as BeyondStride's own. */
     fun libJson(ctx: Context) = lib(ctx)
     fun setLib(ctx: Context, o: JSONObject) { p(ctx).edit().putString("lib", o.toString()).putLong("at", System.currentTimeMillis()).apply(); CloudCopy.dirty(ctx) }
-    fun healthy(ctx: Context) = Food.parseList(lib(ctx).optJSONArray("healthy"))
+    fun healthy(ctx: Context) = Food.parseList(libRead(ctx).optJSONArray("healthy"))
     /** Healthy 7+ foods as stored (with meal counts and scores) — for Pre-Run Meal Ideas. */
     fun healthyRaw(ctx: Context): List<JSONObject> = lib(ctx).optJSONArray("healthy")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) } } ?: emptyList()
     fun setHealthyRaw(ctx: Context, list: List<JSONObject>) {
         val l = lib(ctx).put("healthy", org.json.JSONArray().apply { list.forEach { put(it) } })
         p(ctx).edit().putString("lib", l.toString()).apply()
     }
-    fun meals(ctx: Context): List<Meal> = lib(ctx).optJSONArray("meals")?.let { a ->
+    fun meals(ctx: Context): List<Meal> = libRead(ctx).optJSONArray("meals")?.let { a ->
         (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { Meal(it.optString("name"), it.optString("category"), Food.parseList(it.optJSONArray("items"))) }
     } ?: emptyList()
 

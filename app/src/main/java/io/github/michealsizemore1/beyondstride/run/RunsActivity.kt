@@ -174,6 +174,7 @@ open class RunsActivity : Activity() {
     }
 
     private fun render() {
+        val tp = TabSpeed.Parts("Today")
         PhoneStatus.push(this)
         val ctx = this
         val dp = { v: Int -> RunUi.dp(ctx, v) }
@@ -221,15 +222,19 @@ open class RunsActivity : Activity() {
         fun divider() = android.view.View(ctx).apply { setBackgroundColor(0x22FFFFFF) }
             .also { it.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, dp(1)).apply { topMargin = dp(10); bottomMargin = dp(10) } }
 
+        tp.mark("start")
         // (📝 My notes is at the bottom of Today; 🧠 Coach AI sits under "This morning".)
 
+        tp.mark("My notes is at the bottom of T")
         // 🎨 Seasonal theme: a countdown under the title in the theme's colors.
         if (io.github.michealsizemore1.beyondstride.Theme.xmas) Seasons.countdown()?.let { t ->
             col.addView(RunUi.text(ctx, t, RunUi.ACCENT, 15f, true).apply {
                 background = RunUi.rounded((io.github.michealsizemore1.beyondstride.Theme.season?.edge ?: 0) and 0x00FFFFFF or 0x40000000, dp(14).toFloat()); setPadding(dp(14), dp(8), dp(14), dp(8))
                 layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { topMargin = dp(10); bottomMargin = dp(4) } }) }
+        tp.mark("Seasonal theme a countdown und")
         // 🩺 Something important stopped working (Settings → System health; can be turned off there).
         try { SysHealth.todayBanner(this)?.let { col.addView(it) } } catch (e: Exception) { }
+        tp.mark("Something important stopped wo")
         // 0. Update available.
         io.github.michealsizemore1.beyondstride.Updater.available(this)?.let { up ->
             col.addView(RunUi.card(this).apply {
@@ -241,11 +246,13 @@ open class RunsActivity : Activity() {
             })
         }
 
+        tp.mark("0 Update available")
         // 1. TODAY: readiness + today's workout (+ trail).
         val rd = R.compute(io.github.michealsizemore1.beyondstride.ReadinessSync.checks(this),
             io.github.michealsizemore1.beyondstride.ReadinessSync.nights(this), runs.take(120), R.today(), fuelYesterday = io.github.michealsizemore1.beyondstride.NutritionStore.yesterday(this))
         val todayW = WorkoutStore.plan(this).optJSONObject(WorkoutStore.dayFmt.format(Date()))
         col.addView(RunUi.section(this, "TODAY"))
+        tp.mark("1 TODAY readiness  todays work")
         // 📈 Markets (the stock indexes and futures from MSIZ Terminal).
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -262,25 +269,30 @@ open class RunsActivity : Activity() {
                 override fun onViewDetachedFromWindow(v: android.view.View) { card.removeCallbacks(tick) }
             })
         })
+        tp.mark("Markets the stock indexes and")
         // 💳 Spending from M&C Money: today, yesterday and this week (Sun–Sat).
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
             TodaySpending.fill(this@RunsActivity, this)
         })
+        tp.mark("Spending from M&C Money today")
         // 🏖️ Retirement from the Retirement Planner: countdown, plan confidence, assets, net worth.
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
             TodayRetirement.fill(this@RunsActivity, this)
         })
+        tp.mark("Retirement from the Retirement")
         // ❤️ Health from the Health Records app: next appointment, refills due, labs to watch (only when installed).
+        tp.mark("Health from the Health Records")
         // 📅 Calendar from the Life tab's Daily calendar (not the training plan). Took the Health card's place, Nov 27 2026.
         if (TodayCalendar.shown(this)) col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
             TodayCalendar.fill(this@RunsActivity, this)
         })
+        tp.mark("Calendar from the Life tabs Da")
         // 🌤 Weather.
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -293,9 +305,11 @@ open class RunsActivity : Activity() {
             setOnClickListener { refresh(true) }
             if (TodayWeather.stale(ctx)) refresh(false)
         })
+        tp.mark("Weather")
         // 🔋 Body Battery data (its own tile, under "This morning").
         if (System.currentTimeMillis() - DayStress.lastRead(this) > 15 * 60_000L) { val app = applicationContext
             Thread { try { DayStress.sync(app) } catch (e: Exception) { }; try { DailySummary.publish(app) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing && System.currentTimeMillis() - DayStress.lastRead(app) < 60_000L) render() } }.start() }
+        tp.mark("Body Battery data its own tile")
         // ☀️ This morning: the morning report (until noon), readiness and last night's sleep.
         col.addView(RunUi.card(this).apply {
             layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { bottomMargin = dp(8) }
@@ -334,10 +348,13 @@ open class RunsActivity : Activity() {
                 })
             }
         })
+        tp.mark("This morning the morning repor")
         // (🔋 Body Battery tile removed Dec 12 2026, audit item 11: Readiness + Recovery time cover it.)
+        tp.mark("Body Battery tile removed Dec")
         // 🧠 Coach AI: one compact row, right after the morning check.
         col.addView(RunUi.compactRow(this, "🧠", "Ask Coach AI", "Runs, recovery, food, the plan… whatever you pick", 0xFF2A2140.toInt()) {
             startActivity(Intent(ctx, CoachActivity::class.java)) })
+        tp.mark("Coach AI one compact row right")
         // Today's workout.
         col.addView(RunUi.card(this).apply {
             addView(LinearLayout(ctx).apply {
@@ -366,6 +383,7 @@ open class RunsActivity : Activity() {
             })
         })
 
+        tp.mark("Todays workout")
         // 2. Activities + LiveTrack.
         val unsentCc = runs.map { it.optLong("start") }.filter { !PhoneRuns.sentToCommandCenter(this, it) }
         val live = getSharedPreferences("runsettings", 0).getBoolean("liveOn", false)
@@ -400,6 +418,7 @@ open class RunsActivity : Activity() {
         })
 
 
+        tp.mark("2 Activities  LiveTrack")
         // 🌱 Life: My Schedule (next items), Today's Focus and today's checks — the morning screen's Command Center part.
         if (LifeTab.on(this)) {
             val tl = todayLife ?: TodayLife(this).also { todayLife = it }
@@ -408,6 +427,7 @@ open class RunsActivity : Activity() {
             col.addView(tl.view)
         }
 
+        tp.mark("Life My Schedule next items To")
         // 3. THIS WEEK: miles, runs, training load.
         val cal = java.util.Calendar.getInstance()
         cal.set(java.util.Calendar.HOUR_OF_DAY, 0); cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0)
@@ -418,6 +438,7 @@ open class RunsActivity : Activity() {
         val monthStart = cal.timeInMillis
         fun miles(from: Long) = runs.filter { it.optLong("start") >= from }.sumOf { it.optDouble("distance") }
         val ld = I.load(runs.take(200))
+        tp.mark("3 THIS WEEK miles runs trainin")
         // Same miles as Activities → Mileage (every source, Mon–Sun); BeyondStride's own runs until Activities arrive.
         val am = ActivityStore.mileage(this)
         am?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setMileage(this, it.week, it.runs, it.month) }
@@ -469,8 +490,10 @@ open class RunsActivity : Activity() {
                 setOnClickListener { startActivity(Intent(ctx, RunDetailActivity::class.java).putExtra("start", start)) }
             })
         }
+        tp.mark("Same miles as Activities  Mile")
         // 📝 My notes: ideas to add later (bottom of Today).
         col.addView(notesCard())
+        tp.mark("My notes ideas to add later bo"); tp.done(this)
         setContentView(RunUi.tabbed(this, ScrollView(this).apply {
             setBackgroundColor(RunUi.BG)
             addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))

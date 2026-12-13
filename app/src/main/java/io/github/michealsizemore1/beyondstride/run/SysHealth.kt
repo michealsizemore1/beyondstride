@@ -296,7 +296,7 @@ class SystemHealthActivity : Activity() {
         sw("Warn me when something stops", "A red line on Today and at most one notification a day (phone only)", SysHealth.warnOn(this)) { SysHealth.setWarn(this, it) }
         sw("Weekly self-check notification", "Sunday daytime, only when it finds something (phone only)", SelfCheck.notifyOn(this)) { SelfCheck.setNotify(this, it) }
         sw("Track which screens I use", "Stays on this phone; only used for the list above", SysHealth.trackOn(this)) { SysHealth.setTrack(this, it) }
-        sw("Life saving by BeyondStride", "Daily checks and Today's Focus are saved by BeyondStride first, then the Command Center is kept in step. Off = saved by the Command Center as before", LifeWrite.on(this)) { LifeWrite.setOn(this, it) }
+        sw("Life saving by BeyondStride", "Daily checks, Today's Focus, Wellness and Meditation are saved by BeyondStride first, then the Command Center is kept in step. Off = saved by the Command Center as before", LifeWrite.on(this)) { LifeWrite.setOn(this, it) }
         sw("Life screens read BeyondStride's copy", "Daily, Wellness, Reviews, Calendar, Bible, Habits. An area whose 🌱 check fails goes back to the Command Center's answers by itself", LifeRead.on(this)) { LifeRead.setOn(this, it) }
         sw("Calendar card on Today", "Coming up on the Life tab's calendar (not workouts)", TodayCalendar.shown(this)) { TodayCalendar.setShown(this, it) }
 
