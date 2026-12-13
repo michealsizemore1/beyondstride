@@ -101,8 +101,7 @@ object Reminders {
 
     /** Checks again for the morning report 16 minutes after the morning check (the scale may still be syncing). */
     fun morningLater(ctx: Context) {
-        try { WorkManager.getInstance(ctx).enqueueUniqueWork("morningReport", androidx.work.ExistingWorkPolicy.APPEND_OR_REPLACE,
-            androidx.work.OneTimeWorkRequestBuilder<MorningWork>().setInitialDelay(15, TimeUnit.MINUTES).build()) } catch (e: Exception) { }
+        try { WorkManager.getInstance(ctx).cancelUniqueWork("morningReport") } catch (e: Exception) { }   // no Morning Report notification any more
     }
     class MorningWork(c: Context, w: WorkerParameters) : Worker(c, w) {
         override fun doWork(): Result { try { WeightImport.takeIf { it.enabled(applicationContext) }?.sync(applicationContext) } catch (e: Exception) { }
@@ -110,7 +109,9 @@ object Reminders {
     }
 
     /** ☀️ Morning report notification (once a day; mirrors to the watch like any notification). */
-    fun morning(ctx: Context) { try { MorningReport.maybeNotify(ctx) { t, x -> notify(ctx, 960, t, x, RunsActivity::class.java) } } catch (e: Exception) { } }
+    // ☀️ The Morning Report notification was removed Dec 13 2026 (owner: not needed; the screen went Dec 12). Today and the
+    // watch still use MorningReport's numbers. Kept as a no-op so its callers stay simple.
+    @Suppress("UNUSED_PARAMETER") fun morning(ctx: Context) { }
 
     private fun notify(ctx: Context, id: Int, title: String, text: String, open: Class<*>) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return

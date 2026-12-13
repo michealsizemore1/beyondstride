@@ -97,7 +97,6 @@ object AutoUpdates {
             Job("⏰", "Background check (activities, weight, blood pressure, nutrition, calendar, System health)", Sched("About every hour", everyMin = 60, graceMin = 120), sh(ctx, "hourly")),
             Job("❤️", "Health Connect activities import", Sched("Every hour, and when you open the app", everyMin = 60, graceMin = 120),
                 stand.getLong("hcAt", 0L), note = if (!ActivityImport.enabled(ctx)) "Off" else "", unknown = !ActivityImport.enabled(ctx)),
-            Job("☀️", "Morning Report", Sched("Each morning when your check comes in (by ${fmtT(MorningReport.time(ctx))})", listOf(LocalTime.of(MorningReport.time(ctx) / 60, MorningReport.time(ctx) % 60)), graceMin = 180), sh(ctx, "morning")),
             Job("☁️", "Daily summary to the cloud", Sched("Whenever the day's numbers change"), sh(ctx, "daily")),
             Job("🌙", "Nightly backup (with all your apps' data)", Sched("11:45 PM every night", listOf(t(23, 45)), graceMin = 90),
                 Backup.dailyLastAt(ctx), ok = !Backup.dailyInfo(ctx).startsWith("Nightly backup failed"), note = if (!Backup.dailyOn(ctx)) "Off" else "", unknown = !Backup.dailyOn(ctx)),

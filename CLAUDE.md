@@ -108,6 +108,7 @@ Read this before you change anything. These are the owner's standing decisions.
 - 20: watch face nutrition complications (calories, protein, carbs, fat, fluids) removed.
 - 22: System health shows one 🕒 Automatic updates line (missed/late jobs) instead of separate lines for daily summaries, AI review, weather and update checks (hourly jobs and the nightly backup keep their own lines).
 - Dec 12 2026 (owner): Nutrition's "🧠 Ask Coach about today's food" row removed; Coach AI on Today (pick Nutrition) covers it.
+- Dec 13 2026 (owner): the ☀️ Morning Report notification is gone too (`Reminders.morning` no-op, `morningLater` cancels its work, its Settings switch/time and Automatic updates entry removed). `MorningReport.build` still feeds Today/the watch summary and EveningReport.
 - Not done: 19 (watch Run history is the detail view behind the watch's Activities and last-run card, not a second menu) and 21 (removing My Schedule from Today's Life card was blocked by a safety check on Life tab changes; needs the owner to ask again).
 
 ## Speed (Dec 12 2026)

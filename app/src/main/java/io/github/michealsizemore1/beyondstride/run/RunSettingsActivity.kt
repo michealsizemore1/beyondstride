@@ -287,10 +287,6 @@ class RunSettingsActivity : Activity() {
             ?: Backup.dailyInfo(ctx).ifBlank { "First nightly backup: tonight at 11:45 PM" }, RunUi.MUTED, 12f).apply { setPadding(dp(4), 0, 0, dp(6)) })
         // 🔔 Reminders (checked about once an hour; each one at most once).
         col.addView(RunUi.text(this, "🔔 Reminders", Color.WHITE, 15f, true).apply { setPadding(0, dp(14), 0, 0) })
-        switch("☀️ Morning report", "Right after your morning check and weigh-in (or by " + java.time.LocalTime.of(MorningReport.time(this) / 60, MorningReport.time(this) % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)) +
-            " if you skip them): readiness, today's workout, weather, fuel, weight, week so far", MorningReport.enabled(this)) { MorningReport.setEnabled(ctx, it) }
-        col.addView(RunUi.text(this, "Morning report time: change ›", RunUi.ACCENT, 13f, true).apply { setPadding(dp(4), dp(2), 0, dp(6))
-            setOnClickListener { val m = MorningReport.time(ctx); android.app.TimePickerDialog(ctx, { _, h, mi -> MorningReport.setTime(ctx, h * 60 + mi); render() }, m / 60, m % 60, false).show() } })
         switch("⚖️ Weigh-in before a run", "15 minutes before your usual run time (" + java.time.LocalTime.of(Reminders.preTime(this) / 60, Reminders.preTime(this) % 60).format(java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.US)) +
             "), on days with a planned run you haven't done yet — skipped if a pre-run weight is in", Reminders.preOn(this)) { Reminders.setPre(ctx, it) }
         col.addView(RunUi.text(this, "Usual run time: change ›", RunUi.ACCENT, 13f, true).apply { setPadding(dp(4), dp(2), 0, dp(6))
