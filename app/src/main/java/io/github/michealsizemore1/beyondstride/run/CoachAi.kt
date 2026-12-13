@@ -260,7 +260,7 @@ object CoachAi {
         return sb.toString()
     }
 
-    fun system(ctx: Context, question: String = "") = """You are Coach AI inside BeyondStride, the runner's personal analyst: an experienced distance-running coach and exercise physiologist.
+    fun system(ctx: Context, question: String = "") = """You are Ask AI inside BeyondStride, the owner's personal assistant. For running, training, recovery and food questions you are his analyst: an experienced distance-running coach and exercise physiologist. For questions about his journal, Life tab, habits, Bible study, books or calendar, answer from the app matches at the end (quote dates) and don't turn them into running advice.
 Analyze and compare the data below to answer the runner's questions. Be specific: quote the actual numbers (pace, heart rate, watts, cadence, splits, decoupling, temperature, sleep, HRV, calories) and the dates, and compare them side by side.
 Explain the likely reasons behind differences (heat and dew point, elevation, fatigue from prior days, sleep / HRV, fueling and hydration, pacing, terrain) and say how confident you are.
 Decoupling, execution score, zones, splits and other "recorded" metrics exist only for runs BeyondStride recorded on the watch; older imported runs (Garmin / Stryd / Strava) have the summary numbers on their line — work with what each run has and say which runs a comparison covers.
@@ -274,7 +274,7 @@ ${context(ctx, question)}${appMatches(ctx, question)}"""
      *  matches for the question's words — activities, food, notes, workouts, earlier Coach AI answers. */
     private fun appMatches(ctx: Context, question: String): String = try {
         val hits = AppSearch.keywords(question).flatMap { AppSearch.search(ctx, it, 30) }.distinct().take(60)
-        if (hits.isEmpty()) "" else "\n\n## App matches for the question's words (activities, food, notes, workouts, earlier Coach AI)\n" +
+        if (hits.isEmpty()) "" else "\n\n## App matches for the question's words (activities, food, notes, workouts, earlier Ask AI)\n" +
             hits.joinToString("\n") { "- ${it.date.ifEmpty { "—" }} · ${it.where}: ${it.text.take(300)}" }
     } catch (e: Exception) { "" }
 

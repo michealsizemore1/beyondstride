@@ -104,7 +104,7 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
         }
     private fun searchCard() = RunUi.card(act).apply {
         title(this, "🔍 Search everything")
-        val q = input("Search journal, reviews, Bible notes, activities, food, notes, workouts, Coach AI…").apply { imeOptions = EditorInfo.IME_ACTION_SEARCH }
+        val q = input("Search journal, reviews, Bible notes, activities, food, notes, workouts, Ask AI…").apply { imeOptions = EditorInfo.IME_ACTION_SEARCH }
         fun run() {
             val text = q.text.toString(); if (text.trim().length < 2) return
             results.removeAllViews(); results.addView(RunUi.text(act, "Searching…", RunUi.MUTED, 12f).apply { setPadding(0, d(8), 0, d(2)) })
@@ -144,7 +144,7 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     /** 📁 Saved AI answers (Dec 12 2026, audit item 14: "Ask AI about everything" merged into 🧠 Coach AI; its saved answers stay here). */
     private fun savedCard() = RunUi.card(act).apply {
         title(this, "📁 Saved AI answers")
-        addView(note("To ask about your runs, food, notes and workouts, use 🧠 Coach AI on Today: it now looks through the rest of the app too."))
+        addView(note("To ask about your runs, food, notes and workouts, use the 🧠 Ask AI button (bottom right of each tab): it looks through the rest of the app too."))
         addView(archive)
     }
     private val askPoll: Runnable = object : Runnable { override fun run() {

@@ -18,7 +18,7 @@ import android.widget.TextView
 import android.widget.Toast
 import org.json.JSONObject
 
-/** 🧠 Coach AI — pick what it looks at, then ask it anything (a conversation). */
+/** 🧠 Ask AI (was "Coach AI" until Dec 13 2026) — pick what it looks at, then ask it anything (a conversation). */
 class CoachActivity : Activity() {
     private lateinit var col: LinearLayout
     private lateinit var scroll: ScrollView
@@ -69,6 +69,12 @@ class CoachActivity : Activity() {
         intent.getStringExtra("runId")?.let { id ->
             val sel = CoachAi.scopes(this); sel.add("runs"); CoachAi.setScopes(this, sel); CoachAi.setRunIds(this, listOf(id))
             input.setText("How did this run go, and what should I take from it?") }
+        // 🧠 Opened from a tab's button: start on that tab's topic (you can still switch the data buttons).
+        when (intent.getStringExtra("from")) {
+            "life" -> input.hint = "Ask about your journal, habits, Bible notes, books…"
+            "fitness" -> input.hint = "Ask about your runs, fitness, recovery…"
+            "nutrition" -> { input.hint = "Ask about your food, fluids, fueling…"; val sel = CoachAi.scopes(this); sel.add("food"); CoachAi.setScopes(this, sel) }
+        }
         if (intent.getStringExtra("scope") == "food") {
             val sel = CoachAi.scopes(this); sel.add("food"); CoachAi.setScopes(this, sel)
             input.setText("How was my eating today, and what should I change?") }
@@ -80,11 +86,11 @@ class CoachActivity : Activity() {
         val ctx = this; col.removeAllViews()
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            addView(RunUi.text(ctx, "🧠 Coach AI", Color.WHITE, 26f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(RunUi.text(ctx, "🧠 Ask AI", Color.WHITE, 26f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
             if (CoachAi.chat(ctx).length() > 0) addView(chip("New chat", false) { AlertDialog.Builder(ctx).setMessage("Start a new conversation?").setPositiveButton("New chat") { _, _ -> CoachAi.saveChat(ctx, org.json.JSONArray()); CoachAi.clearImages(ctx); render() }.setNegativeButton("Cancel", null).show() })
         })
         col.addView(RunUi.text(this, "Analyzes and compares your runs — and anything else you pick below. Ask follow-up questions like a conversation.", RunUi.MUTED, 12f).apply { setPadding(0, dp(2), 0, dp(10)) })
-        if (!AiFood.hasKey(this)) col.addView(RunUi.text(this, "Add your Anthropic key in Settings → AI food search to use Coach AI.", 0xFFFF8A80.toInt(), 13f, true).apply { setPadding(0, 0, 0, dp(8)) })
+        if (!AiFood.hasKey(this)) col.addView(RunUi.text(this, "Add your Anthropic key in Settings → AI food search to use Ask AI.", 0xFFFF8A80.toInt(), 13f, true).apply { setPadding(0, 0, 0, dp(8)) })
 
         // What it looks at.
         col.addView(RunUi.text(this, "WHAT TO LOOK AT", RunUi.MUTED, 11f, true))
@@ -246,7 +252,7 @@ class CoachActivity : Activity() {
             runOnUiThread {
                 busy = false; pending = null; if (isFinishing) return@runOnUiThread
                 render()
-                if (err != null) { Toast.makeText(this, "Coach AI: $err", Toast.LENGTH_LONG).show(); input.setText(q); if (photo != null) { attached = photo; showPreview() } }
+                if (err != null) { Toast.makeText(this, "Ask AI: $err", Toast.LENGTH_LONG).show(); input.setText(q); if (photo != null) { attached = photo; showPreview() } }
             }
         }.start()
     }

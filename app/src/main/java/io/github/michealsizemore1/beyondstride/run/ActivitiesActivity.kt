@@ -503,7 +503,7 @@ class ActivitiesActivity : Activity() {
             body.addView(LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL; background = RunUi.rounded(0xFF1E2E3A.toInt(), dp(7).toFloat()); setPadding(dp(10), dp(8), dp(10), dp(8))
                 layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) }
-                addView(txt("💬 Coach AI" + (if (when_.isNotEmpty()) " · $when_" else "") + "  ▸", 0xFF7DD3FC.toInt(), 12f, true))
+                addView(txt("💬 Ask AI" + (if (when_.isNotEmpty()) " · $when_" else "") + "  ▸", 0xFF7DD3FC.toInt(), 12f, true))
                 addView(txt("Q: " + n.optString("q"), Color.WHITE, 13f, true).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END })
                 addView(txt(plainA.lines().filter { it.isNotBlank() }.take(3).joinToString("\n"), RunUi.MUTED, 13f).apply { maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END })
                 setOnClickListener { android.app.AlertDialog.Builder(ctx).setTitle("💬 " + n.optString("q").take(80))

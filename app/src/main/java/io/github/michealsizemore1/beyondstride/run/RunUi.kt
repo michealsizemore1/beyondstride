@@ -278,7 +278,19 @@ object RunUi {
                 // The switch already sits below the status bar, so the page's own top gap can shrink.
                 ((content as? android.widget.ScrollView)?.getChildAt(0))?.let { c -> if (c.paddingTop > dp(act, 24)) c.setPadding(c.paddingLeft, dp(act, 8), c.paddingRight, c.paddingBottom) }
             }
-            addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            // 🧠 Ask AI button (Dec 13 2026, owner: one AI, reachable from every tab, starting on that tab's topic). Not on Apps.
+            val from = when (selected) { TAB_LIFE -> "life"; TAB_FITNESS, TAB_RUNS -> "fitness"; TAB_NUTRITION -> "nutrition"; TAB_TODAY -> "today"; else -> null }
+            if (from == null) addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
+            else addView(android.widget.FrameLayout(act).apply {
+                addView(content, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+                // Room at the end of the page so the button never hides the last line.
+                ((content as? android.widget.ScrollView)?.getChildAt(0))?.let { c -> if (c.getTag(0x7f0ab1e1) == null) { c.setTag(0x7f0ab1e1, true); c.setPadding(c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom + dp(act, 64)) } }
+                addView(text(act, "🧠", Color.WHITE, 24f).apply {
+                    gravity = Gravity.CENTER; contentDescription = "Ask AI"; elevation = dp(act, 6).toFloat()
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFF4C3A8C.toInt()); setStroke(dp(act, 2), 0xFFA78BFA.toInt()) }
+                    setOnClickListener { act.startActivity(android.content.Intent(act, CoachActivity::class.java).putExtra("from", from)) }
+                }, android.widget.FrameLayout.LayoutParams(dp(act, 56), dp(act, 56), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(act, 16), dp(act, 14)) })
+            }, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(line, LinearLayout.LayoutParams(MATCH_PARENT, 1))
             addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
             // ⌨️ Make room for the keyboard (the screen is drawn edge to edge, so it doesn't shrink by itself): while typing,

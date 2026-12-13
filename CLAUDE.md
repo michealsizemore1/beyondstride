@@ -97,6 +97,10 @@ Read this before you change anything. These are the owner's standing decisions.
 ## My Schedule rename (Dec 13 2026, owner: keep "Walk Buddy" through winter as an indoor version)
 - Tap an item → ✏️ Rename (not the training item): name + note from the day shown on, `bs_schedule_names` {id:{label,detail,from}} applied in `schedule()` (assets/cc/daily-planner-native.js, `ccNative.setName`; '' = back to the original, "Original name" button). Your own one-day items are renamed in `journal_manual_schedule_items`. The item keeps its id, so done/not done (e.g. Walk Buddy ↔ the exDogWalk check) works as before. Only BeyondStride's card shows the new name; the hidden Command Center page keeps the original.
 
+## 🧠 Ask AI (Dec 13 2026, owner: "Coach AI" was confusing since it also answers journal questions)
+- Coach AI renamed **Ask AI** everywhere the owner sees it (CoachActivity title, Activities' saved boxes, run edit row, search labels, system prompt: coach for running/food, plain assistant for journal/Life matches). Code names (CoachAi, CoachActivity, prefs "coach") unchanged.
+- A round 🧠 button (bottom right, above the tab bar) on Today, Life, Fitness/Activities and Nutrition (`RunUi.tabbed`, not Apps) opens it with `from` = today/life/fitness/nutrition: sets the ask box hint, Nutrition also turns on the food data. Today's "Ask Coach AI" row was removed (the button replaces it). Scroll pages get 64 dp extra bottom padding (tagged once) so the button never hides the last line.
+
 ## Spending card (Dec 3 2026)
 - M&C Money also shares each account's name, type and balance (`accounts:[{n,t,b}]` in the spending JSON, android-app/www/android-bridge.js in the CC repo). TodaySpending shows them as 🏦 Balances (checking/savings, then cards/loans as owed); collapsed line adds the checking total.
 

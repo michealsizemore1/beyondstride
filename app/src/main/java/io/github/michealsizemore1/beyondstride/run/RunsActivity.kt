@@ -370,9 +370,7 @@ open class RunsActivity : Activity() {
         tp.mark("This morning the morning repor")
         // (🔋 Body Battery tile removed Dec 12 2026, audit item 11: Readiness + Recovery time cover it.)
         tp.mark("Body Battery tile removed Dec")
-        // 🧠 Coach AI: one compact row, right after the morning check.
-        col.addView(RunUi.compactRow(this, "🧠", "Ask Coach AI", "Runs, recovery, food, the plan… whatever you pick", 0xFF2A2140.toInt()) {
-            startActivity(Intent(ctx, CoachActivity::class.java)) })
+        // (🧠 "Ask Coach AI" row replaced Dec 13 2026 by the 🧠 Ask AI button on every tab, RunUi.tabbed.)
         tp.mark("Coach AI one compact row right")
         // Today's workout.
         col.addView(RunUi.card(this).apply {

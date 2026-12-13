@@ -46,7 +46,7 @@ object AppSearch {
         // 🧠 Coach AI conversations.
         try { val chat = CoachAi.chat(ctx); for (i in 0 until chat.length()) { val m = chat.optJSONObject(i) ?: continue
             val text = m.optString("show").ifEmpty { m.opt("content") as? String ?: m.optString("text") }
-            check(m.optString("date").take(10), if (m.optString("role") == "user") "Coach AI · you asked" else "Coach AI · answer", text) } } catch (e: Exception) { }
+            check(m.optString("date").take(10), if (m.optString("role") == "user") "Ask AI · you asked" else "Ask AI · answer", text) } } catch (e: Exception) { }
         return out.sortedByDescending { it.date }.take(limit)
     }
 

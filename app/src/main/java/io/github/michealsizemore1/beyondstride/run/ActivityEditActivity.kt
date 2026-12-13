@@ -96,7 +96,7 @@ class ActivityEditActivity : Activity() {
         })
         // 🧠 Ask Coach about this run (opens Coach AI with just this run picked).
         orig?.takeIf { CoachAi.isRun(it) }?.let { run ->
-            col.addView(RunUi.compactRow(this, "🧠", "Ask Coach about this run", "Coach AI with this run picked", 0xFF2A2140.toInt()) {
+            col.addView(RunUi.compactRow(this, "🧠", "Ask AI about this run", "Ask AI with this run picked", 0xFF2A2140.toInt()) {
                 startActivity(android.content.Intent(this, CoachActivity::class.java).putExtra("runId", CoachAi.id(run))) })
         }
         setContentView(ScrollView(this).apply { setBackgroundColor(RunUi.BG); addView(col, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT)) })
