@@ -421,7 +421,7 @@ open class RunsActivity : Activity() {
         // 2. Activities + LiveTrack.
         val unsentCc = runs.map { it.optLong("start") }.filter { !PhoneRuns.sentToCommandCenter(this, it) }
         val live = getSharedPreferences("runsettings", 0).getBoolean("liveOn", false)
-        col.addView(LinearLayout(this).apply {
+        if (unsentCc.isNotEmpty()) col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(10), 0, 0)
             fun tile(title: String, status: String, color: Int, onClick: () -> Unit) = LinearLayout(ctx).apply {
@@ -439,17 +439,13 @@ open class RunsActivity : Activity() {
                     val n = CommandCenter.upload(ctx, unsentCc)
                     runOnUiThread { Toast.makeText(ctx, if (n > 0) "Added $n to Activities" else "Couldn't add them — try again", Toast.LENGTH_SHORT).show(); recreate() }
                 }.start()
-            }, lp(false))
-            val smsBlocked = live && Live.smsOn(ctx) && checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            addView(tile("LiveTrack", if (smsBlocked) "● ON · texts not allowed" else if (live) "● ON" else "Off", if (live) 0xFF1F6FB2.toInt() else RunUi.CARD) {
-                if (Live.db(ctx).isBlank()) startActivity(Intent(ctx, LiveTrackActivity::class.java))
-                else {
-                    RunSettings.setBool(ctx, "liveOn", !live)
-                    Toast.makeText(ctx, if (!live) "LiveTrack on — on your watch too" else "LiveTrack off", Toast.LENGTH_SHORT).show()
-                    recreate()
-                }
             }, lp(true))
         })
+        // (📡 LiveTrack button removed Dec 13 2026, owner: it belongs in Settings → LiveTrack. Today only warns when it's on
+        // but the phone isn't allowed to text your contacts.)
+        if (live && Live.smsOn(ctx) && Live.contacts(ctx).isNotEmpty() && checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            col.addView(RunUi.text(ctx, "⚠️ LiveTrack is on but BeyondStride isn't allowed to text your contacts. Tap to fix ›", 0xFFF2C94C.toInt(), 13f, true).apply {
+                setPadding(dp(4), dp(10), dp(4), 0); setOnClickListener { startActivity(Intent(ctx, LiveTrackActivity::class.java)) } })
 
 
         tp.mark("2 Activities  LiveTrack")
