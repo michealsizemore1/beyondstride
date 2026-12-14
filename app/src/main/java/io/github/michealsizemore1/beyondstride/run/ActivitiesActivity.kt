@@ -47,8 +47,9 @@ class ActivitiesActivity : Activity() {
     private fun render() {
         val ctx = this
         val all = S.list(this)
-        S.mileage(this)?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setMileage(this, it.week, it.runs, it.month) }   // the watch's This Week
-        S.watchSummary(this)?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setActs(this, it) }   // the watch's Activities screen
+        // The watch's This Week + Activities screen: worked out in the background (Dec 13 2026: it slowed every redraw of this tab).
+        run { val app = applicationContext; Thread { try { S.mileage(app)?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setMileage(app, it.week, it.runs, it.month) }
+            S.watchSummary(app)?.let { io.github.michealsizemore1.beyondstride.NutritionStore.setActs(app, it) } } catch (e: Exception) { } }.start() }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
         col.addView(txt("🏃 Activities", Color.WHITE, 26f, true))
 

@@ -24,7 +24,7 @@ class FitnessActivity : Activity() {
             // ⚡ First visit: if the heavy numbers aren't ready yet, show a light "loading" page at once and work them out in
             // the background, then draw (the Today screen also warms them up in the background).
             shownOnce = true
-            render(); if (!warming) RunUi.drawn(this)
+            render()
         }
         Thread { if (NutritionSync.refreshIfStale(this, 60_000L)) runOnUiThread { if (!isFinishing) render() } }.start()
     }
@@ -68,25 +68,38 @@ class FitnessActivity : Activity() {
      * a new run, or a new max/resting HR (which makes every light copy stale) — shows a light loading page and works them
      * out in the background first, so the main thread never rebuilds 200 light copies (audit #11).
      */
+    private var drawnOnce = false
+    private var again = false
+    /**
+     * ⚡ Dec 13 2026 (owner: every tab instant except Fitness): the run list, its signatures and the heavy numbers are all
+     * worked out in the background; the main thread only builds the views. The current page stays up meanwhile (the
+     * "loading" page shows only on the very first visit).
+     */
     private fun render() {
-        if (warm(this)) { draw(); return }
-        if (warming) return   // the background warm-up draws when it's done
+        if (warming) { again = true; return }
         warming = true
-        setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG)
+        if (!drawnOnce) setContentView(RunUi.tabbed(this, ScrollView(this).apply { setBackgroundColor(RunUi.BG)
             addView(LinearLayout(this@FitnessActivity).apply { orientation = LinearLayout.VERTICAL; setPadding(RunUi.dp(this@FitnessActivity, 16), RunUi.dp(this@FitnessActivity, 40), RunUi.dp(this@FitnessActivity, 16), 0)
                 addView(RunUi.text(this@FitnessActivity, "Fitness", Color.WHITE, 26f, true))
                 addView(RunUi.text(this@FitnessActivity, "Working out your training load, Zone 2, power and best efforts…", RunUi.MUTED, 13f).apply { setPadding(0, RunUi.dp(this@FitnessActivity, 12), 0, 0) }) }) }, RunUi.TAB_FITNESS))
         val app = applicationContext
-        Thread { prewarm(app); runOnUiThread { warming = false; if (!isFinishing && !isDestroyed) { draw(); RunUi.drawn(this) } } }.start()
+        Thread {
+            val pre = try { prewarm(app); Pre(runs(app), sig(app), allSig(app),
+                io.github.michealsizemore1.beyondstride.ReadinessSync.nights(app), io.github.michealsizemore1.beyondstride.ReadinessSync.checks(app)) } catch (e: Exception) { null }
+            runOnUiThread { warming = false; if (!isFinishing && !isDestroyed && pre != null) { draw(pre); drawnOnce = true; RunUi.drawn(this) }
+                if (again) { again = false; render() } }
+        }.start()
     }
+    private class Pre(val runs: List<org.json.JSONObject>, val sig: String, val allSig: String,
+        val nights: List<io.github.michealsizemore1.beyondstride.Readiness.Night>, val checks: List<io.github.michealsizemore1.beyondstride.Readiness.Check>)
 
-    private fun draw() {
+    private fun draw(pre: Pre) {
         val ctx = this
         val dp = { v: Int -> RunUi.dp(ctx, v) }
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
         col.addView(RunUi.text(this, "Fitness", Color.WHITE, 26f, true))
-        val runs = runs(this)
-        val rSig = sig(this)
+        val runs = pre.runs
+        val rSig = pre.sig
         val I = io.github.michealsizemore1.beyondstride.Insights
         val hrMax = RunSettings.hrMax(this); val hrRest = RunSettings.hrRest(this)
         col.addView(RunUi.section(this, "OVERVIEW"))
@@ -98,7 +111,7 @@ class FitnessActivity : Activity() {
             val dec = dec(runs, rSig)
             val cpNow = RunSettings.cp(this)
             val cpE = cp(this, runs, rSig)
-            val rec = recAll(this, allSig(this))   // all-time, not just the newest 200 runs
+            val rec = recAll(this, pre.allSig)   // all-time, not just the newest 200 runs
             val latestPb = rec.maxByOrNull { it.value.start }
             fun tile(label: String, value: String, sub: String, color: Int, onClick: () -> Unit) = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -135,7 +148,7 @@ class FitnessActivity : Activity() {
         // With the Life tab on, it lives in Life → Wellness with the other body numbers (one place for each number).
         if (!LifeTab.on(this)) run {
             val R = io.github.michealsizemore1.beyondstride.Readiness
-            val nights = io.github.michealsizemore1.beyondstride.ReadinessSync.nights(this)
+            val nights = pre.nights
                 .filter { it.sleepHr > 0 && R.daysBetween(it.day, R.today()) in 0..29 }.sortedBy { it.day }
             col.addView(RunUi.section(this, "RESTING HEART RATE"))
             col.addView(RunUi.card(this).apply {
@@ -196,13 +209,13 @@ class FitnessActivity : Activity() {
                 try {
                     val C = io.github.michealsizemore1.beyondstride.Coaching
                     val today = io.github.michealsizemore1.beyondstride.Readiness.today()
-                    val checks = io.github.michealsizemore1.beyondstride.ReadinessSync.checks(this)
+                    val checks = pre.checks
                     val hv = C.hrvStatus(checks, today)
                     val (zn, zb) = z2t(this, all, rSig)
                     val race = try { PlanStore.data(this).optJSONObject("current")?.let { PlanEngine.race(it) }?.takeIf { it.length == 10 } } catch (e: Exception) { null }
                     val toRace = race?.let { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.now(), java.time.LocalDate.parse(it)) }?.takeIf { it >= 0 }
                     val ts = C.trainingStatus(ld.ratio, hv, zn, zb, toRace)
-                    val rdScore = try { io.github.michealsizemore1.beyondstride.Readiness.compute(checks, io.github.michealsizemore1.beyondstride.ReadinessSync.nights(this), all.take(120), today)?.score } catch (e: Exception) { null }
+                    val rdScore = try { io.github.michealsizemore1.beyondstride.Readiness.compute(checks, pre.nights, all.take(120), today)?.score } catch (e: Exception) { null }
                     val rc = C.recovery(all.take(20), rdScore)
                     col.addView(RunUi.section(this, "TRAINING STATUS"))
                     col.addView(RunUi.card(this).apply {
@@ -252,7 +265,7 @@ class FitnessActivity : Activity() {
                     })
                 }
                 // Personal bests.
-                val rec = recAll(this, allSig(this))
+                val rec = recAll(this, pre.allSig)
                 if (rec.isNotEmpty()) {
                     col.addView(RunUi.section(this, "FASTEST EFFORTS"))
                     col.addView(RunUi.card(this).apply {
