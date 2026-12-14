@@ -184,6 +184,12 @@
     // Blood pressure taken: tick BP (unless you've marked it yourself).
     try{var bc=document.querySelector('.tri-check[data-key="wBP"]');
       if(bc&&w.bp&&!bc.dataset.state){bc.dataset.state='green';if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}}catch(eB){}
+    // ⚖️ / 😴 Weight and sleep filled in (from the scale / Samsung Health, or typed): tick them too (Dec 13 2026, owner:
+    // they stayed blank while BP turned green). Same rule: a box you've marked yourself is left alone.
+    [['wWght','wWghtVal',w.weight],['wSleep','wSleepVal',w.sleep]].forEach(function(t){try{
+      var c=document.querySelector('.tri-check[data-key="'+t[0]+'"]'),el=document.getElementById(t[1]);
+      if(c&&!c.dataset.state&&((t[2]!=null&&t[2]!=='')||(el&&el.value.trim()))){c.dataset.state='green';if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}
+    }catch(eW){}});
     // 10,000 steps reached: tick the goal (unless you've marked it yourself).
     try{var sc=document.querySelector('.tri-check[data-key="exStepsCheck"]');
       if(sc&&Number(w.steps)>=10000&&!sc.dataset.state){sc.dataset.state='green';if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}}catch(eS){}
