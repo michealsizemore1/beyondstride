@@ -190,6 +190,13 @@
       var c=document.querySelector('.tri-check[data-key="'+t[0]+'"]'),el=document.getElementById(t[1]);
       if(c&&!c.dataset.state&&((t[2]!=null&&t[2]!=='')||(el&&el.value.trim()))){c.dataset.state='green';if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}
     }catch(eW){}});
+    // 🧘 A meditation session logged today (phone timer, watch or typed in the log): tick Meditation if it's still blank
+    // (Dec 13 2026, owner had to tick it by hand once). Same rule: a box you've marked yourself is left alone.
+    try{var ms=JSON.parse(localStorage.getItem('medit_sessions')||'[]');
+      if(Array.isArray(ms)&&ms.some(function(x){return x&&x.date===k&&(Number(x.dur)||0)>0;})){
+        var mc=document.querySelectorAll('.tri-check[data-key="spMeditation"]');
+        if(mc.length&&!mc[0].dataset.state){mc.forEach(function(e){if(typeof applyTriState==='function')applyTriState(e,'green');else e.dataset.state='green';});
+          if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}}}catch(eM){}
     // 10,000 steps reached: tick the goal (unless you've marked it yourself).
     try{var sc=document.querySelector('.tri-check[data-key="exStepsCheck"]');
       if(sc&&Number(w.steps)>=10000&&!sc.dataset.state){sc.dataset.state='green';if(typeof save==='function')save();if(typeof renderDailyCheckOverview==='function')renderDailyCheckOverview();changed=true;}}catch(eS){}
