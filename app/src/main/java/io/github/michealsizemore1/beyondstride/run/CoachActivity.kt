@@ -93,7 +93,7 @@ class CoachActivity : Activity() {
         })
         col.addView(RunUi.text(this, if (life) "🌱 Your Life tab: daily focus and notes, checks, daily and weekly reviews, habits, Bible study, calendar and books. Ask follow-up questions like a conversation."
             else "Analyzes and compares your runs — and anything else you pick below. Ask follow-up questions like a conversation.", RunUi.MUTED, 12f).apply { setPadding(0, dp(2), 0, dp(10)) })
-        if (!AiFood.hasKey(this)) col.addView(RunUi.text(this, "Add your Anthropic key in Settings → AI food search to use Ask AI.", 0xFFFF8A80.toInt(), 13f, true).apply { setPadding(0, 0, 0, dp(8)) })
+        if (!AiFood.hasKey(this)) col.addView(RunUi.text(this, "Add your Anthropic key in Settings → AI key to use Ask AI.", 0xFFFF8A80.toInt(), 13f, true).apply { setPadding(0, 0, 0, dp(8)) })
 
         // What it looks at (running / food mode only).
         if (!life) {
@@ -243,7 +243,7 @@ class CoachActivity : Activity() {
     private fun send(q0: String, hidden: String? = null, onAnswer: ((String) -> Unit)? = null) {
         val photo = attached
         val q = q0.trim().ifEmpty { if (photo != null) "What does this show? Analyze it alongside my data." else "" }; if (q.isEmpty() || busy) return
-        if (!AiFood.hasKey(this)) { Toast.makeText(this, "Add your Anthropic key in Settings → AI food search first.", Toast.LENGTH_LONG).show(); return }
+        if (!AiFood.hasKey(this)) { Toast.makeText(this, "Add your Anthropic key in Settings → AI key first.", Toast.LENGTH_LONG).show(); return }
         if (hidden == null && Regex("\\bcompar", RegexOption.IGNORE_CASE).containsMatchIn(q) && Regex("\\bruns?\\b", RegexOption.IGNORE_CASE).containsMatchIn(q) && !askedPick) {
             askedPick = true; input.setText(""); pickRuns { send(q, null) }; return
         }

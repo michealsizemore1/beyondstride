@@ -41,7 +41,7 @@ class RunSettingsActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(40), dp(16), dp(40))
         }
-        val titles = mapOf("run" to "Run options", "audio" to "Audio prompts", "zones" to "Zones & power", "cc" to "Command Center", "standalone" to "Stand-alone & cloud copy", "ai" to "AI food search", "backup" to "Backup", "life" to "🌱 Life tab", "about" to "About")
+        val titles = mapOf("run" to "Run options", "audio" to "Audio prompts", "zones" to "Zones & power", "cc" to "Command Center", "standalone" to "Stand-alone & cloud copy", "ai" to "AI key", "backup" to "Backup", "life" to "🌱 Life tab", "about" to "About")
         col.addView(RunUi.text(this, page?.let { titles[it] } ?: "Settings", Color.WHITE, 26f, true))
         // Cards only: the Classic menu style (one long page) was removed Dec 12 2026, audit item 16.
         if (page == null) { renderList(col); return }
@@ -426,7 +426,7 @@ class RunSettingsActivity : Activity() {
         row("◉", "LiveTrack", if (Live.db(ctx).isBlank()) "Not set up" else if (p.getBoolean("liveOn", false)) "On · ${Live.contacts(ctx).size} contact(s)" else "Off") {
             startActivity(Intent(ctx, LiveTrackActivity::class.java)) }
         row("☁", "Stand-alone & cloud copy", CcStatus.line(ctx).first.removePrefix("Stand-alone · ").replaceFirstChar { it.uppercase() }) { page = "standalone"; render() }
-        row("✨", "AI food search", if (AiFood.hasKey(ctx)) "Key saved · AI search and label photos on" else "Add your Anthropic key") { page = "ai"; render() }
+        row("🔑", "AI key", if (AiFood.hasKey(ctx)) "Key saved · Ask AI, food search, label photos, plan adjust, reviews" else "Add your Anthropic key") { page = "ai"; render() }
         row("⇪", "Backup", Backup.lastAt(ctx).takeIf { it > 0 }?.let { "Last: " + java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) +
             (if (Backup.auto(ctx) && Backup.uri(ctx) != null) " · auto" else "") } ?: "Not set up") { page = "backup"; render() }
         row("🧰", "Tools", "Search everything · saved AI answers · files · full view") {

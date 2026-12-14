@@ -344,7 +344,7 @@ open class RunsActivity : Activity() {
                     try { val rc = io.github.michealsizemore1.beyondstride.Coaching.recovery(runs.take(20), rd.score)
                         addView(RunUi.text(ctx, "⏱️ " + io.github.michealsizemore1.beyondstride.Coaching.recoveryText(rc), if (rc == null) 0xFF22C55E.toInt() else if (rc.hoursLeft > 36) 0xFFF97316.toInt() else Color.WHITE, 12f, true).apply { setPadding(0, dp(4), 0, 0) })
                     } catch (e: Exception) { }
-                    addView(RunUi.text(ctx, "Details, sleep, resting HR and critical power ▸", RunUi.ACCENT, 12f, true).apply { setPadding(0, dp(6), 0, 0) })
+                    addView(RunUi.text(ctx, "Readiness details and sleep ▸", RunUi.ACCENT, 12f, true).apply { setPadding(0, dp(6), 0, 0) })
                 }
                 setOnClickListener { startActivity(Intent(ctx, ReadinessActivity::class.java)) }
             })

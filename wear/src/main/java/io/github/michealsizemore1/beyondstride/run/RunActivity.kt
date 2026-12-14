@@ -74,13 +74,11 @@ class RunActivity : Activity() {
     /** Screens changed on the phone → shown here right away. */
     private val screensListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "screens" && !savingScreens) runOnUiThread { loadScreens()
-            if (overlayOpen && editingScreens >= -1 && editorCol?.isAttachedToWindow == true) { if (editingScreens >= 0 && editingScreens < screens.length()) showScreenEditor(editingScreens) else showScreensEditor() } } }
+ } }
     /** New data from the phone (reports, Body Battery, weather…): refresh the start screen if it's showing. */
     private val phoneDataListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "acts") runOnUiThread { if (!isFinishing && screen == Screen.START && !showSettings && !overlayOpen && !Run.isActive) { startBuilt = false; render() } } }
     @Volatile private var savingScreens = false
-    private var editingScreens = -2
-    private var editorCol: View? = null
     private var lastRotary = 0L
     private val handler = android.os.Handler(android.os.Looper.getMainLooper())
     private val prefs by lazy { getSharedPreferences("run", 0) }
@@ -648,8 +646,8 @@ class RunActivity : Activity() {
             val next = when (Run.hrCapMode) { "off" -> "easy"; "easy" -> "all"; else -> "off" }
             Run.hrCapMode = next; prefs.edit().putString("hrCap", next).apply()
         })
-        col.addView(row("screensRow", "Data screens (during a run)") { showScreensEditor() })
-        col.addView(row("voiceRow", "Audio prompts") { showVoiceSettings() })
+        // (Data screens and audio prompts are set on the phone since Dec 13 2026, audit round 3: Settings → Watch data screens / Audio prompts.)
+        col.addView(label("Data screens and audio prompts: set them on the phone (BeyondStride → Settings).", C.MUTED, 9f).apply { setPadding(0, dp(6), 0, dp(6)) })
         col.addView(row("bottomBtn", "Bottom button in a run: lap · double-press finish") {
             prefs.edit().putBoolean("bottomBtn", !prefs.getBoolean("bottomBtn", true)).apply()
         })
@@ -1092,46 +1090,7 @@ class RunActivity : Activity() {
         col.addView(card("Back", "", C.ACCENT) { if (isSaved || io.github.michealsizemore1.beyondstride.Courses.isSaved(this, t.id)) showCourses() else showTrails() })
     }
 
-    // ---------------------------------------------------------------- audio prompts settings
-
-    private fun showVoiceSettings(): Unit = overlay { col ->
-        col.addView(label("Audio prompts", Color.WHITE, 18f, true))
-        col.addView(label("Voice: " + Speaker.status + ". Plays through Bluetooth headphones when connected, " +
-            "otherwise the watch speaker. Volume = watch media volume.", C.MUTED, 10f))
-        fun toggle(key: String, title: String, def: Boolean = true) =
-            card(title, if (prefs.getBoolean(key, def)) "On" else "Off", if (prefs.getBoolean(key, def)) C.ACCENT else Color.WHITE) {
-                prefs.edit().putBoolean(key, !prefs.getBoolean(key, def)).apply(); showVoiceSettings()
-            }
-        col.addView(toggle("voice", "Audio prompts"))
-        col.addView(toggle("voiceLaps", "Each lap / mile: time, pace, HR, power"))
-        val every = prefs.getInt("voiceEvery", 0)
-        col.addView(card("Time update every", if (every == 0) "Off" else "$every minutes", C.ACCENT) {
-            val next = listOf(0, 5, 10, 15, 20, 30).let { it[(it.indexOf(every) + 1) % it.size] }
-            prefs.edit().putInt("voiceEvery", next).apply(); showVoiceSettings()
-        })
-        col.addView(toggle("voiceSteps", "Workout steps (what's next)"))
-        col.addView(toggle("voiceAlerts", "Target alerts (speed up / ease off)"))
-        val music = prefs.getString("voiceMusic", "duck")
-        col.addView(card("Music while speaking", if (music == "pause") "Pause it" else "Lower it", C.ACCENT) {
-            prefs.edit().putString("voiceMusic", if (music == "pause") "duck" else "pause").apply(); showVoiceSettings()
-        })
-        col.addView(toggle("voiceMiles", "Mile alerts on easy (zone 2) days"))
-        col.addView(toggle("voiceBoost", "Louder prompts (turns volume up while speaking)"))
-        col.addView(card("Test the voice", "", C.ACCENT) {
-            Speaker.say("Lap 1. 8 minutes 32 seconds. Pace 8 32. Heart rate 142", force = true)
-        })
-        col.addView(card("Done", "", C.ACCENT) { editingScreens = -2; overlayOpen = false; startBuilt = false; renderStart() })
-    }
-
-    // ---------------------------------------------------------------- data screens editor (watch)
-
-    private fun saveScreens() {
-        savingScreens = true
-        prefs.edit().putString("screens", screens.toString()).commit()
-        savingScreens = false
-        builtScreen = -1
-        // (sent to the phone by SettingsSync, like every other setting)
-    }
+    // (watch data-screen editor and audio settings removed Dec 13 2026, audit round 3: set on the phone)
 
     private fun todayCards(col: LinearLayout) {
         val acts = io.github.michealsizemore1.beyondstride.NutritionStore.acts(this) ?: return
@@ -1196,77 +1155,6 @@ class RunActivity : Activity() {
         setOnClickListener { onTap() }
     }
 
-    /** List of screens: tap one to change it. */
-    private fun showScreensEditor() = overlay { col ->
-        loadScreens(); editingScreens = -1; editorCol = col
-        val RF = io.github.michealsizemore1.beyondstride.RunFields
-        col.addView(label("Data screens", Color.WHITE, 18f, true))
-        col.addView(label("Swipe through these during a run. Tap one to change it or move it up / down. Also editable on the phone.", C.MUTED, 10f))
-        for (i in 0 until screens.length()) {
-            val sc = screens.getJSONObject(i)
-            val f = sc.optJSONArray("fields")
-            val names = (0 until RF.size(sc.optString("layout", "6"))).joinToString(" · ") { RF.name(f?.optString(it).orEmpty()) }
-            col.addView(card("Screen ${i + 1}", names) { showScreenEditor(i) })
-        }
-        col.addView(card("+ Add a screen", "", C.ACCENT) {
-            screens.put(org.json.JSONObject().put("layout", "4").put("fields", org.json.JSONArray(listOf("time", "pace", "hr", "distance"))))
-            saveScreens(); showScreenEditor(screens.length() - 1)
-        })
-        col.addView(card("Done", "", C.ACCENT) { overlayOpen = false; startBuilt = false; renderStart() })
-    }
-
-    /** One screen: its layout and each spot, top to bottom. */
-    private fun showScreenEditor(i: Int): Unit = overlay { col ->
-        loadScreens(); editingScreens = i; editorCol = col
-        val RF = io.github.michealsizemore1.beyondstride.RunFields
-        if (i >= screens.length()) { showScreensEditor(); return@overlay }
-        val sc = screens.getJSONObject(i)
-        val layout = RF.layout(sc.optString("layout", "6"))
-        val fields = sc.optJSONArray("fields") ?: org.json.JSONArray().also { sc.put("fields", it) }
-        while (fields.length() < layout.rows.sum()) fields.put("time")
-        col.addView(label("Screen ${i + 1}", Color.WHITE, 18f, true))
-        // Order (same as Move up / Move down on the phone).
-        fun swap(a: Int, b: Int) { val x = screens.get(a); screens.put(a, screens.get(b)); screens.put(b, x); saveScreens() }
-        if (i > 0) col.addView(card("▲ Move up", "Becomes screen $i", C.ACCENT) { swap(i, i - 1); showScreenEditor(i - 1) })
-        if (i < screens.length() - 1) col.addView(card("▼ Move down", "Becomes screen ${i + 2}", C.ACCENT) { swap(i, i + 1); showScreenEditor(i + 1) })
-        col.addView(card("Layout", layout.name, C.ACCENT) {
-            // Tap to step through the layouts.
-            val next = RF.LAYOUTS[(RF.LAYOUTS.indexOf(layout) + 1) % RF.LAYOUTS.size]
-            sc.put("layout", next.id); saveScreens(); showScreenEditor(i)
-        })
-        var k = 0
-        layout.rows.forEachIndexed { r, count ->
-            repeat(count) { c ->
-                val idx = k++
-                val where = when {
-                    layout.rows.size == 1 -> "Number"
-                    r == 0 -> "Top"
-                    r == layout.rows.size - 1 && count == 1 -> "Bottom"
-                    count == 1 -> "Row ${r + 1}"
-                    else -> "Row ${r + 1} " + (if (c == 0) "left" else "right")
-                }
-                col.addView(card(RF.name(fields.optString(idx)), where) { pickMetric(i, idx) })
-            }
-        }
-        if (screens.length() > 1) col.addView(card("Remove this screen", "", C.STOP) {
-            screens.remove(i); saveScreens(); showScreensEditor()
-        })
-        col.addView(card("Back", "", C.ACCENT) { showScreensEditor() })
-    }
-
-    private fun pickMetric(i: Int, idx: Int) = overlay { col ->
-        val RF = io.github.michealsizemore1.beyondstride.RunFields
-        col.addView(label("Show", Color.WHITE, 18f, true))
-        RF.METRICS.forEach { (key, name) ->
-            col.addView(card(name, "") {
-                screens.getJSONObject(i).optJSONArray("fields")?.put(idx, key)
-                saveScreens(); showScreenEditor(i)
-            })
-        }
-    }
-
-    /** Pick today's planned workout, one from the library, or a free run. */
-    /** One workout in full (like the phone): every step with its targets, and the notes (e.g. strength exercises). */
     private fun showWorkoutDetail(wk: org.json.JSONObject, dayLabel: String, chosen: Boolean = false) {
         overlayOpen = true; startBuilt = false
         val w = resources.displayMetrics.widthPixels

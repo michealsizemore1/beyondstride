@@ -71,7 +71,7 @@ object PhoneStatus {
             "/cmd/aifood" -> Thread {
                 val app = ctx.applicationContext
                 val o = try { org.json.JSONObject(String(data)) } catch (e: Exception) { return@Thread }
-                val (res, err) = if (!AiFood.hasKey(app)) emptyList<io.github.michealsizemore1.beyondstride.Food.Item>() to "Add your Anthropic key on the phone (Settings → AI food search)"
+                val (res, err) = if (!AiFood.hasKey(app)) emptyList<io.github.michealsizemore1.beyondstride.Food.Item>() to "Add your Anthropic key on the phone (Settings → AI key)"
                     else try { AiFood.search(app, o.optString("q"), o.optString("meal", "snack")) to "" } catch (e: Exception) { emptyList<io.github.michealsizemore1.beyondstride.Food.Item>() to (e.message ?: "AI search failed") }
                 try {
                     val req = com.google.android.gms.wearable.PutDataMapRequest.create("/aifood").apply {

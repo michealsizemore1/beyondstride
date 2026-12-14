@@ -892,7 +892,7 @@ class ActivitiesActivity : Activity() {
     /** Clean Up Formatting ([instruction] null) or Adjust, with the same prompts as the Command Center and your Anthropic key. */
     private fun aiPlan(which: String, plan: JSONObject, instruction: String?) {
         val ctx = this
-        if (!AiFood.hasKey(this)) { android.widget.Toast.makeText(this, "Add your Anthropic key in Settings → AI food search first.", android.widget.Toast.LENGTH_LONG).show(); return }
+        if (!AiFood.hasKey(this)) { android.widget.Toast.makeText(this, "Add your Anthropic key in Settings → AI key first.", android.widget.Toast.LENGTH_LONG).show(); return }
         val text = plan.optString("text"); if (text.isEmpty()) { android.widget.Toast.makeText(this, "This plan has no text.", android.widget.Toast.LENGTH_SHORT).show(); return }
         val prompt = if (instruction == null) "You are formatting a training plan for easy reading in a mobile app. Reformat the plan text below into a clean, consistently structured document, following this style:\n\n" +
             "- A short title line in capitals (e.g. the distance and plan type)\n" +
@@ -1161,7 +1161,7 @@ class ActivitiesActivity : Activity() {
     /** Same prompt and facts as the Command Center's "AI Weekly Run Wrap-Up". */
     private fun wrapUp(week: String, note: EditText) {
         val ctx = this
-        if (!AiFood.hasKey(this)) { android.widget.Toast.makeText(this, "Add your Anthropic key in Settings → AI food search first.", android.widget.Toast.LENGTH_LONG).show(); return }
+        if (!AiFood.hasKey(this)) { android.widget.Toast.makeText(this, "Add your Anthropic key in Settings → AI key first.", android.widget.Toast.LENGTH_LONG).show(); return }
         val runs = runsInWeek(week)
         if (runs.isEmpty()) {
             // Early in a week with nothing run yet: wrap up the week that just ended instead.

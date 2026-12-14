@@ -42,7 +42,7 @@ object FoodTools {
 
     /** Enrich All. Returns the message. Call off the main thread. */
     fun enrichAll(ctx: Context, onProgress: () -> Unit): String {
-        if (!AiFood.hasKey(ctx)) return "Add your Anthropic key in Settings → AI food search first."
+        if (!AiFood.hasKey(ctx)) return "Add your Anthropic key in Settings → AI key first."
         val todo = list(favs(ctx)).filter { enrichable(it).isNotEmpty() }.map { it.optString("name") }
         if (todo.isEmpty()) return "Nothing to enrich — everything in your Food Database is either complete or marked as a restaurant food."
         running = true; var failed = 0
@@ -255,7 +255,7 @@ object FoodTools {
      * Healthy 7+ list. Then Healthy 7+ is rebuilt. Everything before the check is kept for "Undo check". Call off the main thread.
      */
     fun checkAll(ctx: Context, onProgress: () -> Unit): String {
-        if (!AiFood.hasKey(ctx)) return "Add your Anthropic key in Settings → AI food search first."
+        if (!AiFood.hasKey(ctx)) return "Add your Anthropic key in Settings → AI key first."
         running = true
         try {
             val before = FoodLibrary.libJson(ctx).toString()
