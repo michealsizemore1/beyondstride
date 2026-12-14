@@ -59,22 +59,37 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     fun load() { loadMeditation(); loadArchive(); loadSettings(); js("ccNative.filesLoad()") }
 
     private fun build() {
-        col.removeAllViews()
         meditView = meditCard()   // shown in ☰ Tabs → Meditate
         bpView = bpCard()   // shown in ☰ More → Wellness
+        buildTools()
+    }
+    /** The Tools rows (rebuilt on their own when Files / Saved AI answers appear or empty out). */
+    private fun buildTools() {
+        col.removeAllViews()
+        listOf(results, archive, fileList).forEach { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         // ⚙️ Command Center settings (AI key, sync) moved to BeyondStride's Settings → Life tab.
         val settings = RunUi.card(act).apply { title(this, "⚙️ Settings"); addView(note("The Life tab's AI key, journal access and sync are in BeyondStride's Settings → 📓 Life tab."))
-            addView(RunUi.button(act, "Open Settings › Life tab", 0xFF374151.toInt(), Color.WHITE) { act.startActivity(Intent(act, RunSettingsActivity::class.java).putExtra("page", "life")) }, lp()) }
+            addView(RunUi.button(act, "Open Settings › Life tab", 0xFF374151.toInt(), Color.WHITE) { act.startActivity(Intent(act, RunSettingsActivity::class.java).putExtra("page", "life")) }, lp())
+            // 📁 Files only shows in Tools once there's a file (Dec 13 2026, owner); adding one stays possible from here.
+            if (!has("files")) { addView(note("📁 Files: keep a document (PDF, photo…) with your Life data on this phone. It shows in Tools once you add one."))
+                addView(RunUi.button(act, "+ Add a file", 0xFF374151.toInt(), Color.WHITE) { pickFile() }, lp()) } }
         // Each Tools section opens and closes in place (joined rows, like the Activities tab); the card's own title is the row.
         fun fold(key: String, label: String, card: LinearLayout) = LifeUi.Fold("tools_$key", label, false) { b ->
             if (card.parent == null) { card.getChildAt(0)?.visibility = View.GONE; card.background = null; card.setPadding(0, 0, 0, 0)
                 card.layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT); b.addView(card) } }
         col.addView(LifeUi.FoldGroup(act, listOf(
             fold("search", "🔍 Search everything", searchCard()),
-            fold("saved", "📁 Saved AI answers", savedCard()),
-            fold("files", "📁 Files", filesCard()),
+            fold("saved", "📁 Saved AI answers", savedCard()).takeIf { has("saved") },
+            fold("files", "📁 Files", filesCard()).takeIf { has("files") },
             fold("settings", "⚙️ Settings", settings),
-            fold("full", "📓 Full view", fullCard()))).view)
+            fold("full", "📓 Full view", fullCard())).filterNotNull()).view)
+    }
+    // Rows shown only when they have something (Dec 13 2026, owner: Files and Saved AI answers were empty). Remembered between visits.
+    private val shown get() = act.getSharedPreferences("lifetools", 0)
+    private fun has(k: String) = shown.getBoolean(k, false)
+    private fun setHas(k: String, v: Boolean) { if (has(k) != v) { shown.edit().putBoolean(k, v).apply(); ui.post { buildTools() } } }
+    private fun pickFile() {
+        try { act.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK) } catch (e: Exception) { }
     }
 
     // ── 📈 MSIZ Terminal: your portfolio analytics page, opened in Chrome (where its saved portfolio lives). ──
@@ -174,6 +189,7 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
                             pr.edit().putString("saved", keep.toString()).apply(); loadArchive() }.show() }
                 }, lp(6))
             }
+            setHas("saved", arr.length() + mine.length() > 0)
             if (arr.length() == 0 && mine.length() == 0) archive.addView(RunUi.text(act, "None saved yet.", RunUi.MUTED, 12f))
             for (i in 0 until minOf(arr.length(), 40)) { val o = arr.getJSONObject(i)
                 archive.addView(RunUi.text(act, "${o.optString("ts")} · ${o.optString("label")}\n${o.optString("text").take(110).replace('\n', ' ')}…", Color.WHITE, 13f).apply {
@@ -352,15 +368,14 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     private val fileList = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
     private fun filesCard() = RunUi.card(act).apply {
         title(this, "📁 Files")
-        addView(RunUi.button(act, "+ Add a file", 0xFF374151.toInt(), Color.WHITE) {
-            try { act.startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), PICK) } catch (e: Exception) { }
-        }, lp())
+        addView(RunUi.button(act, "+ Add a file", 0xFF374151.toInt(), Color.WHITE) { pickFile() }, lp())
         addView(fileList)
         addView(note("Your Command Center uploads on this phone (the journal archive and other files). Tap a file to open or delete it. Files stay on the device they were added on — they're too big to sync."))
     }
     /** From the Command Center: the file list. */
     fun onFiles(json: String) = ui.post {
         val arr = try { JSONArray(json) } catch (e: Exception) { JSONArray() }
+        setHas("files", arr.length() > 0)
         fileList.removeAllViews()
         if (arr.length() == 0) fileList.addView(RunUi.text(act, "No files on this phone yet.", RunUi.MUTED, 12f).apply { setPadding(0, d(8), 0, 0) })
         for (i in 0 until arr.length()) { val o = arr.getJSONObject(i)
