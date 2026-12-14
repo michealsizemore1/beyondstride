@@ -278,8 +278,8 @@ object RunUi {
                 // The switch already sits below the status bar, so the page's own top gap can shrink.
                 ((content as? android.widget.ScrollView)?.getChildAt(0))?.let { c -> if (c.paddingTop > dp(act, 24)) c.setPadding(c.paddingLeft, dp(act, 8), c.paddingRight, c.paddingBottom) }
             }
-            // 🧠 Ask AI button (Dec 13 2026, owner: one AI, reachable from every tab, starting on that tab's topic). Not on Apps.
-            val from = when (selected) { TAB_LIFE -> "life"; TAB_FITNESS, TAB_RUNS -> "fitness"; TAB_NUTRITION -> "nutrition"; TAB_TODAY -> "today"; else -> null }
+            // 🧠 Ask AI button (Dec 13 2026, owner: one AI, reachable from every tab, starting on that tab's topic). Not on Today or Apps.
+            val from = when (selected) { TAB_LIFE -> "life"; TAB_FITNESS, TAB_RUNS -> "fitness"; TAB_NUTRITION -> "nutrition"; else -> null }   // (not on Today since Dec 13 2026, owner: Fitness has the same one)
             if (from == null) addView(content, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             else addView(android.widget.FrameLayout(act).apply {
                 addView(content, android.widget.FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
