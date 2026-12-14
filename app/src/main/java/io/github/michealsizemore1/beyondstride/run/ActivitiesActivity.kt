@@ -42,6 +42,7 @@ class ActivitiesActivity : Activity() {
         Thread { val a = S.refresh(this); val b = PlanStore.refresh(this); PlanStore.syncWatchIfNeeded(applicationContext); if (a || b) runOnUiThread { if (!isFinishing) render() } }.start()
     }
 
+    private val extrasAsked = HashSet<Long>()
     private fun dp(v: Int) = RunUi.dp(this, v)
     private fun txt(t: String, c: Int, sp: Float, bold: Boolean = false) = RunUi.text(this, t, c, sp, bold)
 
@@ -466,6 +467,12 @@ class ActivitiesActivity : Activity() {
         else S.num(a, "execScore").takeIf { it > 0 }?.let { cond.addView(chip(stat("🎯 Execution ", fmtNum(it), "/100", color = io.github.michealsizemore1.beyondstride.ExecScore.color(it.toInt())))) }
         if (cond.childCount > 0) body.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { topMargin = dp(8) })
         if (cond.childCount > 0) body.addView(cond)
+        // 🌨️🌬️ Rain/snow and wind by mile for runs recorded by BeyondStride (Dec 13 2026, owner: "where is the weather info?").
+        S.idOf(a).toLongOrNull()?.let { st -> PhoneRuns.file(ctx, st).takeIf { it.exists() }?.let { PhoneRuns.light(ctx, it) } }?.optJSONObject("weather")?.let { w ->
+            RunWeather.cardLines(w).forEach { l -> body.addView(txt(l.trim(), if (l.startsWith("   ")) RunUi.MUTED else Color.WHITE, if (l.startsWith("   ")) 12f else 13f).apply { setPadding(dp(2), dp(4), 0, 0) }) }
+            if (RunWeather.needsExtras(JSONObject().put("weather", w))) S.idOf(a).toLongOrNull()?.let { st -> val app = applicationContext
+                if (extrasAsked.add(st)) Thread { if (try { RunWeather.addWind(app, st) } catch (e: Exception) { false }) runOnUiThread { if (!isFinishing) render() } }.start() }
+        }
 
         // Route, notes, injury report.
         S.str(a, "routeUrl").takeIf { it.startsWith("http") }?.let { url ->

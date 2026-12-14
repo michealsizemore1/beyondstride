@@ -139,7 +139,7 @@ Read this before you change anything. These are the owner's standing decisions.
 - Life → Tools (Dec 13 2026, owner): 📁 Files and 📁 Saved AI answers rows show only when they have something (prefs `lifetools` files/saved, set by `onFiles`/`loadArchive`, `buildTools` rebuilds just the Tools rows); while there are no files, Tools → Settings has "+ Add a file" (`pickFile`). Search everything, Settings and Full view stay.
 
 ## Owner's "do them all" (Dec 13 2026, after round 3)
-- Run detail WEATHER card: `RunWeather.cardLines` = what fell (sky), wet/slick from earlier, snow on the ground, % into/with/across the wind and headwind/tailwind miles (±3 mph+); a run missing them gets `addWind` on open (`extrasTried`).
+- Run detail WEATHER card: `RunWeather.cardLines` = what fell (sky), wet/slick from earlier, snow on the ground, % into/with/across the wind and headwind/tailwind miles (±3 mph+); a run missing them gets `addWind` on open (`extrasTried`). The same lines also show on the Activities card (calendar day popup / list) for BeyondStride-recorded runs, from the light copy's `weather` (`extrasAsked` fills missing ones once).
 - Watch face long-run tile: "sat 19" (day + date), "tmrw", "today" (`FaceData.longRun`).
 - Settings → Audio prompts: 🔊 Test the voice on the watch (message `/voicetest` → wear `RunSettingsListener` → `Speaker.test`, waits up to 5 s for TTS).
 - 🔍 Backup check: `Backup.checkLatest` opens the newest nightly zip and reads every entry (prefs.json, life_backup.json, runs/, courses/, apps/*.json) without restoring; compares run count with the phone; result in prefs `backupcheck`. Button in Settings → Backup; also run by the weekly SelfCheck (finding 📦 when something's wrong).
