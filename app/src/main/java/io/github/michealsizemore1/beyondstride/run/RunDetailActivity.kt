@@ -41,6 +41,43 @@ class RunDetailActivity : Activity() {
     private var liveRouteTried = false
     private fun aqiColor(v: Int) = when { v <= 50 -> 0xFF22C55E.toInt(); v <= 100 -> 0xFFEAB308.toInt(); v <= 150 -> 0xFFF97316.toInt(); v <= 200 -> 0xFFEF4444.toInt(); else -> 0xFFA855F7.toInt() }
 
+    /** Heat acclimation, sleep, the day before's water and food, and fuel impact (from Activities) under the weather. */
+    private fun before(card: LinearLayout, x: JSONObject) {
+        val ctx = this
+        fun line(t: String, c: Int = Color.WHITE) = card.addView(RunUi.text(ctx, t, c, 13f).apply { setPadding(0, RunUi.dp(ctx, 6), 0, 0) })
+        if (x.has("ha")) line("🌡️ Heat acclimation ${x.optInt("ha")}%" + (if (x.has("hhPct")) String.format(Locale.US, " · heat cost +%.1f%% (%ds/mi)", x.optDouble("hhPct"), x.optInt("hhSec")) else ""))
+        if (x.has("sleepMins") || x.has("sleepScore")) line("😴 Sleep " + listOfNotNull(x.takeIf { it.has("sleepMins") }?.optInt("sleepMins")?.let { m -> if (m < 60) "${m}m" else "${m / 60}h ${m % 60}m" },
+            x.takeIf { it.has("sleepScore") }?.let { "score ${it.optInt("sleepScore")}" }).joinToString(" · "))
+        val food = listOfNotNull(x.takeIf { it.has("prevWaterOz") }?.let { "💧 ${it.optInt("prevWaterOz")} oz" },
+            x.takeIf { it.has("prevCal") }?.let { "🍽️ ${it.optInt("prevCal")} cal" + (if (it.has("prevP")) " · P ${it.optInt("prevP")}% · C ${it.optInt("prevC")}% · F ${it.optInt("prevF")}%" else "") })
+        if (food.isNotEmpty()) line("Day before: " + food.joinToString(" · "))
+        if (x.has("fuel")) { val f = x.optDouble("fuel")
+            line(String.format(Locale.US, "🏅 Fuel impact %.1f/10", f) + x.optString("fuelLabel").let { if (it.isNotEmpty()) " · $it" else "" },
+                if (f >= 7) 0xFF16A34A.toInt() else if (f >= 5) 0xFF65A30D.toInt() else if (f >= 3) 0xFFF97316.toInt() else 0xFFDC2626.toInt()) }
+    }
+
+    /** Your own notes (the automatic summary stays saved for Ask AI, just not shown), saved Ask AI answers and Fuel AI. */
+    private fun notesSection(col: LinearLayout, a: JSONObject) {
+        val ctx = this
+        fun dp(v: Int) = RunUi.dp(ctx, v)
+        val own = RunCards.ownNotes(ActivityStore.str(a, "notes"))
+        val coach = CoachAi.coachNotes(a)
+        val fuel = ActivityStore.str(a, "fuelAi")
+        val injury = ActivityStore.str(a, "injuryReport")
+        if (own.isEmpty() && coach.isEmpty() && fuel.isEmpty() && injury.isEmpty()) return
+        col.addView(RunUi.section(this, "NOTES"))
+        fun box(title: String, body: String, full: String, color: Int) = col.addView(RunUi.card(this).apply {
+            addView(RunUi.text(ctx, title, color, 13f, true))
+            addView(RunUi.text(ctx, body, Color.WHITE, 13f).apply { setPadding(0, dp(4), 0, 0); maxLines = 6; ellipsize = android.text.TextUtils.TruncateAt.END })
+            setOnClickListener { AlertDialog.Builder(ctx).setTitle(title.removeSuffix("  ▸")).setMessage(full).setPositiveButton("OK", null).show() }
+        })
+        if (own.isNotEmpty()) box("📝 Your notes  ▸", own, own, 0xFF94A3B8.toInt())
+        if (injury.isNotEmpty()) box("Injury report  ▸", injury, injury, 0xFFF87171.toInt())
+        val strip = { t: String -> t.replace(Regex("\\*\\*|^#+\\s*", RegexOption.MULTILINE), "") }
+        coach.forEach { n -> val ans = strip(n.optString("a")); box("💬 Ask AI: " + n.optString("q").take(80) + "  ▸", ans, "Q: " + n.optString("q") + "\n\n" + ans, 0xFF7DD3FC.toInt()) }
+        if (fuel.isNotEmpty()) strip(fuel).let { box("⛽ Fuel AI  ▸", it, it, 0xFFC39BD3.toInt()) }
+    }
+
     private fun render(run: JSONObject) {
         val ctx = this
         fun dp(v: Int) = RunUi.dp(ctx, v)
@@ -148,8 +185,13 @@ class RunDetailActivity : Activity() {
             })
         }
 
+        // 📋 With short Activities cards on (Dec 13 2026), this page also holds what used to be only on the card:
+        // sleep, the day before's food and water, fuel impact, heat acclimation, your own notes and saved Ask AI answers.
+        val short = RunCards.short(this)
+        val act = if (short) ActivityStore.list(this).firstOrNull { ActivityStore.idOf(it) == start.toString() } else null
+        val ax = act?.let { ActivityStore.extras(this, it.opt("id")) }
         // Weather and air quality at the run (sent to the Command Center).
-        col.addView(RunUi.section(this, "WEATHER"))
+        col.addView(RunUi.section(this, if (short) "CONDITIONS" else "WEATHER"))
         val wx = run.optJSONObject("weather")
         if (wx != null && !RunWeather.has(run) && !weatherTried) {   // weather there, climb still missing
             weatherTried = true
@@ -170,8 +212,10 @@ class RunDetailActivity : Activity() {
             if (RunWeather.needsExtras(run) && !extrasTried) { extrasTried = true
                 Thread { val ok = try { RunWeather.addWind(this@RunDetailActivity, start) } catch (e: Exception) { false }
                     if (ok) runOnUiThread { if (!isFinishing) PhoneRuns.read(this@RunDetailActivity, start)?.let { render(it) } } }.start() }
+            ax?.let { before(this, it) }
         }) else {
             col.addView(RunUi.text(this, "Looking up weather…", RunUi.MUTED, 13f))
+            ax?.let { x -> col.addView(RunUi.card(this).apply { before(this, x) }) }
             if (!weatherTried) { weatherTried = true
                 Thread { val ok = try { RunWeather.fill(this, start) } catch (e: Exception) { false }
                     runOnUiThread { if (ok) PhoneRuns.read(this, start)?.let { render(it) } } }.start()
@@ -260,6 +304,8 @@ class RunDetailActivity : Activity() {
                 setOnClickListener { ExecScores.explain(ctx, r) }
             })
         }
+
+        act?.let { notesSection(col, it) }
 
         // Zones.
         run.optJSONArray("hrZoneSeconds")?.takeIf { a -> (0 until a.length()).any { a.optInt(it) > 0 } }?.let { zs ->

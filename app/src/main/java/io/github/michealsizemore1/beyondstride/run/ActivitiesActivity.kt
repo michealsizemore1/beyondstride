@@ -96,6 +96,9 @@ class ActivitiesActivity : Activity() {
             btn("🖨️ Print", 0xFF2980B9.toInt()) { printLog(all) }
             btn("⊞ Expand", RunUi.CARD) { collapsed.clear(); fill() }
             btn("⊟ Collapse", RunUi.CARD) { all.forEach { collapsed += S.idOf(it) }; fill() }
+            btn(if (RunCards.short(ctx)) "📋 Short cards" else "📋 Full cards", RunUi.CARD) {
+                val now = !RunCards.short(ctx); RunCards.setShort(ctx, now)
+                android.widget.Toast.makeText(ctx, if (now) "Short cards: tap a run for its full page" else "Full cards, as before", android.widget.Toast.LENGTH_SHORT).show(); render() }
             btn(if (compare) "✖ Exit Compare" else "⚖️ Compare", if (compare) 0xFF4C1D95.toInt() else 0xFF7C3AED.toInt()) { compare = !compare; if (!compare) chosen.clear(); render() }
         })
 
@@ -422,6 +425,13 @@ class ActivitiesActivity : Activity() {
             }
         })
         inner.addView(body)
+        // 📋 Short card (Dec 13 2026): a run with its own run page shows key numbers + one conditions line; the page has the rest.
+        val st0 = S.idOf(a).toLongOrNull()
+        val hasPage = st0 != null && PhoneRuns.file(ctx, st0).exists()
+        val short = hasPage && RunCards.short(ctx)
+        val lite = if (hasPage) PhoneRuns.light(ctx, PhoneRuns.file(ctx, st0!!)) else null
+        val openPage = { startActivity(Intent(ctx, RunDetailActivity::class.java).putExtra("start", st0)) }
+        if (short) body.setOnClickListener { openPage() }
 
         // Performance row.
         val perf = FlowLayout(this, dp(6), dp(6)).apply { setPadding(0, dp(8), 0, 0) }
@@ -429,13 +439,13 @@ class ActivitiesActivity : Activity() {
         if (dist > 0) perf.addView(chip(stat("📏 ", fmtNum(dist), " mi")))
         S.str(a, "duration").takeIf { it.isNotEmpty() }?.let { perf.addView(chip(stat("⏱ ", S.fmtDur(it), ""))) }
         if (pace.isNotEmpty()) perf.addView(chip(stat("🏃 ", pace, "/mi")))
-        S.num(a, "power").takeIf { it > 0 }?.let { perf.addView(chip(stat("⚡ ", fmtNum(it), "W", badge = x.optString("pz").ifEmpty { null }))) }
+        if (!short) S.num(a, "power").takeIf { it > 0 }?.let { perf.addView(chip(stat("⚡ ", fmtNum(it), "W", badge = x.optString("pz").ifEmpty { null }))) }
         S.num(a, "heartRate").takeIf { it > 0 }?.let { perf.addView(chip(stat("❤ ", fmtNum(it), " bpm", badge = x.optString("hz").ifEmpty { null }))) }
-        (S.num(a, "airPower").takeIf { it > 0 } ?: S.num(a, "wind").takeIf { it > 0 })?.let { perf.addView(chip(stat("💨 Air Power ", fmtNum(it), "%"))) }
-        S.num(a, "cadence").takeIf { it > 0 }?.let { perf.addView(chip(stat("🦵 ", fmtNum(it), " spm"))) }
-        S.num(a, "calories").takeIf { it > 0 }?.let { perf.addView(chip(stat("🔥 ", fmtNum(it), " cal"))) }
-        if (elev > 0) perf.addView(chip(stat("⛰ ", fmtNum(elev), " ft")))
-        if (elev > 0 && dist > 0) {
+        if (!short) (S.num(a, "airPower").takeIf { it > 0 } ?: S.num(a, "wind").takeIf { it > 0 })?.let { perf.addView(chip(stat("💨 Air Power ", fmtNum(it), "%"))) }
+        if (!short) S.num(a, "cadence").takeIf { it > 0 }?.let { perf.addView(chip(stat("🦵 ", fmtNum(it), " spm"))) }
+        if (!short) S.num(a, "calories").takeIf { it > 0 }?.let { perf.addView(chip(stat("🔥 ", fmtNum(it), " cal"))) }
+        if (elev > 0 && !short) perf.addView(chip(stat("⛰ ", fmtNum(elev), " ft")))
+        if (elev > 0 && dist > 0 && !short) {
             perf.addView(chip(stat("⛰ ", "${Math.round(elev / dist)}", " ft/mi")))
             val ps = S.paceSec(pace)
             if (ps > 0) { val gap = ps + (elev / (dist * 5280)) * 100 * 12; perf.addView(chip(stat("≈GAP ", "${(gap / 60).toInt()}:${String.format(Locale.US, "%02d", Math.round(gap % 60))}", "/mi"))) }
@@ -444,6 +454,13 @@ class ActivitiesActivity : Activity() {
 
         // Conditions / recovery row.
         val cond = FlowLayout(this, dp(6), dp(6)).apply { setPadding(0, dp(6), 0, 0) }
+        if (short) RunCards.condLine(a, x, lite?.optJSONObject("weather")).takeIf { it.isNotEmpty() }?.let { parts ->
+            val sb = android.text.SpannableStringBuilder()
+            parts.forEach { (t, c) -> if (sb.isNotEmpty()) sb.append(" · "); val s0 = sb.length; sb.append(t)
+                c?.let { sb.setSpan(android.text.style.ForegroundColorSpan(it), s0, sb.length, 0); sb.setSpan(android.text.style.StyleSpan(Typeface.BOLD), s0, sb.length, 0) } }
+            body.addView(txt("", Color.WHITE, 13f).apply { text = sb; setPadding(dp(2), dp(8), 0, 0) })
+        }
+        if (!short) {
         S.str(a, "temp").takeIf { it.isNotEmpty() && it != "0" }?.let { cond.addView(chip(stat("🌡️ ", it, "°F"))) }
         S.num(a, "humidity").takeIf { it > 0 }?.let { cond.addView(chip(stat("💧 Humidity ", fmtNum(it), "%"))) }
         S.num(a, "aqi").takeIf { it > 0 }?.let { cond.addView(chip(stat("🌬️ AQI ", fmtNum(it), ""))) }
@@ -462,14 +479,15 @@ class ActivitiesActivity : Activity() {
         if (x.has("fuel")) { val f = x.optDouble("fuel"); cond.addView(chip(stat("🏅 ", String.format(Locale.US, "%.1f", f), "/10 fuel impact",
             color = if (f >= 7) 0xFF16A34A.toInt() else if (f >= 5) 0xFF65A30D.toInt() else if (f >= 3) 0xFFF97316.toInt() else 0xFFDC2626.toInt())).apply {
             setOnClickListener { android.widget.Toast.makeText(ctx, "Previous day food quality + fueling vs target (${x.optString("fuelLabel")})" + x.optString("fuelNote").let { n -> if (n.isNotEmpty()) " · $n" else "" }, android.widget.Toast.LENGTH_LONG).show() } }) }
+        }
         val ex = S.idOf(a).toLongOrNull()?.let { ExecScores.forRun(ctx, it) }
         if (ex != null) cond.addView(chip(stat("🎯 Execution ", "${ex.score}", "/100 · ${ex.label}", color = ex.color)).apply { setOnClickListener { ExecScores.explain(ctx, ex) } })
         else S.num(a, "execScore").takeIf { it > 0 }?.let { cond.addView(chip(stat("🎯 Execution ", fmtNum(it), "/100", color = io.github.michealsizemore1.beyondstride.ExecScore.color(it.toInt())))) }
-        if (cond.childCount > 0) body.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { topMargin = dp(8) })
+        if (cond.childCount > 0 && !short) body.addView(View(this).apply { setBackgroundColor(0x22FFFFFF) }, LinearLayout.LayoutParams(MATCH_PARENT, 1).apply { topMargin = dp(8) })
         if (cond.childCount > 0) body.addView(cond)
         // 🌨️🌬️ Rain/snow and wind by mile for runs recorded by BeyondStride (Dec 13 2026, owner: "where is the weather info?").
-        S.idOf(a).toLongOrNull()?.let { st -> PhoneRuns.file(ctx, st).takeIf { it.exists() }?.let { PhoneRuns.light(ctx, it) } }?.optJSONObject("weather")?.let { w ->
-            RunWeather.cardLines(w).forEach { l -> body.addView(txt(l.trim(), if (l.startsWith("   ")) RunUi.MUTED else Color.WHITE, if (l.startsWith("   ")) 12f else 13f).apply { setPadding(dp(2), dp(4), 0, 0) }) }
+        lite?.optJSONObject("weather")?.let { w ->
+            if (!short) RunWeather.cardLines(w).forEach { l -> body.addView(txt(l.trim(), if (l.startsWith("   ")) RunUi.MUTED else Color.WHITE, if (l.startsWith("   ")) 12f else 13f).apply { setPadding(dp(2), dp(4), 0, 0) }) }
             if (RunWeather.needsExtras(JSONObject().put("weather", w))) S.idOf(a).toLongOrNull()?.let { st -> val app = applicationContext
                 if (extrasAsked.add(st)) Thread { if (try { RunWeather.addWind(app, st) } catch (e: Exception) { false }) runOnUiThread { if (!isFinishing) render() } }.start() }
         }
@@ -484,15 +502,21 @@ class ActivitiesActivity : Activity() {
         }
         // BeyondStride's own record of the run (map, splits, charts) when it came from the watch.
         S.idOf(a).toLongOrNull()?.takeIf { PhoneRuns.read(ctx, it) != null }?.let { start ->
-            body.addView(txt("📍 Map, splits & charts ▸", RunUi.ACCENT, 13f, true).apply {
+            if (!short) body.addView(txt("📍 Map, splits & charts ▸", RunUi.ACCENT, 13f, true).apply {
                 setPadding(0, dp(8), 0, 0); setOnClickListener { startActivity(Intent(ctx, RunDetailActivity::class.java).putExtra("start", start)) } })
         }
-        S.str(a, "notes").takeIf { it.isNotEmpty() }?.let { n ->
+        if (short) {
+            val more = listOfNotNull(RunCards.ownNotes(S.str(a, "notes")).takeIf { it.isNotEmpty() }?.let { "📝 notes" },
+                CoachAi.coachNotes(a).size.takeIf { it > 0 }?.let { "💬 $it Ask AI" }, S.str(a, "fuelAi").takeIf { it.isNotEmpty() }?.let { "⛽ Fuel AI" })
+            if (more.isNotEmpty()) body.addView(txt(more.joinToString(" · "), RunUi.MUTED, 12f).apply { setPadding(dp(2), dp(6), 0, 0) })
+            body.addView(txt("📍 Full run: map, splits, charts, sleep & food ▸", RunUi.ACCENT, 13f, true).apply { setPadding(0, dp(8), 0, 0); setOnClickListener { openPage() } })
+        }
+        if (!short) S.str(a, "notes").takeIf { it.isNotEmpty() }?.let { n ->
             body.addView(txt("Notes", 0xFF94A3B8.toInt(), 12f, true).apply { setPadding(0, dp(8), 0, 0) })
             body.addView(txt(n, RunUi.MUTED, 13f))
         }
         // ⛽ Fuel AI analysis saved from Coach AI.
-        S.str(a, "fuelAi").takeIf { it.isNotEmpty() }?.let { f ->
+        if (!short) S.str(a, "fuelAi").takeIf { it.isNotEmpty() }?.let { f ->
             val day = S.str(a, "fuelAiDay").let { d -> try { java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("EEE M/d", Locale.US)) } catch (e: Exception) { "" } }
             val plain = f.replace(Regex("\\*\\*|^#+\\s*", RegexOption.MULTILINE), "")
             body.addView(LinearLayout(ctx).apply {
@@ -506,7 +530,7 @@ class ActivitiesActivity : Activity() {
             })
         }
         // 📌 Coach AI questions saved onto this run.
-        CoachAi.coachNotes(a).forEach { n ->
+        if (!short) CoachAi.coachNotes(a).forEach { n ->
             val plainA = n.optString("a").replace(Regex("\\*\\*|^#+\\s*", RegexOption.MULTILINE), "")
             val when_ = try { java.time.Instant.ofEpochMilli(n.optLong("at")).atZone(java.time.ZoneId.systemDefault()).format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.US)) } catch (e: Exception) { "" }
             body.addView(LinearLayout(ctx).apply {
