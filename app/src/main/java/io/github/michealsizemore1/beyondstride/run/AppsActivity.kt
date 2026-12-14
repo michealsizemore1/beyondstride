@@ -16,6 +16,7 @@ import android.widget.TextView
  * its real icon.
  */
 class AppsActivity : Activity() {
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { RunUi.backToToday(this) }
     override fun onResume() {
         super.onResume()
         // ⏱ Dec 10 2026: this used to rebuild every visit, asking Android ~90 times whether each app is installed and loading

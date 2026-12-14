@@ -109,7 +109,7 @@
             android:icon="@mipmap/ic_launcher"
             android:roundIcon="@mipmap/ic_launcher"
             android:label="BeyondStride"
-            android:launchMode="singleTask"
+            android:launchMode="singleTop"
             android:taskAffinity="io.github.michealsizemore1.beyondstride.running">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

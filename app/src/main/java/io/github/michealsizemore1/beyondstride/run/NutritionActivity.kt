@@ -13,6 +13,7 @@ import java.util.Locale
 
 /** The Nutrition tab: today, fluids, micronutrients, meals and the week, shown here (like the watch). */
 class NutritionActivity : Activity() {
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { RunUi.backToToday(this) }
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
     private var dbTab = "recent"
     private var dbShown = 6

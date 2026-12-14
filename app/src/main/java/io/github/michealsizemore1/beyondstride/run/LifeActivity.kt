@@ -1557,7 +1557,7 @@ class LifeActivity : Activity() {
             startActivity(Intent(this, RunSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)) }
         else if (page == 6 || page == 4) showPage(0)
         else if (full || page in listOf(1, 3, 5, 7, 8, 9)) show(false)
-        else @Suppress("DEPRECATION") super.onBackPressed()
+        else RunUi.backToToday(this)
     }
 
     companion object {

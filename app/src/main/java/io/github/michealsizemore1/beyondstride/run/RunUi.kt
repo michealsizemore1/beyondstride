@@ -191,6 +191,8 @@ object RunUi {
         act.startActivity(android.content.Intent(act, cls).addFlags(android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
         @Suppress("DEPRECATION") act.overridePendingTransition(0, 0)
     }
+    /** Back from a tab: to Today, which stays open (Dec 13 2026; it used to finish the tab, now it's kept for a fast return). */
+    fun backToToday(act: android.app.Activity) = go(act, RunsActivity::class.java)
     /** The Fitness | Activities switch at the top of both screens. */
     private fun fitnessSwitch(act: android.app.Activity, activities: Boolean): View {
         act.getSharedPreferences("tabs", 0).edit().putBoolean("activities", activities).apply()

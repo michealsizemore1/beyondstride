@@ -27,16 +27,33 @@ open class RunsActivity : Activity() {
     /** 🌱 The Command Center's day (schedule, focus, checks) — phone only, same page as the Life tab. */
     private var todayLife: TodayLife? = null
 
+    companion object {
+        /** The Today screen that's open (Dec 13 2026: Today is singleTop now, so a second one is never kept). */
+        private var alive: java.lang.ref.WeakReference<RunsActivity>? = null
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (io.github.michealsizemore1.beyondstride.WrongDevice.check(this, isWatchApp = false)) { wrongDevice = true; return }
+        // ⚡ Dec 13 2026 (owner: Fitness slow only after Today/Life): Today used to be singleTask, which closes every screen
+        // opened above it each time you came back to Today, so Fitness/Activities had to be rebuilt from scratch after it.
+        // Now Today is singleTop and tabs are brought forward instead; a second Today (from a notification or another app)
+        // hands its link to the open one and closes.
+        alive?.get()?.takeIf { it !== this && !it.isFinishing && !it.isDestroyed }?.let {
+            if (intent?.getStringExtra("open") != null) handleLink(intent)
+            else startActivity(Intent(this, RunsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0); wrongDevice = true; return
+        }
+        alive = java.lang.ref.WeakReference(this)
         handleLink(intent)
         Reminders.schedule(this)
     }
 
     private var onScreen = false
     override fun onPause() { onScreen = false; todayLife?.stop(); super.onPause() }
-    override fun onDestroy() { todayLife?.stop(); CcEngine.release(this); super.onDestroy() }
+    override fun onDestroy() { if (alive?.get() === this) alive = null; if (!wrongDevice) { todayLife?.stop(); CcEngine.release(this) }; super.onDestroy() }
+    /** Back on Today leaves the app (as before, when Today was always at the bottom). */
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { moveTaskToBack(true) }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

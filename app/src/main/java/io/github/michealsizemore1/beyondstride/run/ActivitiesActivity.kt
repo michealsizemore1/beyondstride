@@ -21,6 +21,7 @@ import java.util.Locale
  * the stats bar, search · type · source · sort · dates · group by day, and every activity card with the same lines.
  */
 class ActivitiesActivity : Activity() {
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { RunUi.backToToday(this) }
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
     private val S = ActivityStore
     private var search = ""; private var fType = ""; private var fSource = "all"; private var sort = "newest"

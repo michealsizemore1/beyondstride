@@ -15,6 +15,7 @@ import io.github.michealsizemore1.beyondstride.RunMath
 
 /** Fitness details: training load, Zone 2 trend, personal bests, aerobic decoupling (from the home screen's Fitness card). */
 class FitnessActivity : Activity() {
+    @Deprecated("Deprecated in Java") override fun onBackPressed() { RunUi.backToToday(this) }
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
     private var warming = false     // the heavy numbers are being worked out in the background (loading page showing)
     override fun onResume() {
