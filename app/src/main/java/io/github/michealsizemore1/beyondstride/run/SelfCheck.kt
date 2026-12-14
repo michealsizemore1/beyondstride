@@ -65,6 +65,10 @@ object SelfCheck {
 
     // ── Backups ──────────────────────────────────────────────────────────
     private fun backups(ctx: Context, out: MutableList<Finding>) {
+        // 🔍 Opens the newest nightly backup and reads every part (Dec 13 2026, owner): a backup that can't be read is worse than none.
+        if (Backup.dailyOn(ctx)) try { val (ok, lines) = Backup.checkLatest(ctx)
+            if (!ok) out += Finding("📦", "The newest backup has a problem: " + lines.filter { it.startsWith("❌") || it.startsWith("⚠️") }.joinToString("; ") { it.drop(2).trim() },
+                "Settings → Backup → Check the newest backup for details.") } catch (e: Exception) { }
         if (Backup.dailyOn(ctx)) {
             val at = Backup.dailyLastAt(ctx)
             if (at == 0L || System.currentTimeMillis() - at > 2 * 86_400_000L)

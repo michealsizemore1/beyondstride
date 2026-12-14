@@ -219,6 +219,55 @@ object Backup {
         return out
     }
 
+    /**
+     * 🔍 Backup check (Dec 13 2026, owner): opens the newest nightly backup and reads every part without restoring anything —
+     * settings (prefs.json), the Life tab (life_backup.json), runs, courses and the other apps — and compares with the phone.
+     * Returns (all good, summary lines).
+     */
+    fun checkLatest(ctx: Context): Pair<Boolean, List<String>> {
+        fun scan(ins: java.io.InputStream): MutableMap<String, Any> {
+            val r = HashMap<String, Any>(); var runs = 0; var courses = 0; var apps = 0; val bad = ArrayList<String>()
+            ZipInputStream(ins.buffered()).use { z -> var e = z.nextEntry
+                while (e != null) { val n = e.name
+                    try { when {
+                        n == "prefs.json" -> { JSONObject(z.readBytes().toString(Charsets.UTF_8)); r["prefs"] = true }
+                        n == "life_backup.json" -> { val b = z.readBytes(); JSONObject(b.toString(Charsets.UTF_8)); r["life"] = b.size }
+                        n.startsWith("runs/") -> { z.readBytes(); runs++ }
+                        n.startsWith("courses/") -> { z.readBytes(); courses++ }
+                        n.startsWith("apps/") && n.endsWith(".json") && n != "apps/index.json" -> { JSONObject(z.readBytes().toString(Charsets.UTF_8)); apps++ }
+                        else -> z.readBytes()
+                    } } catch (ex: Exception) { bad += n }
+                    e = z.nextEntry } }
+            r["runs"] = runs; r["courses"] = courses; r["apps"] = apps; r["bad"] = bad; return r
+        }
+        var name = ""; var res: MutableMap<String, Any>? = null
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                val cr = ctx.contentResolver; val col = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI; val mine = ArrayList<Pair<Long, String>>()
+                cr.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME),
+                    "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?",
+                    arrayOf(FOLDER, "BeyondStride-daily-%"), null)?.use { c -> while (c.moveToNext()) mine += c.getLong(0) to c.getString(1) }
+                mine.maxByOrNull { it.second }?.let { (id, n) -> name = n
+                    res = cr.openInputStream(android.content.ContentUris.withAppendedId(col, id))?.use { scan(it) } }
+            } else File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "backups").listFiles()?.filter { it.name.startsWith("BeyondStride-daily-") }
+                ?.maxByOrNull { it.name }?.let { f -> name = f.name; res = f.inputStream().use { scan(it) } }
+        } catch (e: Exception) { return false to listOf("❌ Couldn't open the newest backup: ${e.message ?: e.javaClass.simpleName}") }
+        val r = res ?: return false to listOf("❌ No nightly backup found in Downloads/BeyondStride")
+        val lines = ArrayList<String>(); var ok = true
+        lines += "📦 $name"
+        val day = name.removePrefix("BeyondStride-daily-").removeSuffix(".zip")
+        val age = try { java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(day), java.time.LocalDate.now()) } catch (e: Exception) { -1 }
+        if (age > 2) { ok = false; lines += "⚠️ It's $age days old — the nightly backup may have stopped" }
+        if (r["prefs"] == true) lines += "✅ Settings, plan, nutrition and workouts" else { ok = false; lines += "❌ Settings file missing or unreadable" }
+        (r["life"] as? Int)?.let { lines += "✅ Life tab (${it / 1024} KB)" } ?: run { ok = false; lines += "❌ Life tab copy missing or unreadable" }
+        val runs = r["runs"] as Int; val phone = PhoneRuns.list(ctx).size
+        if (runs >= phone - 2) lines += "✅ $runs runs (phone has $phone)" else { ok = false; lines += "⚠️ $runs runs in the backup, $phone on the phone" }
+        lines += "✅ ${r["courses"]} courses · ${r["apps"]} other apps"
+        @Suppress("UNCHECKED_CAST") (r["bad"] as List<String>).takeIf { it.isNotEmpty() }?.let { ok = false; lines += "❌ Unreadable: " + it.take(5).joinToString(", ") }
+        ctx.getSharedPreferences("backupcheck", 0).edit().putLong("at", System.currentTimeMillis()).putBoolean("ok", ok).putString("lines", lines.joinToString("\n")).apply()
+        return ok to lines
+    }
+
     /** Reads a backup file without changing anything: what's in it. */
     fun peek(ctx: Context, uri: Uri): JSONObject? = try {
         ctx.contentResolver.openInputStream(uri)!!.use { ins ->

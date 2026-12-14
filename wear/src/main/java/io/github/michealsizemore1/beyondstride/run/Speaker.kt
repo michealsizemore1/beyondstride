@@ -86,6 +86,12 @@ object Speaker {
         override fun onError(id: String?, code: Int) { pending = (pending - 1).coerceAtLeast(0); doneSpeaking() }
     }
 
+    /** 🔊 "Test the voice" from the phone (Settings → Audio prompts, Dec 13 2026): waits up to 5 s for the voice to start. */
+    fun test(ctx: Context, n: Int = 10) {
+        init(ctx)
+        if (ready) say("Lap 1. 8 minutes 32 seconds. Pace 8 32. Heart rate 142", force = true)
+        else if (n > 0) main.postDelayed({ test(ctx, n - 1) }, 500)
+    }
     fun say(text: String, force: Boolean = false) {
         if (!force && !on()) return
         if (!ready) return

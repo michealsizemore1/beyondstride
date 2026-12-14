@@ -212,6 +212,7 @@ class RunSettingsListener : WearableListenerService() {
     /** The phone confirms it sent a LiveTrack text. */
     override fun onMessageReceived(event: com.google.android.gms.wearable.MessageEvent) {
         if (event.path == "/live/ack") LiveTrack.lastAck = String(event.data)
+        if (event.path == "/voicetest") android.os.Handler(android.os.Looper.getMainLooper()).post { Speaker.test(applicationContext) }
     }
 
     override fun onDataChanged(events: DataEventBuffer) {

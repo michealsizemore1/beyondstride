@@ -77,6 +77,58 @@ object LifeWrite {
     fun field(ctx: Context, web: WebView?, id: String, value: String) {
         save(ctx, web, today(), id, value, "ccNative.setField(${q(id)},${q(value)})", loose = true) }
 
+    // ── Step 2c (Dec 13 2026, owner: "do them all"): Habits ──
+    // A habit tap is worked out here with the Command Center's own rules (h2SetLog / h2Adjust: tapping the same status
+    // on a check habit clears it; done = the target; +/− keeps status in step with the target), written into
+    // BeyondStride's copy of habits2_state first, then the Command Center gets the exact result (ccNative.habitSetOn,
+    // which sets — never toggles — so sending it again is safe). Waiting/overlay as for Daily, field "h:<id>".
+    /** [status] for a check habit (done / partial / skip), or [delta] (+1 / −1) for a count habit. [off] = days from today. */
+    fun habit(ctx: Context, web: WebView?, off: Int, id: String, status: String?, delta: Int?) {
+        val app = ctx.applicationContext
+        val date = java.time.LocalDate.now().plusDays(off.toLong()).toString()
+        val legacy = if (status != null) "ccNative.habitLogOn($off,${q(id)},${q(status)})" else "ccNative.habitAdjustOn($off,${q(id)},${delta ?: 0})"
+        if (!on(app)) { web?.evaluateJavascript("window.ccNative&&$legacy", null); return }
+        val st = try { JSONObject(LifeStore.get(app, "habits2_state") ?: "") } catch (e: Exception) { null }
+        val h = st?.optJSONArray("habits")?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.opt("id")?.toString() == id } }
+        if (st == null || h == null) { web?.evaluateJavascript("window.ccNative&&$legacy", null); return }   // copy not ready: as before
+        val target = h.optDouble("target", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0
+        val old = st.optJSONObject("logs")?.optJSONObject(date)?.optJSONObject(id)
+        val oldStatus = old?.optString("status").orEmpty(); val oldValue = old?.optDouble("value", 0.0)?.takeIf { !it.isNaN() } ?: 0.0
+        var newStatus: String; var newValue: Double; var clear = false
+        if (status != null) { newStatus = status
+            if (status.isNotEmpty() && oldStatus == status && h.optString("type") == "check") clear = true
+            newValue = if (status == "done") target else oldValue
+        } else { newValue = Math.max(0.0, oldValue + (delta ?: 0)); newStatus = if (newValue >= target) "done" else if (newValue > 0) "partial" else "" }
+        val num: Any = if (newValue == Math.floor(newValue)) newValue.toLong() else newValue
+        val value = if (clear) "" else JSONObject().put("s", newStatus).put("v", newValue).toString()
+        val call = "ccNative.habitSetOn(${q(date)},${q(id)},${if (clear) "null" else q(newStatus)},${if (clear) "null" else num})"
+        load(app)
+        val w = W(date, "h:$id", value, call, System.currentTimeMillis()); waiting[keyOf(date, "h:$id")] = w; persist(app)
+        LifeStore.edit(app, "habits2_state") { cur -> val o = try { JSONObject(cur ?: "{}") } catch (e: Exception) { return@edit null }
+            val logs = o.optJSONObject("logs") ?: JSONObject().also { o.put("logs", it) }
+            val day = logs.optJSONObject(date) ?: JSONObject().also { logs.put(date, it) }
+            if (clear) day.remove(id) else day.put(id, JSONObject().put("status", newStatus).put("value", num).put("at", java.time.Instant.now().toString()))
+            if (day.length() == 0) logs.remove(date)
+            o.toString() }
+        bump(app, "saves")
+        send(app, web, w)
+    }
+    /** Page copy of habits2_state vs a waiting habit change: true when the page already holds it. */
+    private fun habitSame(o: JSONObject, w: W): Boolean {
+        val id = w.field.removePrefix("h:"); val e = o.optJSONObject("logs")?.optJSONObject(w.date)?.optJSONObject(id)
+        val want = (w.value as? String).orEmpty()
+        if (want.isEmpty()) return e == null
+        val j = try { JSONObject(want) } catch (ex: Exception) { return true }
+        return e != null && e.optString("status") == j.optString("s") && Math.abs(e.optDouble("value", 0.0) - j.optDouble("v", 0.0)) < 1e-9
+    }
+    private fun habitPut(o: JSONObject, w: W) {
+        val id = w.field.removePrefix("h:"); val logs = o.optJSONObject("logs") ?: JSONObject().also { o.put("logs", it) }
+        val want = (w.value as? String).orEmpty()
+        if (want.isEmpty()) { logs.optJSONObject(w.date)?.let { it.remove(id); if (it.length() == 0) logs.remove(w.date) }; return }
+        val j = JSONObject(want); val v = j.optDouble("v", 0.0); val num: Any = if (v == Math.floor(v)) v.toLong() else v
+        (logs.optJSONObject(w.date) ?: JSONObject().also { logs.put(w.date, it) }).put(id, JSONObject().put("status", j.optString("s")).put("value", num).put("at", java.time.Instant.now().toString()))
+    }
+
     private fun save(ctx: Context, web: WebView?, date: String, field: String, value: Any, call: String, loose: Boolean = false) {
         val app = ctx.applicationContext
         if (!on(app)) { web?.evaluateJavascript("window.ccNative&&$call", null); return }
@@ -107,8 +159,17 @@ object LifeWrite {
      */
     fun overlay(ctx: Context, k: String, v: String): String {
         if (!loaded) load(ctx)
-        if (waiting.isEmpty() || !k.startsWith("planner_")) return v
-        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date }; if (mine.isEmpty()) return v
+        if (waiting.isEmpty()) return v
+        if (k == "habits2_state") {
+            val mine = waiting.values.filter { it.field.startsWith("h:") }; if (mine.isEmpty()) return v
+            val o = try { JSONObject(v) } catch (e: Exception) { return v }
+            var changed = false; var done = false
+            mine.forEach { w -> if (habitSame(o, w)) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") } else { habitPut(o, w); changed = true } }
+            if (done) persist(ctx)
+            return if (changed) o.toString() else v
+        }
+        if (!k.startsWith("planner_")) return v
+        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") }; if (mine.isEmpty()) return v
         val o = try { JSONObject(v) } catch (e: Exception) { return v }
         var changed = false; var done = false
         mine.forEach { w ->
@@ -131,7 +192,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily, Wellness & Meditation saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Daily, Wellness, Meditation & Habits saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

@@ -473,6 +473,13 @@
       return 'ok:'+n;},
     habitsPage:function(off){return JSON.stringify(habitsPage(off));},
     /** On the Habits page's day: log / adjust / move / delete. */
+    /** ✍️ Step 2c (Dec 13 2026): BeyondStride works out a habit tap itself and sends the exact result here. Sets, never toggles
+     *  (safe to send again). status null = clear that day's entry. */
+    habitSetOn:function(date,id,status,value){try{var s=h2State(),h=s.habits.find(function(x){return String(x.id)===String(id);});if(!h||!/^\d{4}-\d{2}-\d{2}$/.test(String(date)))return false;
+      if(!s.logs[date])s.logs[date]={};
+      if(status==null)delete s.logs[date][h.id];else s.logs[date][h.id]={status:String(status),value:Math.max(0,Number(value)||0),at:new Date().toISOString()};
+      if(!Object.keys(s.logs[date]).length)delete s.logs[date];
+      if(!h2SaveState(s))return false;try{h2Render();}catch(e){}try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return true;}catch(e){return false;}},
     habitLogOn:function(off,id,status){try{var d=new Date();d.setDate(d.getDate()+(Number(off)||0));h2ViewDate=d;h2SetLog(id,status);}catch(e){return false;}return true;},
     habitAdjustOn:function(off,id,delta){try{var d=new Date();d.setDate(d.getDate()+(Number(off)||0));h2ViewDate=d;h2Adjust(id,Number(delta)||0);}catch(e){return false;}return true;},
     habitMove:function(id,dir){try{var s=h2State(),i=s.habits.findIndex(function(h){return h.id===id;}),j=i+Number(dir);if(i<0||j<0||j>=s.habits.length)return false;

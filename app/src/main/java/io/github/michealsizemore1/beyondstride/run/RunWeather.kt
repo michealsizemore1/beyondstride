@@ -255,6 +255,30 @@ object RunWeather {
         71 -> "light snow"; 73 -> "snow"; 75 -> "heavy snow"; 77 -> "snow grains"; 80 -> "light rain showers"; 81 -> "rain showers"; 82 -> "heavy rain showers"
         85 -> "light snow showers"; 86 -> "heavy snow showers"; 95 -> "thunderstorm"; 96, 99 -> "thunderstorm with hail"; else -> "unknown" }
 
+    /** 🌨️🌬️ Short lines for the run's Weather card (Dec 13 2026, owner): what fell, and which miles were into / with the wind. */
+    fun cardLines(w: JSONObject): List<String> {
+        val out = ArrayList<String>()
+        w.optJSONObject("sky")?.takeIf { !it.has("none") }?.let { s ->
+            val c = s.optInt("code"); val icon = when (c) { in 71..77, 85, 86 -> "🌨️"; in 51..67, in 80..82 -> "🌧️"; in 95..99 -> "⛈️"; 45, 48 -> "🌫️"; 0, 1 -> "☀️"; else -> "☁️" }
+            val parts = ArrayList<String>()
+            val fell = listOfNotNull(s.optDouble("snowIn").takeIf { it >= 0.05 }?.let { "$it in snow" }, s.optDouble("rainIn").takeIf { it >= 0.01 }?.let { "$it in rain" })
+            parts += s.optString("label").replaceFirstChar { it.uppercase() } + (if (fell.isNotEmpty()) " during the run (" + fell.joinToString(", ") + ")" else "")
+            if (s.optDouble("rainBeforeIn") >= 0.02 || s.optDouble("snowBeforeIn") >= 0.1) parts += "wet/slick from earlier"
+            s.optDouble("snowDepthIn", 0.0).takeIf { it >= 0.5 }?.let { parts += "${it} in on the ground" }
+            out += "$icon " + parts.joinToString(" · ")
+        }
+        w.optJSONObject("windRun")?.takeIf { !it.has("none") }?.let { r ->
+            out += "🌬️ Into the wind ${r.optInt("pctHead")}% · with it ${r.optInt("pctTail")}% · across ${r.optInt("pctCross")}%" + (if (r.optInt("pctCalm") > 0) " · calm ${r.optInt("pctCalm")}%" else "")
+            val m = r.optJSONArray("head")
+            if (m != null) {
+                fun miles(f: (Double) -> Boolean) = (0 until m.length()).filter { f(m.optDouble(it)) }.joinToString(", ") { i -> val x = m.optDouble(i); "${i + 1} (${if (x > 0) "+" else ""}${Math.round(x)})" }
+                miles { it >= 3 }.takeIf { it.isNotEmpty() }?.let { out += "   Headwind miles: $it mph" }
+                miles { it <= -3 }.takeIf { it.isNotEmpty() }?.let { out += "   Tailwind miles: $it mph" }
+            }
+        }
+        return out
+    }
+
     /** One line for Coach AI about rain/snow during the run, what fell before it (wet/snowy ground) and snow on the ground. */
     fun skyLine(w: JSONObject): String? {
         val s = w.optJSONObject("sky")?.takeIf { !it.has("none") } ?: return null

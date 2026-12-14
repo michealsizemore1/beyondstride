@@ -98,7 +98,10 @@ object FaceData {
     fun longRun(ctx: Context): V? {
         val f = face(ctx) ?: return null; val mi = f.optDouble("longMi", 0.0); if (mi <= 0) return null
         val d = try { java.time.LocalDate.parse(f.optString("longDate")) } catch (e: Exception) { return null }
-        val day = if (d == java.time.LocalDate.now()) "today" else d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US).lowercase()
+        // Dec 13 2026 (owner: on Sunday "sat" looked like yesterday's): the date goes with the day ("sat 19"); tomorrow says "tmrw".
+        val now = java.time.LocalDate.now()
+        val day = when (d) { now -> "today"; now.plusDays(1) -> "tmrw"
+            else -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.US).lowercase() + " " + d.dayOfMonth }
         return V("${trim(mi)}mi", day, mi.toFloat(), 31f, desc = "Next long run ${trim(mi)} miles $day")
     }
     /** Training load (last 7 days vs last 28 days). Dot: green 0.8–1.3, orange 1.3–1.5 or under 0.8, red over 1.5 (injury risk). */
@@ -129,6 +132,6 @@ class ReadinessComplication : FaceComplication() { override fun value(ctx: Conte
 class WorkoutComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.workout(ctx); override val sample = FaceData.V("5mi", "today", long = "Easy Run 5 mi") }
 class WeekMilesComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.weekMiles(ctx); override val sample = FaceData.V("12", "wk mi", 12f, 40f) }
 class RaceComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.race(ctx); override val sample = FaceData.V("134", "W6/25 · 6,240 steps", 6240f, 10000f, long = "🏁 134 days · W6/25 · 6,240 steps") }
-class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat", 13f, 31f) }
+class LongRunComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.longRun(ctx); override val sample = FaceData.V("13mi", "sat 19", 13f, 31f) }
 class LoadComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.load(ctx); override val sample = FaceData.V("1.12", "load", 1.12f, 2f, min = FaceData.GREEN) }
 class SkyComplication : FaceComplication() { override fun value(ctx: Context) = FaceData.sky(ctx); override val sample = FaceData.V("Partly cloudy", "sky", 1f, 6f) }

@@ -127,6 +127,13 @@ class RunSettingsActivity : Activity() {
         col.addView(RunUi.text(this, "Spoken on the watch: through Bluetooth headphones when connected, otherwise the watch speaker.",
             RunUi.MUTED, 12f).apply { setPadding(dp(4), dp(6), dp(4), 0) })
         switch("Audio prompts", "", RunSettings.bool(this, "voice")) { RunSettings.setBool(ctx, "voice", it) }
+        // 🔊 Test the voice on the watch (moved here from the watch's own audio settings, Dec 13 2026).
+        col.addView(RunUi.button(this, "🔊 Test the voice on the watch", RunUi.CARD, Color.WHITE) {
+            val app = applicationContext
+            Thread { val n = try { val nodes = com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getNodeClient(app).connectedNodes)
+                nodes.forEach { com.google.android.gms.tasks.Tasks.await(com.google.android.gms.wearable.Wearable.getMessageClient(app).sendMessage(it.id, "/voicetest", ByteArray(0))) }; nodes.size } catch (e: Exception) { 0 }
+                runOnUiThread { Toast.makeText(app, if (n > 0) "Listen to the watch (or your headphones)…" else "The watch isn't connected right now", Toast.LENGTH_SHORT).show() } }.start()
+        }.apply { layoutParams = android.widget.LinearLayout.LayoutParams(android.widget.LinearLayout.LayoutParams.MATCH_PARENT, android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) } })
         switch("Each lap / mile", "Time, pace, heart rate, power", RunSettings.bool(this, "voiceLaps")) { RunSettings.setBool(ctx, "voiceLaps", it) }
         switch("Workout steps", "What's next, and step results", RunSettings.bool(this, "voiceSteps")) { RunSettings.setBool(ctx, "voiceSteps", it) }
         switch("Target alerts", "Speed up / ease off", RunSettings.bool(this, "voiceAlerts")) { RunSettings.setBool(ctx, "voiceAlerts", it) }
@@ -219,6 +226,17 @@ class RunSettingsActivity : Activity() {
             addView(RunUi.text(ctx, if (at == 0L) "No backup yet" else "Last backup: " +
                 java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)), Color.WHITE, 15f, true))
             Backup.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { addView(RunUi.text(ctx, it, RunUi.MUTED, 12f)) }
+            // 🔍 Check the newest nightly backup: reads every part, restores nothing (also weekly in the self-check).
+            val chk = RunUi.text(ctx, getSharedPreferences("backupcheck", 0).let { p -> if (p.getLong("at", 0L) == 0L) "" else
+                (if (p.getBoolean("ok", false)) "🔍 Last check " else "🔍 Last check found a problem · ") + java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(p.getLong("at", 0L))) },
+                RunUi.MUTED, 12f).apply { setPadding(0, dp(6), 0, 0) }
+            addView(chk)
+            addView(RunUi.button(ctx, "🔍 Check the newest backup", 0xFF374151.toInt(), Color.WHITE) {
+                chk.text = "Checking… (reads the whole file, nothing is restored)"; val app = applicationContext
+                Thread { val (ok, lines) = try { Backup.checkLatest(app) } catch (e: Exception) { false to listOf("❌ ${e.message}") }
+                    runOnUiThread { chk.text = ""; android.app.AlertDialog.Builder(this@RunSettingsActivity).setTitle(if (ok) "✅ The newest backup is good" else "⚠️ The newest backup has a problem")
+                        .setMessage(lines.joinToString("\n") + "\n\nNothing was restored or changed.").setPositiveButton("OK", null).show() } }.start()
+            }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
             if (LifeTab.on(ctx)) addView(RunUi.text(ctx, CcEngine.lifeAt(ctx).let { at -> if (at == 0L || !CcEngine.lifeFile(ctx).exists()) "🌱 Life data: not saved yet" + (CcEngine.lifeLastTry(ctx).takeIf { it.isNotBlank() }?.let { " · last try $it" } ?: " — tap Back up now")
                 else "🌱 Life data saved " + java.text.SimpleDateFormat("EEE, MMM d · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(at)) + " · " + CcEngine.lifeInfo(ctx) }, 0xFF4ADE80.toInt(), 12f).apply { setPadding(0, dp(2), 0, 0) })
             addView(RunUi.text(ctx, "Runs, workouts & plan, courses, settings, zones, LiveTrack, morning checks, sleep, personal bests, your nutrition history (with food photos, favorites and notes), Activities and training plans, and the 🌱 Life tab (habits, journal, reviews, schedule, calendar, books with covers and documents, Bible studies, files) — in one file. Your AI keys are never included. " +

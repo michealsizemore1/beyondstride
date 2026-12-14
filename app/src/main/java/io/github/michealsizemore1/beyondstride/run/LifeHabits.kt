@@ -141,10 +141,10 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
             "check" -> c.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL
                 listOf(Triple("✓ Complete", "done", st == "d"), Triple("Partial", "partial", st == "p"), Triple("Skip", "skip", st == "s")).forEachIndexed { i, (t, k, on) ->
                     addView(RunUi.text(act, t, if (on) Color.WHITE else Color.WHITE, 13f, true).apply { gravity = Gravity.CENTER; setPadding(0, d(8), 0, d(8))
-                        background = RunUi.rounded(if (on) color(k[0]) else 0xFF26302C.toInt(), d(10).toFloat()); setOnClickListener { act("ccNative.habitLogOn($off,$id,'$k')") } },
+                        background = RunUi.rounded(if (on) color(k[0]) else 0xFF26302C.toInt(), d(10).toFloat()); setOnClickListener { LifeWrite.habit(act, web, off, h.optString("id"), k, null); view.postDelayed({ load(); changed() }, 250) } },
                         LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i < 2) marginEnd = d(6) }) } })
             "count" -> c.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                fun pm(t: String, dlt: Int) = RunUi.text(act, t, Color.WHITE, 18f, true).apply { gravity = Gravity.CENTER; background = RunUi.rounded(0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(16), d(4), d(16), d(4)); setOnClickListener { act("ccNative.habitAdjustOn($off,$id,$dlt)") } }
+                fun pm(t: String, dlt: Int) = RunUi.text(act, t, Color.WHITE, 18f, true).apply { gravity = Gravity.CENTER; background = RunUi.rounded(0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(16), d(4), d(16), d(4)); setOnClickListener { LifeWrite.habit(act, web, off, h.optString("id"), null, dlt); view.postDelayed({ load(); changed() }, 250) } }
                 addView(pm("−", -1)); addView(RunUi.text(act, h.optString("value"), Color.WHITE, 15f, true).apply { gravity = Gravity.CENTER; setPadding(d(14), 0, d(14), 0) }); addView(pm("+", 1)) })
             else -> c.addView(RunUi.text(act, h.optString("value"), Color.WHITE, 15f, true).apply { setPadding(d(4), d(4), 0, d(4)) })
         }

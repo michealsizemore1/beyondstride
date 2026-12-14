@@ -36,6 +36,7 @@ class RunDetailActivity : Activity() {
         if (intent.getBooleanExtra("trim", false)) { intent.removeExtra("trim"); window.decorView.post { trimDialog(run) } }
     }
 
+    private var extrasTried = false
     private var weatherTried = false
     private var liveRouteTried = false
     private fun aqiColor(v: Int) = when { v <= 50 -> 0xFF22C55E.toInt(); v <= 100 -> 0xFFEAB308.toInt(); v <= 150 -> 0xFFF97316.toInt(); v <= 200 -> 0xFFEF4444.toInt(); else -> 0xFFA855F7.toInt() }
@@ -164,6 +165,11 @@ class RunDetailActivity : Activity() {
                     "wind mph" + (if (it.has("gustMph")) " · gust ${it.optInt("gustMph")}" else ""), Color.WHITE) },
                 wx.takeIf { it.has("airPct") }?.let { Triple("${it.optDouble("airPct")}%", "air power (est.)", Color.WHITE) },
             )))
+            // 🌨️🌬️ Rain/snow and wind by mile (Dec 13 2026); worked out now for a run that doesn't have them yet.
+            RunWeather.cardLines(wx).forEach { addView(RunUi.text(ctx, it, if (it.startsWith("   ")) RunUi.MUTED else Color.WHITE, 13f).apply { setPadding(0, dp(6), 0, 0) }) }
+            if (RunWeather.needsExtras(run) && !extrasTried) { extrasTried = true
+                Thread { val ok = try { RunWeather.addWind(this@RunDetailActivity, start) } catch (e: Exception) { false }
+                    if (ok) runOnUiThread { if (!isFinishing) PhoneRuns.read(this@RunDetailActivity, start)?.let { render(it) } } }.start() }
         }) else {
             col.addView(RunUi.text(this, "Looking up weather…", RunUi.MUTED, 13f))
             if (!weatherTried) { weatherTried = true
