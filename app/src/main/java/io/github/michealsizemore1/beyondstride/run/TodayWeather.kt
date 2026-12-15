@@ -34,13 +34,46 @@ object TodayWeather {
     fun stale(ctx: Context) = System.currentTimeMillis() - p(ctx).getLong("at", 0L) > 20 * 60_000L
 
     /** Fetches the forecast (call off the main thread). Returns true when new data arrived. */
+    /**
+     * The best 2-hour window to run, 6 AM–8 PM, from now on (tomorrow's once today has under 2 hours left): feels-like
+     * closest to ~50°F, least chance of rain and least wind, daylight preferred. Same scoring the Morning Report used.
+     */
+    fun bestWindow(o: JSONObject): String? {
+        val h = o.optJSONObject("hourly") ?: return null
+        val times = h.optJSONArray("time") ?: return null; val t = h.optJSONArray("temperature_2m") ?: return null
+        val fl = h.optJSONArray("apparent_temperature") ?: t
+        val wind = h.optJSONArray("wind_speed_10m"); val rain = h.optJSONArray("precipitation_probability"); val day = h.optJSONArray("is_day")
+        val now = java.time.LocalDateTime.now()
+        fun at(i: Int) = try { java.time.LocalDateTime.parse(times.optString(i)) } catch (e: Exception) { null }
+        fun score(j: Int) = Math.abs(fl.optDouble(j) - 50) + (rain?.optInt(j) ?: 0) * 0.4 + (wind?.optDouble(j) ?: 0.0) * 0.8 + (if (day?.optInt(j, 1) == 0) 15 else 0)
+        fun pick(date: java.time.LocalDate, fromHour: Int): Int? {
+            var best: Int? = null; var bs = Double.MAX_VALUE
+            for (i in 0 until times.length() - 1) {
+                val a = at(i) ?: continue
+                if (a.toLocalDate() != date || a.hour < Math.max(6, fromHour) || a.hour > 18) continue
+                val sc = score(i) + score(i + 1)
+                if (sc < bs) { bs = sc; best = i }
+            }
+            return best
+        }
+        var tomorrow = false
+        val i = pick(now.toLocalDate(), now.hour) ?: run { tomorrow = true; pick(now.toLocalDate().plusDays(1), 0) } ?: return null
+        val a = at(i) ?: return null
+        val f = java.time.format.DateTimeFormatter.ofPattern("h a", Locale.US)
+        val span = if (!tomorrow && a.hour <= now.hour) "now–" + a.plusHours(2).format(f) else a.format(f).replace(" AM", "").replace(" PM", "").let { st ->
+            if (a.hour < 12 == (a.hour + 2) < 12) st + "–" + a.plusHours(2).format(f) else a.format(f) + "–" + a.plusHours(2).format(f) }
+        val bits = listOfNotNull("${r(t.optDouble(i))}°" + (if (Math.abs(fl.optDouble(i) - t.optDouble(i)) >= 3) ", feels ${r(fl.optDouble(i))}°" else ""),
+            wind?.optDouble(i)?.takeIf { it >= 5 }?.let { "wind ${r(it)} mph" }, rain?.optInt(i)?.takeIf { it >= 20 }?.let { "rain $it%" })
+        return "🏃 Best time to run" + (if (tomorrow) " tomorrow" else "") + ": $span · " + bits.joinToString(" · ")
+    }
+
     fun fetch(ctx: Context, force: Boolean = false): Boolean {
         if (!force && !stale(ctx)) return false
         return try {
             val (la, lo) = where(ctx).let { it[0] to it[1] }
             val c = (URL("https://api.open-meteo.com/v1/forecast?latitude=$la&longitude=$lo" +
                 "&current=temperature_2m,apparent_temperature,relative_humidity_2m,dew_point_2m,wind_speed_10m,wind_gusts_10m,weather_code,is_day" +
-                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_gusts_10m" +
+                "&hourly=temperature_2m,precipitation_probability,weather_code,is_day,wind_gusts_10m,apparent_temperature,wind_speed_10m,relative_humidity_2m" +
                 "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max" +
                 "&temperature_unit=fahrenheit&wind_speed_unit=mph&timezone=auto&forecast_days=2").openConnection() as HttpURLConnection)
                 .apply { connectTimeout = 12_000; readTimeout = 15_000 }
@@ -213,6 +246,8 @@ object TodayWeather {
                 }
             })
         }
+        // 🏃 Best time to run (owner, Dec 15 2026: it used to be in the Morning Report).
+        bestWindow(o)?.let { card.addView(RunUi.text(ctx, it, Color.WHITE, 13f, true).apply { setPadding(0, dp(10), 0, 0) }) }
         // Running note.
         val heat = io.github.michealsizemore1.beyondstride.Heat
         val note = when {
