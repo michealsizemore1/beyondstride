@@ -79,6 +79,7 @@ object FaceData {
     /** 🌄 The face's background sky: today's look (0 clear … 6 storms, see TodayWeather.watchJson); text = the condition. */
     fun sky(ctx: Context): V? = acts(ctx)?.optJSONObject("weather")?.takeIf { System.currentTimeMillis() - it.optLong("at") < 12 * 3600_000L && it.has("dayCat") }?.let {
         V(it.optString("cond"), "sky", it.optInt("dayCat").toFloat(), 6f, desc = "Today looks " + listOf("clear", "partly cloudy", "overcast", "foggy", "rainy", "snowy", "stormy")[it.optInt("dayCat").coerceIn(0, 6)]) }
+    fun phoneSteps(ctx: Context): Long = face(ctx)?.optLong("steps", 0) ?: 0
     private fun face(ctx: Context) = acts(ctx)?.optJSONObject("face")?.takeIf { it.optString("date") == todayKey() }
     /**
      * Days to race day; title = training week + today's steps ("W6/25 · 8,432 steps"); the ring = today's steps toward
@@ -87,7 +88,7 @@ object FaceData {
     fun race(ctx: Context): V? {
         val f = face(ctx) ?: return null; if (!f.has("raceDays")) return null
         DaySteps.start(ctx)
-        val d = f.optInt("raceDays"); val w = f.optInt("week"); val n = f.optInt("weeks"); val st = DaySteps.today(ctx)
+        val d = f.optInt("raceDays"); val w = f.optInt("week"); val n = f.optInt("weeks"); val st = maxOf(DaySteps.today(ctx), f.optLong("steps", 0))   // the phone's count too (Samsung Health)
         val steps = if (st >= 10_000) String.format(Locale.US, "%.1fk", st / 1000.0) else String.format(Locale.US, "%,d", st)
         val title = listOfNotNull(if (w > 0) "W$w" + (if (n > 0) "/$n" else "") else null, "$steps steps").joinToString(" · ")
         return V("$d", title, st.toFloat(), STEP_GOAL.toFloat(),

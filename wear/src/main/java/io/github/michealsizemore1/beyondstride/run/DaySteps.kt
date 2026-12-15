@@ -130,7 +130,7 @@ class StepsPassiveService : PassiveListenerService() {
 class StepsComplication : FaceComplication() {
     override fun value(ctx: Context): FaceData.V {
         DaySteps.start(ctx)
-        val s = DaySteps.today(ctx)
+        val s = maxOf(DaySteps.today(ctx), FaceData.phoneSteps(ctx))
         return FaceData.V(String.format(java.util.Locale.US, "%,d", s), "steps", s.toFloat(), 10000f, desc = "$s steps today")
     }
     override val sample = FaceData.V("6,240", "steps", 6240f, 10000f)

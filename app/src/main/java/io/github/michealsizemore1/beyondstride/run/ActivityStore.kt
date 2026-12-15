@@ -190,6 +190,9 @@ object ActivityStore {
             Insights.planText(ctx, today.toString()).takeIf { it.isNotBlank() }?.let { t ->
                 face.put("workout", (Insights.headLine(t) ?: t.lines().first()).trim().substringAfter(": ").replace("**", "").take(40)) }
             face.put("planMi", Insights.plannedMiles(Insights.planText(ctx, today.toString())))
+            // 👣 Today's steps as the phone knows them (Samsung Health via Health Connect, or the watch's own), Dec 14 2026:
+            // the face shows the higher of this and the watch's count, so it never sits at 0 when the phone has a number.
+            try { DayStress.steps(ctx, today.toString())?.let { face.put("steps", it) } } catch (e: Exception) { }
             face.put("fluidTarget", Insights.drinkTarget(ctx, today.toString()).total)
             // 🏁 50K watch face (Dec 11 2026): race countdown + block progress, this week vs plan, next long run, training load.
             try { PlanStore.data(ctx).optJSONObject("current")?.let { p ->
