@@ -1259,6 +1259,12 @@ class LifeActivity : Activity() {
         private val dateText = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 12f)
         private val sleepDetail = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 12f)
         private val moveCount = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 13f, true)
+        /** Dec 15 2026 (owner): the Dog Walk row takes the name you gave "Walk Buddy" in My Schedule (✏️ Rename). */
+        private var dogLabel: TextView? = null
+        private fun dogName(): String = try {
+            val n = JSONObject(LifeStore.get(this@LifeActivity, "bs_schedule_names") ?: "{}").optJSONObject("schedule-walk-buddy")
+            n?.takeIf { java.time.LocalDate.now().toString() >= it.optString("from") }?.optString("label")?.trim()?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null } ?: "Dog Walk"
         private val charts = LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL }
         private var built = false
         private var chartsAt = 0L
@@ -1316,7 +1322,7 @@ class LifeActivity : Activity() {
                         setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); LifeWrite.check(this@LifeActivity, web, null, key, n) } }   // ✍️ step 2b: saved by BeyondStride first
                     boxes[key] = box; paintBox(box, ""); addView(box, LinearLayout.LayoutParams(d(28), d(28)).apply { marginEnd = d(10) })
                 }
-                addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0) })
+                addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0); if (key == "exDogWalk") dogLabel = this })
                 addView(field(id, hint, number), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) })
         }
         private fun build() {
@@ -1353,6 +1359,7 @@ class LifeActivity : Activity() {
                 val f = r.getJSONArray("fields")
                 for (i in 0 until f.length()) { val o = f.getJSONObject(i); edits[o.optString("id")]?.let { if (!it.hasFocus() && it.text.toString() != o.optString("value")) it.setText(o.optString("value")) } }
             }
+            dogLabel?.text = dogName() + ":"
             moveCount.text = "${listOf("exDogWalk", "exStepsCheck").count { states[it] == "green" }}/2"
             fillSleepHr(); fillBpReadings()
             val sd = j.optString("sleepDetail"); sleepDetail.text = sd; sleepDetail.visibility = if (sd.isBlank()) View.GONE else View.VISIBLE
