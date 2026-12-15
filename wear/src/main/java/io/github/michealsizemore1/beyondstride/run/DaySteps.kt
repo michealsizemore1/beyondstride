@@ -17,13 +17,67 @@ object DaySteps {
     private fun p(ctx: Context) = ctx.getSharedPreferences("daysteps", 0)
     fun granted(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
 
-    /** Starts listening (safe to call often). */
+    /**
+     * Starts listening (safe to call often). Dec 14 2026 (owner: face showed 0 steps at 10 PM, watch had 887): this used to
+     * re-register the passive listener on every face refresh (every 5–10 min), which can throw away the batch Samsung holds
+     * back, so nothing ever arrived. Now it registers once per boot / app version / 12 h, asks Health Services to hand over
+     * what it's holding (`flush`) when the count is 15+ min old, and reads the watch's own step counter as a backup (`poll`).
+     */
     fun start(ctx: Context) {
         if (!granted(ctx)) return
-        try {
-            HealthServices.getClient(ctx).passiveMonitoringClient.setPassiveListenerServiceAsync(StepsPassiveService::class.java,
-                PassiveListenerConfig.builder().setDataTypes(setOf(DataType.STEPS_DAILY)).build())
-        } catch (e: Exception) { }
+        val pr = p(ctx); val now = System.currentTimeMillis()
+        val boot = now - android.os.SystemClock.elapsedRealtime()
+        val ver = try { ctx.packageManager.getPackageInfo(ctx.packageName, 0).longVersionCode } catch (e: Exception) { 0L }
+        val client = try { HealthServices.getClient(ctx).passiveMonitoringClient } catch (e: Exception) { null } ?: return
+        if (Math.abs(pr.getLong("regBoot", 0) - boot) > 60_000 || pr.getLong("regVer", -1) != ver || now - pr.getLong("regAt", 0) > 12 * 3600_000L) {
+            try {
+                client.setPassiveListenerServiceAsync(StepsPassiveService::class.java,
+                    PassiveListenerConfig.builder().setDataTypes(setOf(DataType.STEPS_DAILY)).build())
+                pr.edit().putLong("regBoot", boot).putLong("regVer", ver).putLong("regAt", now).apply()
+            } catch (e: Exception) { }
+        } else if (now - pr.getLong("passiveAt", 0) > 15 * 60_000L && now - pr.getLong("flushAt", 0) > 10 * 60_000L) {
+            pr.edit().putLong("flushAt", now).apply()
+            try { client.flushAsync() } catch (e: Exception) { }
+        }
+        poll(ctx)
+    }
+
+    /**
+     * Backup: the watch's own step counter (steps since the watch last restarted). Today's count = the counter now minus
+     * its value at the last reading before midnight (plus anything counted today before a restart). The face shows
+     * whichever is higher: this or Health Services' daily count.
+     */
+    fun poll(ctx: Context) {
+        val pr = p(ctx); val now = System.currentTimeMillis()
+        if (now - pr.getLong("pollAt", 0) < 4 * 60_000L) return
+        pr.edit().putLong("pollAt", now).apply()
+        val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as? android.hardware.SensorManager ?: return
+        val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_STEP_COUNTER) ?: return
+        val app = ctx.applicationContext
+        val th = android.os.HandlerThread("steps").apply { start() }
+        val h = android.os.Handler(th.looper)
+        val l = object : android.hardware.SensorEventListener {
+            var done = false
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                if (done) return; done = true
+                try { sm.unregisterListener(this) } catch (x: Exception) { }
+                try { counter(app, e.values[0].toLong()) } catch (x: Exception) { }
+                th.quitSafely()
+            }
+            override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) {}
+        }
+        try { sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_NORMAL, h) } catch (e: Exception) { th.quitSafely(); return }
+        h.postDelayed({ if (!l.done) { l.done = true; try { sm.unregisterListener(l) } catch (x: Exception) { }; th.quitSafely() } }, 5000)
+    }
+
+    private fun counter(ctx: Context, c: Long) {
+        val pr = p(ctx); val today = LocalDate.now().toString()
+        val last = pr.getLong("scLast", -1); var base = pr.getLong("scBase", 0); var carry = pr.getLong("scCarry", 0)
+        if (pr.getString("scDate", "") != today) { base = if (last in 0..c) last else if (last < 0) c else 0; carry = 0 }
+        else if (c < last) { carry += last - base; base = 0 }   // the watch restarted: its counter began again at 0
+        pr.edit().putString("scDate", today).putLong("scBase", base).putLong("scCarry", carry).putLong("scLast", c).apply()
+        val n = carry + c - base
+        if (n > today(ctx)) save(ctx, n)
     }
 
     /**
@@ -33,7 +87,7 @@ object DaySteps {
     fun save(ctx: Context, steps: Long, day: LocalDate = LocalDate.now()) {
         val today = LocalDate.now().toString(); val pr = p(ctx)
         if (day.toString() != today) { sendToPhone(ctx, day.toString(), steps, force = true); return }
-        if (pr.getString("date", "") == today && pr.getLong("steps", -1) == steps) return
+        if (pr.getString("date", "") == today && pr.getLong("steps", -1) >= steps) return   // keep the higher of the two counts
         pr.edit().putString("date", today).putLong("steps", steps).apply()
         sendToPhone(ctx, today, steps)
         listOf(StepsComplication::class.java, RaceComplication::class.java).forEach { c -> try { androidx.wear.watchface.complications.datasource.ComplicationDataSourceUpdateRequester.create(ctx,
@@ -64,6 +118,7 @@ object DaySteps {
 class StepsPassiveService : PassiveListenerService() {
     override fun onNewDataPointsReceived(dataPoints: DataPointContainer) {
         val boot = java.time.Instant.ofEpochMilli(System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime())
+        applicationContext.getSharedPreferences("daysteps", 0).edit().putLong("passiveAt", System.currentTimeMillis()).apply()
         dataPoints.getData(DataType.STEPS_DAILY).forEach { dp ->
             // The day this count belongs to: from the reading's end time (a moment before it, so a count ending at midnight is yesterday's).
             val day = try { dp.getEndInstant(boot).minusMillis(1).atZone(java.time.ZoneId.systemDefault()).toLocalDate() } catch (e: Exception) { LocalDate.now() }

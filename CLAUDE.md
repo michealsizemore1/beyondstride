@@ -162,3 +162,7 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## Bible Study without Audible (Dec 14 2026, owner: "I don't need the Audible reader anymore")
 - The 🎧 Audible progress card (play/pause, ±30 s) is gone from the study's Read step (BibleStudyPage `audibleBar`), along with `AudibleNow.kt` and its notification-listener service (`AudibleListener`) in the manifest. Read aloud, ✓ I listened, Read in the NLT and the Chronicle "Day N heard" line stay.
+
+## 👣 Watch steps fix (Dec 14 2026, owner: face showed "0 steps" at 10 PM, the watch had 887)
+- `DaySteps.start` re-registered the Health Services passive listener on every complication refresh (5–10 min), which can drop the batch Samsung holds back, so STEPS_DAILY never arrived. Now it registers once per boot / app version / 12 h (prefs daysteps regBoot/regVer/regAt) and calls `flushAsync()` when no passive data came for 15 min (`passiveAt`, set in StepsPassiveService).
+- Backup `DaySteps.poll` (every 4 min at most, from start): one reading of the TYPE_STEP_COUNTER sensor; `counter()` keeps today's count as counter − last reading before midnight (`scBase`) + steps before a restart (`scCarry`). `save` keeps the higher of the two counts for today (never lowers it).
