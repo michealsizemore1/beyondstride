@@ -175,3 +175,6 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## 📚 My Books (Dec 15 2026, owner: "a program like Kindle for the books I create … a new section under apps")
 - Bookshelf (com.sizemore.bookshelf; CC repo android-app/bookshelf, releases bookshelf-app-N, Bookshelf.apk): Kindle-style reader with listen-along word highlighting for the owner's own books (.book files; never in the public repo). Its own Apps group 📚 My Books, in AppUpdates, AppsBackup (highlights/notes/positions only; the books stay in the app's files) and the manifest queries.
+
+## ➕ Log a run by hand (Dec 16 2026, owner: the watch messed up mid-run and he wants to log what he actually did)
+- Activities: "+ Log a run" (was "+ Add") and, on any calendar day up to today, the day popup's "➕ Log a run I did this day" open ActivityEditActivity (extra `date` prefills the date). New entries are source `manual` ("Manual"; they used to be saved as `watch` = BeyondStride). The form says what it's for and lists runs already logged that day ("⚠️ Already logged that day … tap to fix it instead") so a cut-short watch run gets fixed rather than doubled.

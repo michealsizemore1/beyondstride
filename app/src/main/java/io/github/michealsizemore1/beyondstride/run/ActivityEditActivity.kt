@@ -19,7 +19,7 @@ class ActivityEditActivity : Activity() {
     private var orig: JSONObject? = null
     private val fields = LinkedHashMap<String, EditText>()
     private var type = "Run"
-    private var source = "watch"
+    private var source = "manual"   // a new entry is typed in by hand (Dec 16 2026; it used to say BeyondStride)
     private var scanStatus: android.widget.TextView? = null
 
     override fun onCreate(b: Bundle?) {
@@ -36,7 +36,19 @@ class ActivityEditActivity : Activity() {
         val ctx = this
         val a = orig
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(40), dp(16), dp(32)) }
-        col.addView(RunUi.text(this, if (a == null) "➕ Add Activity" else "✏️ Edit Activity", 0xFFE67E22.toInt(), 22f, true))
+        col.addView(RunUi.text(this, if (a == null) "➕ Log an activity" else "✏️ Edit Activity", 0xFFE67E22.toInt(), 22f, true))
+        if (a == null) {
+            col.addView(RunUi.text(this, "For a run the watch didn't record (or got wrong): type what you actually did. It counts in your miles, plan and Ask AI like any other run.", RunUi.MUTED, 13f).apply { setPadding(0, dp(4), 0, 0) })
+            // 🩹 Owner, Dec 16 2026: the watch messed up mid-run. If that partial run was saved, fixing it beats adding a second one (no double miles).
+            val day = intent.getStringExtra("date") ?: java.time.LocalDate.now().toString()
+            S.list(this).filter { S.str(it, "date") == day && S.str(it, "type").ifEmpty { "Run" } != "Rest Day" }.forEach { o ->
+                val d = S.num(o, "distance")
+                col.addView(RunUi.compactRow(this, "⚠️", "Already logged that day: " + (S.str(o, "title").ifEmpty { S.str(o, "type") }) +
+                        (if (d > 0) " · " + String.format(Locale.US, "%.2f mi", d) else ""),
+                    "If that's the run the watch cut short, tap here to fix it instead of adding a second one", 0xFF3A2A10.toInt()) {
+                    startActivity(android.content.Intent(this, ActivityEditActivity::class.java).putExtra("id", S.idOf(o))); finish() })
+            }
+        }
         col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, dp(10), 0, 0)
             addView(RunUi.text(ctx, "📷 Scan Screenshot", Color.WHITE, 13f, true).apply {
@@ -58,7 +70,7 @@ class ActivityEditActivity : Activity() {
         fun v(k: String) = a?.let { S.str(it, k).takeIf { s -> s != "0" && s != "0.0" } } ?: ""
         val num = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
         val text = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-        input("date", "Date (YYYY-MM-DD)", "2026-11-07", InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE, v("date").ifEmpty { java.time.LocalDate.now().toString() })
+        input("date", "Date (YYYY-MM-DD)", "2026-11-07", InputType.TYPE_CLASS_DATETIME or InputType.TYPE_DATETIME_VARIATION_DATE, v("date").ifEmpty { intent.getStringExtra("date") ?: java.time.LocalDate.now().toString() })
         label("Type")
         val types = listOf("Run", "Ride", "Walk", "Swim", "Strength", "Rest Day", "Other")
         val typeView = RunUi.text(this, "$type  ▾", Color.WHITE, 15f)
@@ -81,7 +93,7 @@ class ActivityEditActivity : Activity() {
         input("aqi", "AQI (Air Quality)", "e.g. 42", InputType.TYPE_CLASS_NUMBER, v("aqi"))
         input("routeUrl", "Run Map / Route Link", "Garmin, Strava, Google Maps, etc.", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, v("routeUrl"))
         label("Source")
-        val sources = (listOf("watch") + (if (source != "watch") listOf(source) else emptyList()))
+        val sources = (listOf("manual", "watch") + (if (source != "watch" && source != "manual") listOf(source) else emptyList()))
         val srcView = RunUi.text(this, S.sourceLabel(source) + "  ▾", Color.WHITE, 15f)
         col.addView(srcView.apply {
             background = RunUi.rounded(RunUi.CARD, dp(8).toFloat()); setPadding(dp(12), dp(10), dp(12), dp(10))
