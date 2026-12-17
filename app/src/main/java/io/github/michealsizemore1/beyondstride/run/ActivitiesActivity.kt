@@ -90,7 +90,7 @@ class ActivitiesActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
             fun btn(t: String, bg: Int, fg: Int = Color.WHITE, go: () -> Unit) = addView(txt(t, fg, 13f, true).apply {
                 background = RunUi.rounded(bg, dp(8).toFloat()); setPadding(dp(12), dp(7), dp(12), dp(7)); setOnClickListener { go() } })
-            btn("+ Log a run", 0xFFE67E22.toInt()) { startActivity(Intent(ctx, ActivityEditActivity::class.java)) }
+            btn("+ Add", 0xFFE67E22.toInt()) { startActivity(Intent(ctx, ActivityEditActivity::class.java)) }
             btn("📥 Import ▾", 0xFF00B2E3.toInt()) { importMenu() }
             btn("💾 Export", 0xFF27AE60.toInt()) { exportCsv() }
             btn("🖨️ Print", 0xFF2980B9.toInt()) { printLog(all) }
@@ -349,10 +349,6 @@ class ActivitiesActivity : Activity() {
         })
         if (acts.isEmpty()) box.addView(txt(if (date < java.time.LocalDate.now().toString()) "No run logged this day." else "Nothing logged yet.", RunUi.MUTED, 14f).apply { setPadding(0, dp(12), 0, 0) })
         acts.forEach { box.addView(card(it, null, false)) }
-        // ➕ Log what you actually did on this day (owner, Dec 16 2026: the watch messed up mid-run).
-        if (date <= java.time.LocalDate.now().toString()) box.addView(RunUi.button(ctx, "➕ Log a run I did this day", 0xFFE67E22.toInt(), Color.WHITE) {
-            startActivity(Intent(ctx, ActivityEditActivity::class.java).putExtra("date", date)) }.apply {
-            layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(10) } })
         // ✏️ One calendar (Dec 12 2026, audit item 18): this day's watch workout is edited from here (Workouts → Calendar & edit is gone).
         val wk = WorkoutStore.plan(ctx).optJSONObject(date)
         box.addView(RunUi.button(ctx, if (wk != null) "✏️ Edit the watch workout: " + wk.optString("name") else "+ Add a watch workout for this day", RunUi.CARD, Color.WHITE) {
