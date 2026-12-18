@@ -1273,14 +1273,29 @@ class LifeActivity : Activity() {
         private val sleepHrText = RunUi.text(this@LifeActivity, "", Color.WHITE, 15f)
         // 🩺 Today's single cuff readings (Health Connect) under BP, which shows their average (Dec 3 2026).
         private val bpReadings = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 13f)
+        /** ‹ › day arrows (owner, Dec 17 2026: "the Wellness screen does not allow me to see the previous day"). 0 = today. */
+        private var off = 0
+        private fun dayStr() = java.time.LocalDate.now().plusDays(off.toLong()).toString()
+        private fun dayArg() = if (off == 0) null else dayStr()
+        private val prevBtn = RunUi.text(this@LifeActivity, "‹", Color.WHITE, 24f, true)
+        private val nextBtn = RunUi.text(this@LifeActivity, "›", Color.WHITE, 24f, true)
+        private val todayBtn = RunUi.text(this@LifeActivity, "Today", RunUi.ACCENT, 13f, true)
+        private var lastJson: JSONObject? = null
+        private fun shift(n: Int) { val o = (off + n).coerceAtMost(0); if (o == off) return; off = o; currentFocus?.clearFocus()
+            if (off == 0 && lastJson != null) fill(lastJson!!) else fillDay() }
+        /** An earlier day comes from BeyondStride's own copy of the Life data (the Command Center page stays on today). */
+        private fun fillDay() {
+            val j = JSONObject().put("wellness", LifeWellnessData.wellness(this@LifeActivity, dayStr())).put("sleepDetail", "")
+            paint(j)
+        }
         private fun fillBpReadings() {
-            val r = BpImport.readings(this@LifeActivity, java.time.LocalDate.now().toString())
+            val r = BpImport.readings(this@LifeActivity, dayStr())
             bpReadings.visibility = if (r.isEmpty()) View.GONE else View.VISIBLE
             bpReadings.text = r.mapIndexed { i, s -> val sp = s.lastIndexOf(' '); "${i + 1}.  ${s.substring(sp + 1)}   ·  ${s.substring(0, sp.coerceAtLeast(0))}" }.joinToString("\n") +
                 (if (r.size > 1) "\nBP above is the average of these ${r.size}." else "")
         }
         private fun fillSleepHr() {
-            val day = java.time.LocalDate.now().toString()
+            val day = dayStr()
             val low = SleepLowHr.get(this@LifeActivity, day)
             val avg = try { io.github.michealsizemore1.beyondstride.ReadinessSync.nights(this@LifeActivity).lastOrNull { it.day == day && it.sleepHr > 0 }?.sleepHr ?: 0 } catch (e: Exception) { 0 }
             sleepHrText.text = when {
@@ -1293,7 +1308,10 @@ class LifeActivity : Activity() {
         init {
             card.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(RunUi.text(this@LifeActivity, "❤️ Wellness", RED, 18f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                addView(dateText) })
+                addView(todayBtn.apply { setPadding(d(8), d(4), d(8), d(4)); visibility = View.GONE; setOnClickListener { shift(-off) } })
+                addView(prevBtn.apply { setPadding(d(12), 0, d(10), 0); setOnClickListener { shift(-1) } })
+                addView(dateText)
+                addView(nextBtn.apply { setPadding(d(10), 0, d(4), 0); setOnClickListener { shift(1) } }) })
             view.addView(card); view.addView(charts)
         }
         private fun field(id: String, hint: String, number: Boolean) = EditText(this@LifeActivity).apply {
@@ -1301,7 +1319,7 @@ class LifeActivity : Activity() {
             inputType = if (number) android.text.InputType.TYPE_CLASS_NUMBER else android.text.InputType.TYPE_CLASS_TEXT
             imeOptions = EditorInfo.IME_ACTION_DONE
             background = RunUi.rounded(0xFF26302C.toInt(), d(8).toFloat()); setPadding(d(10), d(6), d(10), d(6))
-            val commit = Runnable { LifeWrite.field(this@LifeActivity, web, id, text.toString()) }   /* ✍️ step 2b */
+            val commit = Runnable { LifeWrite.field(this@LifeActivity, web, id, text.toString(), dayArg()) }   /* ✍️ step 2b; ‹ › day */
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -1311,7 +1329,7 @@ class LifeActivity : Activity() {
                 // One weight: typed here, it's also today's wake-up weight in Nutrition (sweat rate, Coach, charts).
                 if (id == "wWghtVal") text.toString().trim().toDoubleOrNull()?.takeIf { it in 70.0..600.0 }?.let { w ->
                     val app = applicationContext
-                    Thread { try { HydrationSync.change(app, "weight", value = w, date = java.time.LocalDate.now().toString()) } catch (e: Exception) { } }.start() } } }
+                    val day = dayStr(); Thread { try { HydrationSync.change(app, "weight", value = w, date = day) } catch (e: Exception) { } }.start() } } }
             setOnEditorActionListener { v, _, _ -> v.clearFocus(); false }
         }.also { edits[id] = it }
         /** A row: [box] Label: [field] — or, for a sub-row (no box), indented with its icon. */
@@ -1319,7 +1337,7 @@ class LifeActivity : Activity() {
             card.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(if (key == null) d(38) else 0, d(5), 0, d(5))
                 if (key != null) {
                     val box = TextView(this@LifeActivity).apply { gravity = android.view.Gravity.CENTER; textSize = 14f; setTypeface(typeface, android.graphics.Typeface.BOLD)
-                        setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); LifeWrite.check(this@LifeActivity, web, null, key, n) } }   // ✍️ step 2b: saved by BeyondStride first
+                        setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); LifeWrite.check(this@LifeActivity, web, dayArg(), key, n) } }   // ✍️ step 2b: saved by BeyondStride first
                     boxes[key] = box; paintBox(box, ""); addView(box, LinearLayout.LayoutParams(d(28), d(28)).apply { marginEnd = d(10) })
                 }
                 addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0); if (key == "exDogWalk") dogLabel = this })
@@ -1350,9 +1368,16 @@ class LifeActivity : Activity() {
             card.addView(RunUi.text(this@LifeActivity, "Typing a value checks it off on its own (BP, weight, sleep, dog walk, 10,000+ steps). Meds stays manual: tap its box.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
         }
         fun fill(j: JSONObject) {
+            if (j.has("wellness")) lastJson = j
+            if (off != 0) { fillDay(); return }   // looking at an earlier day: keep showing it
+            paint(j)
+        }
+        private fun paint(j: JSONObject) {
             val arr = j.optJSONArray("wellness") ?: return
             if (!built) build()
-            dateText.text = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", java.util.Locale.US))
+            val dd = java.time.LocalDate.now().plusDays(off.toLong())
+            dateText.text = dd.format(java.time.format.DateTimeFormatter.ofPattern(if (off == 0) "EEEE, MMM d" else "EEE, MMM d", java.util.Locale.US))
+            nextBtn.alpha = if (off == 0) 0.25f else 1f; todayBtn.visibility = if (off == 0) View.GONE else View.VISIBLE
             val rows = (0 until arr.length()).map { arr.getJSONObject(it) }
             rows.forEach { r ->
                 val key = r.optString("key"); states[key] = r.optString("state"); boxes[key]?.let { paintBox(it, r.optString("state")) }

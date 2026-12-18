@@ -26,7 +26,7 @@ object LifeWellnessData {
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifewell", 0)
     private fun norm(s: String) = when (s) { "orange", "blue" -> "purple"; "green", "black", "purple", "red" -> s; else -> "" }
 
-    fun wellness(ctx: Context): JSONArray { val d = LifeDaily.day(ctx, LocalDate.now().toString()) ?: JSONObject()
+    fun wellness(ctx: Context, date: String = LocalDate.now().toString()): JSONArray { val d = LifeDaily.day(ctx, date) ?: JSONObject()
         return JSONArray(WELL.map { (k, l, fs) -> JSONObject().put("key", k).put("label", l).put("state", norm(d.optString(k)))
             .put("fields", JSONArray(fs.map { (id, fl, h) -> JSONObject().put("id", id).put("label", fl).put("hint", h).put("value", d.opt(id)?.takeIf { it != JSONObject.NULL }?.toString() ?: "") })) }) }
     fun meditation(ctx: Context): JSONObject {

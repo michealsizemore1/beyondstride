@@ -74,8 +74,9 @@ object LifeWrite {
     // (typing a value ticks the box) still happen in the Command Center and come back through the copy, so they're not
     // copied here. The meditation session log (medit_sessions) still goes through the Command Center.
     /** A Wellness value field (wBPVal, wPulseVal, wRestHRVal, wMedsVal, wWghtVal, wSleepVal, wSleepScore, exDogWalkVal, exSteps). */
-    fun field(ctx: Context, web: WebView?, id: String, value: String) {
-        save(ctx, web, today(), id, value, "ccNative.setField(${q(id)},${q(value)})", loose = true) }
+    fun field(ctx: Context, web: WebView?, id: String, value: String, date: String? = null) {
+        val d = date ?: today()   // an earlier day from the Wellness ‹ › arrows (Dec 17 2026)
+        save(ctx, web, d, id, value, if (d == today()) "ccNative.setField(${q(id)},${q(value)})" else "ccNative.setFieldOn(${q(id)},${q(value)},${q(d)})", loose = true) }
 
     // ── Step 2c (Dec 13 2026, owner: "do them all"): Habits ──
     // A habit tap is worked out here with the Command Center's own rules (h2SetLog / h2Adjust: tapping the same status

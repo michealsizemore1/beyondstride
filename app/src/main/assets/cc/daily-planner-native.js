@@ -591,6 +591,14 @@
       try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}
       try{save();}catch(e){}refresh();return true;
     },
+    /** The same for an earlier day (Wellness ‹ › arrows, Dec 17 2026). */
+    setFieldOn:function(id,value,date){
+      if(!WELL_IDS[id])return false;goDay(date);
+      var el=document.getElementById(id);if(!el)return false;value=String(value==null?'':value);if(el.value===value)return true;
+      el.value=value;
+      try{el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));}catch(e){}
+      try{save();}catch(e){}refresh();return true;
+    },
     /** Daily AI Review: change a field (saved like typing in the Command Center). */
     // 📜 Past reviews: every earlier day with a saved Daily AI Review, newest first (read-only).
     pastReviews:function(){var out=[],t=realKey();

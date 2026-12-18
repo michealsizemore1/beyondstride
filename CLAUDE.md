@@ -175,3 +175,6 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## 📚 My Books (Dec 15 2026, owner: "a program like Kindle for the books I create … a new section under apps")
 - Bookshelf (com.sizemore.bookshelf; CC repo android-app/bookshelf, releases bookshelf-app-N, Bookshelf.apk): Kindle-style reader with listen-along word highlighting for the owner's own books (.book files; never in the public repo). Its own Apps group 📚 My Books, in AppUpdates, AppsBackup (highlights/notes/positions only; the books stay in the app's files) and the manifest queries.
+
+## ❤️ Wellness day arrows (Dec 17 2026, owner: "the Wellness screen does not allow me to see the previous day")
+- Life → Wellness card header has ‹ date › (› greyed on today) and a "Today" button when on an earlier day. An earlier day reads BeyondStride's copy (`LifeWellnessData.wellness(ctx, date)` from planner_<date>) and BP readings / sleeping HR for that date; the Command Center page stays on today. Ticking a box saves with that date (`LifeWrite.check`), typed values with `LifeWrite.field(…, date)` → `ccNative.setFieldOn(id, value, date)` (new in assets/cc/daily-planner-native.js); weight typed on an earlier day goes to that day's Nutrition weight. Charts unchanged.
