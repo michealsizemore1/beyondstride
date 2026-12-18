@@ -87,6 +87,7 @@ class RunActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CrashLog.install(this); CrashLog.sendPending(this)   // 🩺 Dec 18 2026
         if (io.github.michealsizemore1.beyondstride.WrongDevice.check(this, isWatchApp = true)) { wrongDevice = true; return }
         root = FrameLayout(this).apply { setBackgroundColor(C.BG) }
         setContentView(root)

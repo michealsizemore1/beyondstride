@@ -112,6 +112,15 @@ object SysHealth {
         if (try { ctx.packageManager.getPackageInfo(TodayRetirement.PKG, 0); true } catch (e: Exception) { false })
             list += Check("🏖️", "Retirement Planner", TodayRetirement.read(ctx)?.second ?: 0L, 24.0 * 30, false, fix = "Open Retirement Planner once.")
         if (TodayHealth.installed(ctx)) list += Check("❤️", "Health Records", TodayHealth.read(ctx)?.second ?: 0L, 24.0 * 30, false, fix = "Open Health Records once.")
+        // 🩺 The watch app's last crash (last 30 days), with the reason, so it can be fixed (Dec 18 2026).
+        sp("watchcrash").let { w -> val at = w.getLong("at", 0L)
+            if (at > 0L && System.currentTimeMillis() - at < 30 * 86_400_000L) {
+                val sec = w.getInt("sec", 0)
+                val whenTxt = java.text.SimpleDateFormat("EEE MMM d, h:mm a", java.util.Locale.US).format(java.util.Date(at))
+                val during = if (w.getBoolean("run", false)) " during a run (${sec / 60}:${"%02d".format(sec % 60)} in)" else ""
+                val top = (w.getString("trace", "") ?: "").lines().firstOrNull { it.contains("beyondstride") && it.trim().startsWith("at ") }?.trim()?.removePrefix("at ").orEmpty()
+                list += Check("🩺", "Watch app closed by an error $whenTxt$during", 0L, 24.0, false,
+                    fix = (w.getString("what", "") ?: "") + (if (top.isNotEmpty()) " · $top" else "") + " — send a screenshot of this line.", failing = true) } }
         // 🌱 A Life restore from a backup that hasn't gone back in (shown only then; audit fix #8).
         CcEngine.lifeRestoreErr(ctx).takeIf { it.isNotBlank() }?.let { err -> list += Check("🌱", "Life restore from backup", 0L, 24.0, false, fix = err, failing = true) }
 

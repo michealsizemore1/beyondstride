@@ -221,6 +221,12 @@ class RunReceiverService : WearableListenerService() {
         events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == "/steps" }.forEach { e ->
             val m = DataMapItem.fromDataItem(e.dataItem).dataMap
             if (DayStress.watchSteps(this, m.getString("date") ?: "", m.getLong("steps"), m.getLong("at"))) try { DailySummary.publish(this, force = true) } catch (x: Exception) { } }
+        // 🩺 The watch app crashed (Dec 18 2026): keep the reason for System health.
+        events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == "/watchcrash" }.forEach { e ->
+            val m = DataMapItem.fromDataItem(e.dataItem).dataMap
+            getSharedPreferences("watchcrash", 0).edit().putLong("at", m.getLong("at")).putString("what", m.getString("what") ?: "")
+                .putString("trace", m.getString("trace") ?: "").putBoolean("run", m.getBoolean("run")).putInt("sec", m.getInt("sec"))
+                .putString("thread", m.getString("thread") ?: "").apply() }
         // Settings changed on the watch.
         events.filter { it.type == DataEvent.TYPE_CHANGED && it.dataItem.uri.path == io.github.michealsizemore1.beyondstride.SettingsSync.PATH }
             .forEach { io.github.michealsizemore1.beyondstride.SettingsSync.apply(this, "runsettings", "phone", DataMapItem.fromDataItem(it.dataItem).dataMap) }

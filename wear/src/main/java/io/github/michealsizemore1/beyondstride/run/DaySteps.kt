@@ -117,6 +117,7 @@ object DaySteps {
 
 class StepsPassiveService : PassiveListenerService() {
     override fun onNewDataPointsReceived(dataPoints: DataPointContainer) {
+        CrashLog.install(this)
         val boot = java.time.Instant.ofEpochMilli(System.currentTimeMillis() - android.os.SystemClock.elapsedRealtime())
         applicationContext.getSharedPreferences("daysteps", 0).edit().putLong("passiveAt", System.currentTimeMillis()).apply()
         dataPoints.getData(DataType.STEPS_DAILY).forEach { dp ->
@@ -129,7 +130,7 @@ class StepsPassiveService : PassiveListenerService() {
 
 class StepsComplication : FaceComplication() {
     override fun value(ctx: Context): FaceData.V {
-        DaySteps.start(ctx)
+        CrashLog.install(ctx); DaySteps.start(ctx)
         val s = maxOf(DaySteps.today(ctx), FaceData.phoneSteps(ctx))
         return FaceData.V(String.format(java.util.Locale.US, "%,d", s), "steps", s.toFloat(), 10000f, desc = "$s steps today")
     }

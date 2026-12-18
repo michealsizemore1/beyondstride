@@ -120,6 +120,7 @@ class RunService : Service(), SensorEventListener, LocationListener {
 
     override fun onCreate() {
         super.onCreate()
+        CrashLog.install(this)
         running = true
         instance = this
         lastTouch = System.currentTimeMillis()
