@@ -681,6 +681,10 @@ class LifeActivity : Activity() {
             LifeReviewUpgrade.fill(applicationContext, dt) { msg ->
                 fill.isEnabled = true; fill.alpha = 1f
                 if (date().toString() == dt) showDay()
+                // The review is written by a separate hidden page, so BeyondStride's own copy of the Life data (which the
+                // earlier-day screen reads) didn't see the save yet: copy it over now, then show it (Dec 18 2026 — the
+                // screen stayed blank after "Review written and saved" until the next 10-minute check).
+                if (msg == "done") LifeStore.sync(this@LifeActivity, web, force = true) { ui.postDelayed({ if (date().toString() == dt) showDay() }, 1500); ui.postDelayed({ if (date().toString() == dt) showDay() }, 4000) }
                 when (msg) {
                     "done" -> android.widget.Toast.makeText(this@LifeActivity, "✨ Review written and saved", android.widget.Toast.LENGTH_SHORT).show()
                     "nokey" -> android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed in the Command Center")
