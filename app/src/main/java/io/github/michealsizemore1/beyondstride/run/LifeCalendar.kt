@@ -162,13 +162,13 @@ class LifeCalendar(private val act: Activity, private val web: WebView, private 
                 if (t.text.isBlank()) return@setPositiveButton
                 val id = e?.optString("id") ?: ""
                 val moved = evDate != selected
-                web.evaluateJavascript("window.ccNative&&ccNative.saveEvent(${JSONObject.quote(id)},${JSONObject.quote(evDate)},${JSONObject.quote(t.text.toString())},${JSONObject.quote(time)},${JSONObject.quote(note.text.toString())},${REM[rem.selectedItemPosition].first})") { load(); resched()
+                LifeWrite.event(act, web, id, evDate, t.text.toString(), time, note.text.toString(), REM[rem.selectedItemPosition].first) { load(); resched()
                     if (moved) android.widget.Toast.makeText(act, "📅 ${if (e == null) "Added to" else "Moved to"} " + LocalDate.parse(evDate).format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US)), android.widget.Toast.LENGTH_SHORT).show() }
             }
             .setNegativeButton("Cancel", null)
         if (e != null) dlg.setNeutralButton("Delete") { _, _ ->
             AlertDialog.Builder(act).setMessage("Delete \"${e.optString("title")}\"?").setPositiveButton("Delete") { _, _ ->
-                web.evaluateJavascript("window.ccNative&&ccNative.deleteEvent(${JSONObject.quote(e.optString("id"))})") { load(); resched() } }.setNegativeButton("Keep", null).show()
+                LifeWrite.eventDelete(act, web, e.optString("id")) { load(); resched() } }.setNegativeButton("Keep", null).show()
         }
         dlg.show()
     }

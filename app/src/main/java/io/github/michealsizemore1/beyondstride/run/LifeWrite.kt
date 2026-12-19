@@ -114,6 +114,58 @@ object LifeWrite {
         bump(app, "saves")
         send(app, web, w)
     }
+    // ── Step 2d (Dec 18 2026, owner's System health screenshot: every 🌱 line green, ✍️ in step): Calendar events ──
+    // Adding, editing, moving or deleting one of your events is written into BeyondStride's copy of
+    // journal_calendar_events first (same fields the Command Center writes), then the Command Center gets
+    // ccNative.saveEvent/deleteEvent with the same id — a new event's id is picked here, and saveEvent adds an unknown id,
+    // so sending it again is safe. The Command Center still runs its reminder checks on its side. Waiting field "e:<id>"
+    // (value = the event's JSON, "" = deleted), kept on top of older page copies by [overlay].
+    /** Add (id "") or change an event. [reminder] = minutes before, −1 = none. [done] runs after the Command Center has it. */
+    fun event(ctx: Context, web: WebView?, id: String, date: String, title: String, time: String, note: String, reminder: Int, done: (() -> Unit)? = null) {
+        val app = ctx.applicationContext; val t = title.trim(); if (t.isEmpty()) return
+        val eid = id.ifEmpty { "ev-" + System.currentTimeMillis() }
+        val rem = if (time.isEmpty()) -1 else reminder
+        val ev = JSONObject().put("id", eid).put("date", date).put("time", time).put("title", t).put("note", note.trim())
+            .put("reminderMinutes", rem).put("noReminder", time.isEmpty() || rem < 0)
+        val call = "ccNative.saveEvent(${q(eid)},${q(date)},${q(t)},${q(time)},${q(note)},$rem)"
+        eventSave(app, web, eid, ev.toString(), call, done)
+    }
+    fun eventDelete(ctx: Context, web: WebView?, id: String, done: (() -> Unit)? = null) {
+        if (id.isEmpty()) return
+        eventSave(ctx.applicationContext, web, id, "", "ccNative.deleteEvent(${q(id)})", done)
+    }
+    private fun eventSave(app: Context, web: WebView?, id: String, value: String, call: String, done: (() -> Unit)?) {
+        if (!on(app) || LifeStore.get(app, "journal_calendar_events") == null) {   // switched off, or the copy isn't ready: as before
+            if (web == null) { done?.invoke(); return }
+            ui.post { web.evaluateJavascript("window.ccNative&&$call") { done?.invoke() } }; return }
+        load(app)
+        val w = W("cal", "e:$id", value, call, System.currentTimeMillis()); waiting[keyOf("cal", "e:$id")] = w; persist(app)
+        LifeStore.edit(app, "journal_calendar_events") { cur -> val a = try { org.json.JSONArray(cur ?: "[]") } catch (e: Exception) { return@edit null }
+            eventPut(a, w).toString() }
+        bump(app, "saves")
+        if (web == null) { done?.invoke(); return }
+        ui.post { try { web.evaluateJavascript("(window.ccNative&&(" + call + "))?'ok':'no'") { r ->
+            w.tries++; if (r != null && r.contains("ok")) w.applied = System.currentTimeMillis(); persist(app); done?.invoke() } } catch (e: Exception) { done?.invoke() } }
+    }
+    /** The array with the waiting change applied (fields merged into the event, so anything else the page keeps stays). */
+    private fun eventPut(a: org.json.JSONArray, w: W): org.json.JSONArray {
+        val id = w.field.removePrefix("e:"); val want = (w.value as? String).orEmpty()
+        val out = org.json.JSONArray(); var found = false
+        for (i in 0 until a.length()) { val e = a.optJSONObject(i) ?: continue
+            if (e.optString("id") != id) { out.put(e); continue }
+            found = true; if (want.isEmpty()) continue
+            val n = JSONObject(want); n.keys().forEach { k -> e.put(k, n.get(k)) }; out.put(e) }
+        if (!found && want.isNotEmpty()) out.put(JSONObject(want))
+        return out
+    }
+    private fun eventSame(a: org.json.JSONArray, w: W): Boolean {
+        val id = w.field.removePrefix("e:"); val want = (w.value as? String).orEmpty()
+        val e = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.optString("id") == id }
+        if (want.isEmpty()) return e == null
+        val n = try { JSONObject(want) } catch (ex: Exception) { return true }
+        return e != null && listOf("date", "time", "title", "note").all { e.optString(it) == n.optString(it) } && e.optInt("reminderMinutes", -1) == n.optInt("reminderMinutes", -1)
+    }
+
     /** Page copy of habits2_state vs a waiting habit change: true when the page already holds it. */
     private fun habitSame(o: JSONObject, w: W): Boolean {
         val id = w.field.removePrefix("h:"); val e = o.optJSONObject("logs")?.optJSONObject(w.date)?.optJSONObject(id)
@@ -169,8 +221,16 @@ object LifeWrite {
             if (done) persist(ctx)
             return if (changed) o.toString() else v
         }
+        if (k == "journal_calendar_events") {
+            val mine = waiting.values.filter { it.field.startsWith("e:") }; if (mine.isEmpty()) return v
+            var arr = try { org.json.JSONArray(v) } catch (e: Exception) { return v }
+            var changed = false; var done = false
+            mine.forEach { w -> if (eventSame(arr, w)) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") } else { arr = eventPut(arr, w); changed = true } }
+            if (done) persist(ctx)
+            return if (changed) arr.toString() else v
+        }
         if (!k.startsWith("planner_")) return v
-        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") }; if (mine.isEmpty()) return v
+        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") && !it.field.startsWith("e:") }; if (mine.isEmpty()) return v
         val o = try { JSONObject(v) } catch (e: Exception) { return v }
         var changed = false; var done = false
         mine.forEach { w ->
@@ -193,7 +253,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily, Wellness, Meditation & Habits saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Daily, Wellness, Meditation, Habits & Calendar saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

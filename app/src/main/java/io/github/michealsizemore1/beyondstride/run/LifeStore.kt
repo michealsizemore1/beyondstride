@@ -46,7 +46,7 @@ object LifeStore {
         val f = File(dir(ctx), name(k))
         // ✍️ Step 2 (Dec 10 2026): a day's planner arriving from the page keeps any newer change BeyondStride saved itself
         // that the page hasn't taken yet (LifeWrite).
-        val v = if (fromPage && v0 != null && (k.startsWith("planner_") || k == "habits2_state")) LifeWrite.overlay(ctx, k, v0) else v0
+        val v = if (fromPage && v0 != null && (k.startsWith("planner_") || k == "habits2_state" || k == "journal_calendar_events")) LifeWrite.overlay(ctx, k, v0) else v0
         if (v == null) { f.delete(); idx(ctx).remove(k); return }
         val tmp = File(dir(ctx), name(k) + ".tmp")
         // An IndexedDB record is compared by the page's cheap stand-in hash (Blobs by type + size, audit fix #14), so keep

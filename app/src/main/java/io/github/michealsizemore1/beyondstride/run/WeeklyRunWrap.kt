@@ -59,9 +59,11 @@ object WeeklyRunWrap {
         val weeks = listOfNotNull(if (sundayDue) monday(today).toString() else null, monday(today).minusWeeks(1).toString())
         val notes = S.weekNotes(ctx); val pr = p(ctx)
         for (w in weeks) {
-            if (pr.getBoolean("done_$w", false)) continue
-            if (!notes[w].isNullOrBlank()) { pr.edit().putBoolean("done_$w", true).apply(); continue }
-            val prompt = prompt(ctx, w, "") ?: run { if (w < monday(today).toString()) pr.edit().putBoolean("done_$w", true).apply(); null } ?: continue
+            // Dec 18 2026: a week that needs nothing (notes already there, or no runs to write about) still counts as the job
+            // having run, so 🕒 Automatic updates doesn't call Weekly Run Notes "missed" (owner's System health showed it red).
+            if (pr.getBoolean("done_$w", false)) { if (sundayDue && w == monday(today).toString()) SysHealth.mark(ctx, "weeklywrap"); continue }
+            if (!notes[w].isNullOrBlank()) { pr.edit().putBoolean("done_$w", true).apply(); SysHealth.mark(ctx, "weeklywrap"); continue }
+            val prompt = prompt(ctx, w, "") ?: run { if (w < monday(today).toString() || sundayDue) { pr.edit().putBoolean("done_$w", true).apply(); SysHealth.mark(ctx, "weeklywrap") }; null } ?: continue
             pr.edit().putBoolean("done_$w", true).apply()
             try { val text = AiFood.askText(ctx, prompt, 2200).trim(); if (text.isNotEmpty()) { S.saveWeekNote(ctx, w, text); SysHealth.mark(ctx, "weeklywrap") } }
             catch (e: Exception) { pr.edit().putBoolean("done_$w", false).apply() }

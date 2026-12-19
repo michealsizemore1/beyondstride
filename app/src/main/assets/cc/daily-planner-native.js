@@ -558,7 +558,8 @@
       title=String(title||'').trim();if(!title)return false;time=String(time||'');reminder=time?Number(reminder):-1;
       var patch={date:String(date),time:time,title:title,note:String(note||'').trim(),reminderMinutes:reminder,noReminder:!time||reminder<0};
       var list=journalCalendarEventsAll();
-      if(id)list=list.map(function(e){return e.id===id?Object.assign({},e,patch):e;});else list.push(Object.assign({id:'ev-'+Date.now()},patch));
+      // Dec 18 2026: BeyondStride may pick the id of a new event itself (LifeWrite.event), so an unknown id adds it — sending it twice is safe.
+      if(id&&list.some(function(e){return e.id===id;}))list=list.map(function(e){return e.id===id?Object.assign({},e,patch):e;});else list.push(Object.assign({id:id||('ev-'+Date.now())},patch));
       calSave(list);return true;
     },
     deleteEvent:function(id){calSave(journalCalendarEventsAll().filter(function(e){return e.id!==id;}));return true;},
