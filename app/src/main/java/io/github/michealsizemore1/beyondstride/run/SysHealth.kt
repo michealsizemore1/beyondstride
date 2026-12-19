@@ -27,6 +27,7 @@ object SysHealth {
     private fun p(ctx: Context) = ctx.getSharedPreferences("syshealth", 0)
 
     /** Records that [key] just worked. Cheap; safe from any thread. */
+    fun markedAt(ctx: Context, key: String): Long = try { p(ctx).getLong("ok_$key", 0L) } catch (e: Exception) { 0L }
     fun mark(ctx: Context, key: String) { try { p(ctx).edit().putLong("ok_$key", System.currentTimeMillis()).apply() } catch (e: Exception) { } }
     private fun ok(ctx: Context, key: String) = p(ctx).getLong("ok_$key", 0L)
 
@@ -143,6 +144,7 @@ object SysHealth {
         mark(ctx, "hourly"); watchCheck(ctx)
         try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
         try { RunWeather.backfillWind(ctx) } catch (e: Exception) { }   // 🌬️ wind along the route for older runs (25 a day)
+        try { WeeklyRunWrap.catchUp(ctx) } catch (e: Exception) { }   // 📝 last week's notes if Saturday night's run missed them
         if (!warnOn(ctx)) return
         val bad = problems(ctx); if (bad.isEmpty()) return
         val today = java.time.LocalDate.now().toString(); if (p(ctx).getString("notified", "") == today) return

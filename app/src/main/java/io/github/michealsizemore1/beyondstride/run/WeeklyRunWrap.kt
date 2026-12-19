@@ -52,6 +52,15 @@ object WeeklyRunWrap {
     }
 
     /** Writes this week's note on Sunday night, or last week's if it was missed. Call off the main thread. */
+    /** Hourly catch-up (Dec 18 2026): writes last week's notes if Saturday night's run didn't (phone off, no network…),
+     *  and records that last week was handled, so 🕒 Automatic updates doesn't keep showing a "missed" run. */
+    fun catchUp(ctx: Context) {
+        val last = monday().minusWeeks(1).toString(); val pr = p(ctx)
+        val sat = monday().minusDays(1).atTime(23, 50).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        if (SysHealth.markedAt(ctx, "weeklywrap") >= sat) return
+        if (pr.getBoolean("done_$last", false) || !S.weekNotes(ctx)[last].isNullOrBlank()) { pr.edit().putBoolean("done_$last", true).apply(); SysHealth.mark(ctx, "weeklywrap"); return }
+        maybeAuto(ctx)
+    }
     fun maybeAuto(ctx: Context, force: Boolean = false) {
         if (!AiFood.hasKey(ctx)) return
         val today = LocalDate.now(); val t = java.time.LocalTime.now(); val mins = t.hour * 60 + t.minute
