@@ -102,6 +102,7 @@ object RunSync {
                     app.getSharedPreferences("phonestatus", 0).edit()
                         .putInt("ccUnsent", m.getInt("ccUnsent")).putBoolean("standalone", m.getBoolean("standalone")).putBoolean("stryd", m.getBoolean("stryd"))
                         .putLong("at", System.currentTimeMillis()).apply()
+                    try { resendMissing(app, m.getLongArray("have")) } catch (e: Exception) { }
                 }
                 st.release()
                 reportVersion(app)
@@ -147,6 +148,28 @@ object RunSync {
         Run.hrCapZone = p.getInt("hrCapZone", 2)
     }
 
+    /**
+     * Dec 20 2026 (owner: a free run showed in the watch's History but never reached the phone): the phone lists the
+     * runs it has ("have" in /phonestatus). A watch run from the last 30 days that the phone still doesn't have 3 min
+     * after it was sent is sent again (at most 6 times, 10 min apart), so one lost hand-off can't strand a run.
+     */
+    fun resendMissing(ctx: Context, have: LongArray?) {
+        if (have == null || have.isEmpty()) return
+        val app = ctx.applicationContext; val sent = app.getSharedPreferences(PREFS, 0); val rs = app.getSharedPreferences("runresend", 0)
+        val now = System.currentTimeMillis(); val got = have.toHashSet(); val oldest = have.minOrNull() ?: 0L
+        var any = false
+        RunStore.list(app).forEach { f ->
+            val start = f.nameWithoutExtension.toLongOrNull() ?: return@forEach
+            if (start < now - 30L * 86_400_000L || start < oldest || start in got) return@forEach
+            if (now - f.lastModified() < 3 * 60_000L) return@forEach
+            val n = rs.getInt("n$start", 0); val last = rs.getLong("t$start", 0L)
+            if (n >= 6 || now - last < 10 * 60_000L) return@forEach
+            rs.edit().putInt("n$start", n + 1).putLong("t$start", now).apply()
+            sent.edit().remove(f.nameWithoutExtension).apply(); any = true
+        }
+        if (any) pushAll(app)
+    }
+
     fun pushAll(ctx: Context) {
         val app = ctx.applicationContext
         val sent = app.getSharedPreferences(PREFS, 0)
@@ -159,6 +182,7 @@ object RunSync {
                     val req = PutDataMapRequest.create("/run/$start").apply {
                         dataMap.putAsset("run", Asset.createFromBytes(bytes))
                         dataMap.putLong("start", start.toLongOrNull() ?: 0L)
+                        dataMap.putLong("at", System.currentTimeMillis())   // a resend always counts as a change
                     }.asPutDataRequest().setUrgent()
                     com.google.android.gms.tasks.Tasks.await(Wearable.getDataClient(app).putDataItem(req))
                     sent.edit().putBoolean(start, true).apply()
@@ -284,6 +308,7 @@ class RunSettingsListener : WearableListenerService() {
                 getSharedPreferences("phonestatus", 0).edit()
                     .putInt("ccUnsent", m.getInt("ccUnsent")).putBoolean("standalone", m.getBoolean("standalone"))
                     .putBoolean("stryd", m.getBoolean("stryd")).putLong("at", System.currentTimeMillis()).apply()
+                try { RunSync.resendMissing(this, m.getLongArray("have")) } catch (e: Exception) { }
                 return@forEach
             }
             if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == "/workouts") {

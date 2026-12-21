@@ -26,6 +26,10 @@ object PhoneStatus {
                 val req = PutDataMapRequest.create("/phonestatus").apply {
                     dataMap.putInt("ccUnsent", unsentCc(app).size); dataMap.putBoolean("standalone", true)
                     dataMap.putInt("runs", PhoneRuns.list(app).size)
+                    // Dec 20 2026 (owner: a free run said "saved" on the watch but never reached the phone): the starts of the
+                    // phone's newest runs, so the watch can send again any run the phone never got.
+                    dataMap.putLongArray("have", PhoneRuns.list(app).mapNotNull { it.nameWithoutExtension.toLongOrNull() }.sortedDescending().take(80).toLongArray())
+                    dataMap.putLong("at", System.currentTimeMillis())
                 }.asPutDataRequest().setUrgent()
                 Tasks.await(Wearable.getDataClient(app).putDataItem(req))
             } catch (e: Exception) { }
