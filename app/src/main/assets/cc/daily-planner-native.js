@@ -816,3 +816,31 @@
   setTimeout(hookRev,1500);
   setTimeout(hook,1500);
 })();
+// 🔀 Day saves merge instead of overwrite (Dec 20 2026, owner: "My tasks under Today's Focus … disappear").
+// save() writes the whole day from what this page shows, so a page holding an older copy of the day (the hidden
+// review page, or this page before a change made by BeyondStride reached it) wiped newer Focus tasks, checks and
+// notes. Now each save is a three-way merge: a field this page didn't change since it last loaded/saved the day,
+// but someone else did, keeps the other change (and the page is shown it).
+(function(){
+  if(typeof window.save!=='function'||typeof window.load!=='function'||window.__bsMergeSave)return;window.__bsMergeSave=1;
+  var base={};
+  function key(){try{return 'planner_'+dk(today);}catch(e){return null;}}
+  function rd(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){return {};}}
+  var _load=window.load,_save=window.save;
+  window.load=function(){var r=_load.apply(this,arguments);var k=key();if(k)base[k]=localStorage.getItem(k)||'{}';return r;};
+  window.save=function(){
+    var k=key();if(!k)return _save.apply(this,arguments);
+    var had=Object.prototype.hasOwnProperty.call(base,k),b=had?JSON.parse(base[k]||'{}'):null,cur=rd(k);
+    var r=_save.apply(this,arguments);
+    if(!had){base[k]=localStorage.getItem(k)||'{}';return r;}
+    var mine=rd(k),fix=false;
+    Object.keys(cur).forEach(function(f){
+      var same=function(a,c){return JSON.stringify(a===undefined?null:a)===JSON.stringify(c===undefined?null:c);};
+      if(!same(cur[f],b[f])&&same(mine[f],b[f])&&!same(mine[f],cur[f])){mine[f]=cur[f];fix=true;}   // changed elsewhere, not here
+    });
+    if(fix){try{localStorage.setItem(k,JSON.stringify(mine));}catch(e){}
+      try{var ae=document.activeElement,id=ae&&ae.id,v=ae&&ae.value,s=ae&&ae.selectionStart;_load();var na=id&&document.getElementById(id);if(na&&na.value===v&&na.setSelectionRange&&s!=null){na.focus();na.setSelectionRange(s,s);}}catch(e){}}
+    base[k]=localStorage.getItem(k)||'{}';return r;
+  };
+  try{var k0=key();if(k0)base[k0]=localStorage.getItem(k0)||'{}';}catch(e){}
+})();
