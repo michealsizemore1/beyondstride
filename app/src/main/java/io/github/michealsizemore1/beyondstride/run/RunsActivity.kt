@@ -17,6 +17,7 @@ import java.util.Locale
 
 /** The phone's Running home: runs from the watch, and where they've been sent. */
 open class RunsActivity : Activity() {
+    @Volatile private var autoAdding = false
     private var shownOnce = false   // after the first time, a tab switch shows at once and refreshes right after
     private var askedSms = false
 
@@ -420,6 +421,12 @@ open class RunsActivity : Activity() {
         tp.mark("Todays workout")
         // 2. Activities + LiveTrack.
         val unsentCc = runs.map { it.optLong("start") }.filter { !PhoneRuns.sentToCommandCenter(this, it) }
+        // Safety net (Dec 20 2026): a watch run from the last 3 days that didn't make it into Activities is added on its own
+        // when Today opens (a run removed from Activities on purpose is already marked sent, so it never comes back).
+        val recentUnsent = unsentCc.filter { it > System.currentTimeMillis() - 3L * 86_400_000L }
+        if (recentUnsent.isNotEmpty() && !autoAdding) { autoAdding = true
+            Thread { val n = try { CommandCenter.upload(ctx, recentUnsent) } catch (e: Exception) { 0 }
+                runOnUiThread { autoAdding = false; if (n > 0) { Toast.makeText(ctx, "Added $n run${if (n == 1) "" else "s"} to Activities", Toast.LENGTH_SHORT).show(); render() } } }.start() }
         val live = getSharedPreferences("runsettings", 0).getBoolean("liveOn", false)
         if (unsentCc.isNotEmpty()) col.addView(LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL

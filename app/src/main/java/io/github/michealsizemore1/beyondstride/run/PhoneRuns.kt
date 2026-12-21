@@ -255,11 +255,13 @@ class RunReceiverService : WearableListenerService() {
                 Tasks.await(Wearable.getDataClient(this).deleteDataItems(item.uri))
                 PhoneStatus.push(this)
                 if (isNew) {
+                    // Into Activities FIRST (Dec 20 2026, owner: a free run reached the phone but only showed as "Add 1"):
+                    // the weather lookup, critical-power update and backup refresh used to run before it, and the system can
+                    // stop this listener partway, leaving the run outside Activities. upload() fills the weather itself.
+                    val sent = try { CommandCenter.upload(this, listOf(json.optLong("start"))) > 0 } catch (e: Exception) { false }
                     try { RunWeather.fill(this, json.optLong("start")) } catch (e: Exception) { }
                     try { CpUpdate.afterRun(this) } catch (e: Exception) { }
                     try { Backup.autoUpdate(this) } catch (e: Exception) { }
-                    // Straight to the Command Center (through the cloud) — no tap needed.
-                    val sent = try { CommandCenter.upload(this, listOf(json.optLong("start"))) > 0 } catch (e: Exception) { false }
                     notifyRun(PhoneRuns.read(this, json.optLong("start")) ?: json, sent)
                     // ⚖️ Weigh-in reminder a few minutes after the run is logged (if it was today).
                     try { if (java.time.Instant.ofEpochMilli(json.optLong("start")).atZone(java.time.ZoneId.systemDefault()).toLocalDate() == java.time.LocalDate.now()) Reminders.afterRun(this) } catch (e: Exception) { }
