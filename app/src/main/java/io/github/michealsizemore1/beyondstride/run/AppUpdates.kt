@@ -34,7 +34,9 @@ object AppUpdates {
 
     private fun versionOf(ctx: Context, pkg: String): Long? = try {
         val pi = ctx.packageManager.getPackageInfo(pkg, 0)
-        if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()
+        // % 1,000,000: Bookshelf's phone app is 5,000,000 + N since Dec 24 2026 (its watch app is 2,000,000 + N, and once
+        // replaced the phone app); the release number is still N.
+        (if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()) % 1_000_000L
     } catch (e: Exception) { null }
 
     @Volatile var last: List<Upd>? = null
