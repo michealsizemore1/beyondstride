@@ -98,6 +98,29 @@ object Updater {
         return install(ctx, Release(0, url, ""), progress, FACE_PKG, 10_000)
     }
 
+    // 📚 The Bookshelf watch app (Dec 24 2026, owner couldn't get Wear Installer to connect): built in the CC repo as
+    // releases "bookshelf-watch-N" (Bookshelf-Watch.apk, Sizemore key). BeyondStride on the watch downloads and installs
+    // it, so no ADB is needed; after that Bookshelf updates itself. Android asks to confirm the install once.
+    const val BOOKSHELF_PKG = "com.sizemore.bookshelf"
+    fun bookshelfInstalled(ctx: Context) = try { ctx.packageManager.getPackageInfo(BOOKSHELF_PKG, 0); true } catch (e: Exception) { false }
+    fun installBookshelf(ctx: Context, progress: (Int) -> Unit = {}): String? {
+        val url = try {
+            val c = (URL("https://api.github.com/repos/michealsizemore1/ChatGPT-The-Master-App/releases?per_page=60").openConnection() as HttpURLConnection).apply { connectTimeout = 12_000; readTimeout = 15_000
+                setRequestProperty("Accept", "application/vnd.github+json"); setRequestProperty("User-Agent", "BeyondStride-app") }
+            val arr = org.json.JSONArray(c.inputStream.bufferedReader().readText())
+            var best = 0; var u: String? = null
+            for (i in 0 until arr.length()) {
+                val r = arr.getJSONObject(i); if (r.optBoolean("draft") || r.optBoolean("prerelease")) continue
+                val n = r.optString("tag_name").removePrefix("bookshelf-watch-").toIntOrNull() ?: continue
+                if (!r.optString("tag_name").startsWith("bookshelf-watch-") || n <= best) continue
+                val a = r.optJSONArray("assets") ?: continue
+                for (j in 0 until a.length()) if (a.getJSONObject(j).optString("name") == "Bookshelf-Watch.apk") { best = n; u = a.getJSONObject(j).optString("browser_download_url") }
+            }
+            u
+        } catch (e: Exception) { null } ?: return "Couldn't find the Bookshelf download — check the watch is online."
+        return install(ctx, Release(0, url, ""), progress, BOOKSHELF_PKG, 100_000)
+    }
+
     /** Forget the last check so the next [check] asks GitHub right away. */
     fun forceNext(ctx: Context) = p(ctx).edit().putLong("checked", 0).apply()
     fun lastChecked(ctx: Context) = p(ctx).getLong("checked", 0)
@@ -177,6 +200,10 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 // The app itself restarts on update; the watch face doesn't, so say it's done.
+                if (intent.getStringExtra("pkg") == Updater.BOOKSHELF_PKG) {
+                    ctx.getSharedPreferences("updater", 0).edit().putLong("bkAt", System.currentTimeMillis()).apply()
+                    android.widget.Toast.makeText(ctx, "📚 Bookshelf installed ✓", android.widget.Toast.LENGTH_LONG).show()
+                }
                 if (intent.getStringExtra("pkg") == Updater.FACE_PKG) {
                     ctx.getSharedPreferences("updater", 0).edit().putLong("faceAt", System.currentTimeMillis()).apply()
                     android.widget.Toast.makeText(ctx, "⌚ Watch face installed ✓ — switch to another face and back to see the new version", android.widget.Toast.LENGTH_LONG).show()
@@ -185,6 +212,7 @@ class UpdateReceiver : BroadcastReceiver() {
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install didn't finish"
                 if (intent.getStringExtra("pkg") == Updater.FACE_PKG) ctx.getSharedPreferences("updater", 0).edit().putString("faceErr", msg).apply()
+                if (intent.getStringExtra("pkg") == Updater.BOOKSHELF_PKG) ctx.getSharedPreferences("updater", 0).edit().putString("bkErr", msg).apply()
                 android.widget.Toast.makeText(ctx, "Update: $msg", android.widget.Toast.LENGTH_LONG).show()
             }
         }
