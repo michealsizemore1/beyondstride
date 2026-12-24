@@ -227,15 +227,21 @@ object Backup {
     fun checkLatest(ctx: Context): Pair<Boolean, List<String>> {
         fun scan(ins: java.io.InputStream): MutableMap<String, Any> {
             val r = HashMap<String, Any>(); var runs = 0; var courses = 0; var apps = 0; val bad = ArrayList<String>()
+            // Streams every entry through a small buffer (the zip's CRC check catches damage) instead of loading it:
+            // big app copies and the Life file loaded whole ran the phone out of memory (Dec 24 2026, System health crashed).
+            val buf = ByteArray(64 * 1024)
+            fun drain(z: ZipInputStream): Pair<Long, Int> { var n = 0L; var first = -1
+                while (true) { val k = z.read(buf); if (k < 0) break; if (first < 0 && k > 0) first = buf.indexOfFirst { !it.toInt().toChar().isWhitespace() }.let { i -> if (i >= 0) buf[i].toInt() else -1 }; n += k }
+                return n to first }
             ZipInputStream(ins.buffered()).use { z -> var e = z.nextEntry
                 while (e != null) { val n = e.name
                     try { when {
                         n == "prefs.json" -> { JSONObject(z.readBytes().toString(Charsets.UTF_8)); r["prefs"] = true }
-                        n == "life_backup.json" -> { val b = z.readBytes(); JSONObject(b.toString(Charsets.UTF_8)); r["life"] = b.size }
-                        n.startsWith("runs/") -> { z.readBytes(); runs++ }
-                        n.startsWith("courses/") -> { z.readBytes(); courses++ }
-                        n.startsWith("apps/") && n.endsWith(".json") && n != "apps/index.json" -> { JSONObject(z.readBytes().toString(Charsets.UTF_8)); apps++ }
-                        else -> z.readBytes()
+                        n == "life_backup.json" -> { val (sz, f) = drain(z); if (f != '{'.code) throw Exception("not JSON"); r["life"] = sz.toInt() }
+                        n.startsWith("runs/") -> { drain(z); runs++ }
+                        n.startsWith("courses/") -> { drain(z); courses++ }
+                        n.startsWith("apps/") && n.endsWith(".json") && n != "apps/index.json" -> { val (_, f) = drain(z); if (f != '{'.code) throw Exception("not JSON"); apps++ }
+                        else -> drain(z)
                     } } catch (ex: Exception) { bad += n }
                     e = z.nextEntry } }
             r["runs"] = runs; r["courses"] = courses; r["apps"] = apps; r["bad"] = bad; return r
