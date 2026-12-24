@@ -269,7 +269,7 @@ class SystemHealthActivity : Activity() {
         // 🔍 Weekly self-check (see SelfCheck).
         col.addView(RunUi.text(this, "🔍 Weekly self-check", Color.WHITE, 16f, true).apply { setPadding(0, d(20), 0, d(4)) })
         val sc = RunUi.card(this).apply { orientation = LinearLayout.VERTICAL }
-        if (SelfCheck.needsIgnoreSetup(this) && SelfCheck.lastAt(this) > 0) Thread { try { SelfCheck.run(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()
+        if (SelfCheck.needsIgnoreSetup(this) && SelfCheck.lastAt(this) > 0) SelfCheck.runInBackground(this) { runOnUiThread { if (!isFinishing && !isDestroyed) render() } }
         val found = if (SelfCheck.needsIgnoreSetup(this) && SelfCheck.lastAt(this) > 0) emptyList() else SelfCheck.last(this); val ran = SelfCheck.lastAt(this)
         sc.addView(RunUi.text(this, when { ran == 0L -> "Hasn't run yet — it runs on its own each Sunday, or tap below."
             found.isEmpty() -> "✅ Nothing to look at · checked ${ago(ran)}"
@@ -283,12 +283,12 @@ class SystemHealthActivity : Activity() {
         }
         val nIg = SelfCheck.ignored(this).size
         if (nIg > 0) sc.addView(RunUi.text(this, "↺ Show $nIg ignored item${if (nIg == 1) "" else "s"} again", 0xFF93C5FD.toInt(), 12.5f).apply { setPadding(0, d(10), 0, 0)
-            setOnClickListener { SelfCheck.unignoreAll(ctx); Thread { try { SelfCheck.run(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start() } })
+            setOnClickListener { SelfCheck.unignoreAll(ctx); SelfCheck.runInBackground(ctx) { runOnUiThread { if (!isFinishing && !isDestroyed) render() } } } })
         sc.addView(RunUi.text(this, "Looks for: missed nightly backups and apps not in them yet, missing day reviews, nutrition and run numbers that can't be right, and M&C Money items stuck as pending, future bills counted as pending, or entered twice. It only reads — nothing is changed.", RunUi.DIM, 11.5f).apply { setPadding(0, d(10), 0, 0) })
         col.addView(sc)
         col.addView(RunUi.button(this, "🔍 Run the self-check now", RunUi.CARD, Color.WHITE) {
             android.widget.Toast.makeText(ctx, "Checking…", android.widget.Toast.LENGTH_SHORT).show()
-            Thread { try { SelfCheck.run(applicationContext) } catch (e: Exception) { }; runOnUiThread { if (!isFinishing) render() } }.start()
+            SelfCheck.runInBackground(this) { runOnUiThread { if (!isFinishing && !isDestroyed) render() } }
         }.apply { layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(8) } })
 
         // Screens you haven't opened lately.

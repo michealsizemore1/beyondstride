@@ -36,6 +36,14 @@ object SelfCheck {
     fun ignored(ctx: Context): Set<String> = p(ctx).getStringSet("ignored", emptySet()) ?: emptySet()
     fun ignore(ctx: Context, f: Finding) = p(ctx).edit().putStringSet("ignored", ignored(ctx) + f.keys).apply()
     fun needsIgnoreSetup(ctx: Context) = !p(ctx).getBoolean("ign1", false)
+    // Only one check at a time (Dec 24 2026: System health redraws often, and each redraw started its own full check —
+    // several copies reading the nightly backup zip at once crashed the app).
+    @Volatile private var busy = false
+    fun runInBackground(ctx: Context, done: () -> Unit) {
+        if (busy) return
+        busy = true
+        Thread { try { run(ctx.applicationContext) } catch (e: Throwable) { } finally { busy = false }; done() }.start()
+    }
     fun unignoreAll(ctx: Context) = p(ctx).edit().remove("ignored").apply()
 
     private val money = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.US)
@@ -44,7 +52,7 @@ object SelfCheck {
     /** Runs every check now and saves the result. Call off the main thread. */
     fun run(ctx: Context): List<Finding> {
         val out = mutableListOf<Finding>()
-        fun safe(f: () -> Unit) { try { f() } catch (e: Exception) { } }
+        fun safe(f: () -> Unit) { try { f() } catch (e: Throwable) { } }
         safe { backups(ctx, out) }
         safe { reviews(ctx, out) }
         safe { nutrition(ctx, out) }
