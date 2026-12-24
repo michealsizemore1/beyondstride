@@ -83,6 +83,7 @@
         <package android:name="com.sizemore.chronicle" />
         <package android:name="com.sizemore.bookshelf" />
         <package android:name="com.sizemore.encore" />
+        <package android:name="com.sizemore.premiere" />
         <package android:name="com.sizemore.bibletrivia" />
         <package android:name="com.sizemore.trivia" />
         <package android:name="com.sizemore.runstudio" />
