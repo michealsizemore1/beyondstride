@@ -145,6 +145,7 @@ object AutoUpdates {
         Triple("audit", "🔎 BeyondStride weekly audit", Sched("Sundays", listOf(t(23, 55)), setOf(DayOfWeek.SUNDAY), graceMin = 180, since = LocalDate.parse("2026-12-07").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("athletics", "🏃 Running & Athletics apps refresh", Sched("Mondays and Thursdays", listOf(t(5, 41)), setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), graceMin = 180, since = LocalDate.parse("2026-12-07").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("drone", "🚁 Drone Academy rules check", Sched("1st of each month", listOf(t(13, 34)), monthDay = 1, graceMin = 240, since = LocalDate.parse("2026-12-06").atStartOfDay(DENVER).toInstant().toEpochMilli())),
+        Triple("albums", "🎸 Album singing-voice refresh", Sched("1st of each month", listOf(t(13, 23)), monthDay = 1, graceMin = 360, since = LocalDate.parse("2026-12-25").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("cleanup", "🧹 BeyondStride cleanup check-in (one time)", Sched("Once", once = LocalDate.of(2026, 12, 27).atTime(10, 0).atZone(DENVER), graceMin = 240)),
     )
 
