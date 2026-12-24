@@ -18,14 +18,25 @@ import java.time.LocalDate
  * Runs about once a week from the hourly job (Sunday, daytime) and from Settings → System health → Run the self-check now.
  */
 object SelfCheck {
-    data class Finding(val icon: String, val text: String, val fix: String)
+    /** keys = what ✕ Ignore remembers (default: the text). Apps and duplicate items get one key each, so ignoring stays per item. */
+    data class Finding(val icon: String, val text: String, val fix: String, val keys: List<String> = listOf(text))
     private fun p(ctx: Context) = ctx.getSharedPreferences("selfcheck", 0)
     fun lastAt(ctx: Context) = p(ctx).getLong("at", 0L)
     fun notifyOn(ctx: Context) = p(ctx).getBoolean("notify", true)
     fun setNotify(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("notify", on).apply()
     fun last(ctx: Context): List<Finding> = try {
-        val a = JSONArray(p(ctx).getString("found", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { Finding(it.optString("i"), it.optString("t"), it.optString("f")) }
+        val a = JSONArray(p(ctx).getString("found", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { o ->
+            val k = o.optJSONArray("k"); Finding(o.optString("i"), o.optString("t"), o.optString("f"),
+                if (k == null) listOf(o.optString("t")) else (0 until k.length()).map { k.getString(it) }) }
+            .filter { f -> f.keys.none { it in ignored(ctx) } }
     } catch (e: Exception) { emptyList() }
+
+    // ✕ Ignore (Dec 24 2026, owner: "Disregard the things to look at"): ignored items never show or notify again; a changed
+    // problem (another duplicate, a different amount) is a new key and does show. "Show ignored" brings them all back.
+    fun ignored(ctx: Context): Set<String> = p(ctx).getStringSet("ignored", emptySet()) ?: emptySet()
+    fun ignore(ctx: Context, f: Finding) = p(ctx).edit().putStringSet("ignored", ignored(ctx) + f.keys).apply()
+    fun needsIgnoreSetup(ctx: Context) = !p(ctx).getBoolean("ign1", false)
+    fun unignoreAll(ctx: Context) = p(ctx).edit().remove("ignored").apply()
 
     private val money = java.text.NumberFormat.getCurrencyInstance(java.util.Locale.US)
     private fun day(s: String) = try { LocalDate.parse(s.take(10)).let { it.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.US) + " " + it.month.getDisplayName(java.time.format.TextStyle.SHORT, java.util.Locale.US) + " " + it.dayOfMonth } } catch (e: Exception) { s }
@@ -39,9 +50,16 @@ object SelfCheck {
         safe { nutrition(ctx, out) }
         safe { runs(ctx, out) }
         safe { mcMoney(ctx, out) }
+        // One time: the owner asked to disregard what the Dec 20 check listed (Family Hub, Mike's future-dated item, 3 duplicates).
+        if (!p(ctx).getBoolean("ign1", false)) {
+            val k = out.flatMap { it.keys }.filter { it.startsWith("open:") || it.startsWith("future:") || it.startsWith("dup:") }
+            p(ctx).edit().putStringSet("ignored", ignored(ctx) + k).putBoolean("ign1", true).apply()
+        }
+        val ig = ignored(ctx)
+        val shown = out.filter { f -> f.keys.none { it in ig } }
         p(ctx).edit().putLong("at", System.currentTimeMillis())
-            .putString("found", JSONArray(out.map { JSONObject().put("i", it.icon).put("t", it.text).put("f", it.fix) }).toString()).apply()
-        return out
+            .putString("found", JSONArray(shown.map { JSONObject().put("i", it.icon).put("t", it.text).put("f", it.fix).put("k", JSONArray(it.keys)) }).toString()).apply()
+        return shown
     }
 
     /** From the hourly job: once a week (Sunday daytime, or after 8 days whatever the day), with a notification if anything turned up. */
@@ -78,8 +96,9 @@ object SelfCheck {
         val st = AppsBackup.states(ctx)
         st.filter { !it.supported }.takeIf { it.isNotEmpty() }?.let { l ->
             out += Finding("🗄", "Not in your backups yet: ${l.joinToString(", ") { it.app.name }}", "Update ${if (l.size == 1) "it" else "each one"} (App menu → App updates), then open it once.") }
-        st.filter { it.supported && it.at == 0L }.takeIf { it.isNotEmpty() }?.let { l ->
-            out += Finding("🗄", "Open once so ${if (l.size == 1) "it's" else "they're"} included in backups: ${l.joinToString(", ") { it.app.name }}", "Each app saves its backup copy when you leave it.") }
+        st.filter { it.supported && it.at == 0L && "open:${it.app.name}" !in ignored(ctx) }.takeIf { it.isNotEmpty() }?.let { l ->
+            out += Finding("🗄", "Open once so ${if (l.size == 1) "it's" else "they're"} included in backups: ${l.joinToString(", ") { it.app.name }}", "Each app saves its backup copy when you leave it.",
+                l.map { "open:${it.app.name}" }) }
         st.filter { it.restored.startsWith("failed") || it.restored.startsWith("not a") }.forEach {
             out += Finding("🗄", "${it.app.name} couldn't put a restored backup back", "Open ${it.app.name}; if it still fails, restore inside that app from its own backup file.") }
     }
@@ -165,13 +184,15 @@ object SelfCheck {
             }
         }
         future.forEach { (a, v) -> out += Finding("💳", "${names[a] ?: "An account"}: ${v.first} future-dated item${if (v.first == 1) "" else "s"} (${money.format(v.second)}) not ticked cleared — they count as pending now",
-            "M&C Money → Accounts & Cards → ${names[a] ?: "the account"} → ⚠ Uncleared First. Tick them when they go through.") }
+            "M&C Money → Accounts & Cards → ${names[a] ?: "the account"} → ⚠ Uncleared First. Tick them when they go through.",
+            listOf("future:$a|${v.first}|${"%.2f".format(v.second)}")) }
         stale.forEach { (a, v) -> out += Finding("💳", "${names[a] ?: "An account"}: ${v.first} item${if (v.first == 1) "" else "s"} (${money.format(v.second)}) still pending after 10+ days",
             "Compare with your bank: tick the ones that cleared (or Clear All), delete any that never happened.") }
-        val dups = seen.filter { it.value > 1 }
+        val ig = ignored(ctx)
+        val dups = seen.filter { it.value > 1 && "dup:${it.key}" !in ig }
         if (dups.isNotEmpty()) out += Finding("💳", "Possible duplicates in M&C Money: " + dups.keys.take(3).joinToString("; ") { k ->
             val p = k.split("|"); "${names[p[0]] ?: "account"} · ${day(p[1])} · ${money.format(Math.abs(p[2].toDouble()))} ${p.getOrElse(3) { "" }}".trim() } + (if (dups.size > 3) " (+${dups.size - 3} more)" else ""),
-            "If it was entered twice, delete one in M&C Money (Undo is there if you pick the wrong one).")
+            "If it was entered twice, delete one in M&C Money (Undo is there if you pick the wrong one).", dups.keys.map { "dup:$it" })
     }
 
     /** Reads one localStorage value out of an app snapshot without loading the rest (photos etc.). */
