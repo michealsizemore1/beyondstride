@@ -183,6 +183,9 @@ Read this before you change anything. These are the owner's standing decisions.
 ## 📚 My Books (Dec 15 2026, owner: "a program like Kindle for the books I create … a new section under apps")
 - Bookshelf (com.sizemore.bookshelf; CC repo android-app/bookshelf, releases bookshelf-app-N, Bookshelf.apk): Kindle-style reader with listen-along word highlighting for the owner's own books (.book files; never in the public repo). Its own Apps group 📚 My Books, in AppUpdates, AppsBackup (highlights/notes/positions only; the books stay in the app's files) and the manifest queries. Since Dec 19 2026 a book can hold several narrations (full cast, Mike only, a female narrator) picked with the player's 🎙 button.
 
+## 🎭 My Entertainment (Dec 24 2026, owner: one Apps group for his own books, music and movies)
+- The Apps tab's 📚 My Books and 🎵 My Music & Movies groups were merged into **🎭 My Entertainment** = Bookshelf, Encore, Premiere (in that order). 🎮 Games stays separate.
+
 ## 🎵 Encore (Dec 24 2026, owner: "a music app similar to Spotify and YouTube Music for my own AI generated music")
 - Encore (com.sizemore.encore; CC repo android-app/encore, releases encore-app-N, Encore.apk): the owner's own music player, its own Apps group 🎵 My Music & Movies (the video app for his AI movies will join it), in AppUpdates, AppsBackup (likes, playlists, settings only; the music stays in the app's files) and the manifest queries. Encore also plays podcasts.
 - Premiere (com.sizemore.premiere; CC repo android-app/premiere, releases premiere-app-N, Premiere.apk, Dec 24 2026, owner: "a video streaming app for my AI generated movies"): in the same 🎵 My Music & Movies group, AppUpdates, AppsBackup (watch progress, My List, ratings; the videos stay in the app's files) and the manifest queries.
