@@ -16,8 +16,6 @@ import java.net.URL
  * Kept on the phone so the card shows instantly; re-checked every minute while on screen (like the Terminal), or tap.
  */
 object TodayMarkets {
-    private const val URL_DATA = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/data/market-quotes.json"
-    const val URL_TERMINAL = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/msiz-terminal.html"
     private val INDEXES = listOf("^GSPC" to "S&P 500", "^DJI" to "Dow 30", "^IXIC" to "Nasdaq", "BTC-USD" to "₿ Bitcoin")
     private val HOLDINGS = listOf(
         Triple("IBIT", "iShares Bitcoin Trust", 0xFFFF8A3D.toInt()),
@@ -35,8 +33,8 @@ object TodayMarkets {
      * (Bitcoin from CoinGecko), exactly like MSIZ Terminal does every minute, so both show the same numbers.
      */
     fun fetch(ctx: Context): Boolean {
-        val base = try { JSONObject(get("$URL_DATA?t=${System.currentTimeMillis() / 60_000}")) } catch (e: Exception) {
-            try { JSONObject(p(ctx).getString("json", "") ?: "") } catch (e2: Exception) { JSONObject() } }
+        // Dec 25 2026: no website snapshot any more — start from the phone's last numbers; every quote is read live below.
+        val base = try { JSONObject(p(ctx).getString("json", "") ?: "") } catch (e: Exception) { JSONObject() }
         val quotes = base.optJSONObject("quotes") ?: JSONObject().also { base.put("quotes", it) }
         val futures = base.optJSONObject("futures") ?: JSONObject().also { base.put("futures", it) }
         val syms = listOf("^GSPC", "^DJI", "^IXIC", "IBIT", "QQQM", "SCHD", "SGOV").map { it to quotes } + FUTURES.map { it.first to futures }

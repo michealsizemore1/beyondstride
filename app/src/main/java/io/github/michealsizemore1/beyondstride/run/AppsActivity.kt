@@ -173,12 +173,8 @@ class AppsActivity : Activity() {
                             else -> addView(RunUi.text(this@AppsActivity, emoji, Color.WHITE, 36f))
                         }
                         addView(RunUi.text(this@AppsActivity, name, Color.WHITE, 13f, true).apply { gravity = android.view.Gravity.CENTER; setPadding(0, d(8), 0, 0) })
-                        if (!installed(pkg)) addView(RunUi.text(this@AppsActivity, if (emoji == "msiz") "Not installed · opens the website" else "Not installed", 0xFFFBBF24.toInt(), 10f).apply { gravity = android.view.Gravity.CENTER })
+                        if (!installed(pkg)) addView(RunUi.text(this@AppsActivity, "Not installed", 0xFFFBBF24.toInt(), 10f).apply { gravity = android.view.Gravity.CENTER })
                         setOnClickListener {
-                            if (emoji == "msiz" && packageManager.getLaunchIntentForPackage(pkg) == null) {
-                                val url = android.net.Uri.parse("https://michealsizemore1.github.io/ChatGPT-The-Master-App/msiz-terminal.html")
-                                try { startActivity(Intent(Intent.ACTION_VIEW, url).setPackage("com.android.chrome")) } catch (e: Exception) { try { startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (e2: Exception) { } }
-                                return@setOnClickListener }
                             val go = packageManager.getLaunchIntentForPackage(pkg)
                             if (go != null) startActivity(go)
                             else android.widget.Toast.makeText(this@AppsActivity, "$name isn't installed on this phone", android.widget.Toast.LENGTH_SHORT).show()

@@ -95,11 +95,10 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     // ── 📈 MSIZ Terminal: your portfolio analytics page, opened in Chrome (where its saved portfolio lives). ──
     private fun msizCard() = RunUi.card(act).apply {
         title(this, "📈 MSIZ Terminal")
-        addView(note("Your portfolio analytics: holdings, market data and charts. Opens in Chrome, where your saved portfolio is kept."))
+        addView(note("Your portfolio analytics: holdings, market data and charts, in the MSIZ Terminal app."))
         addView(RunUi.button(act, "Open MSIZ Terminal", 0xFF1E3A5F.toInt(), Color.WHITE) {
-            val url = android.net.Uri.parse("https://michealsizemore1.github.io/ChatGPT-The-Master-App/msiz-terminal.html")
-            try { act.startActivity(Intent(Intent.ACTION_VIEW, url).apply { setPackage("com.android.chrome") }) }
-            catch (e: Exception) { try { act.startActivity(Intent(Intent.ACTION_VIEW, url)) } catch (e2: Exception) { } }
+            val go = act.packageManager.getLaunchIntentForPackage("com.sizemore.msiz")
+            if (go != null) act.startActivity(go) else android.widget.Toast.makeText(act, "MSIZ Terminal isn't installed — get it from the Apps tab", android.widget.Toast.LENGTH_SHORT).show()
         }, lp())
     }
 

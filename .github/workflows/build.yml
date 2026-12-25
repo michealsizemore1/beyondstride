@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     # Docs-only commits (audit reports, CLAUDE.md, README) don't need a new build-N release.
-    paths-ignore: ['audits/**', '**/*.md']
+    paths-ignore: ['audits/**', '**/*.md', 'status/**', 'docs/**']
   workflow_dispatch:
 
 permissions:
