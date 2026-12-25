@@ -94,6 +94,9 @@ object CcEngine {
                     @JavascriptInterface fun upcoming(json: String) { val app = context.applicationContext; TodayCalendar.save(app, json) }
                     // 🤖 Each Life-tab AI call's result, for System health → AI check (never the key or the text).
                     @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) }
+                    // 🔑 Life AI on BeyondStride's key (LifeAiBridge); the key never enters the page.
+                    @JavascriptInterface fun hasAiKey(): Boolean = LifeAiBridge.has(context)
+                    @JavascriptInterface fun aiStart(id: String, body: String) { web?.let { LifeAiBridge.start(context, it, id, body) } }
                     // 🌱 BeyondStride's own copy of the Life data (LifeStore, assets/life/life-mirror.js).
                     @JavascriptInterface fun lsPut(json: String) { LifeStore.put(context.applicationContext, json) }
                     @JavascriptInterface fun lsBigStart(k: String) { LifeStore.bigStart(k) }
@@ -222,7 +225,7 @@ object CcEngine {
                 // A backup was restored while this copy was being made: keep the restored file for the restore (audit fix #8).
                 if (lp(ctx).getBoolean("pending", false)) throw IllegalStateException("restore pending")
                 val tmp = java.io.File(ctx.filesDir, "life_backup.json.tmp"); tmp.writeText(txt)
-                if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", "$msg · made by the Command Center page").apply() }
+                if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", "$msg · made by the Life page").apply() }
             } catch (e: Exception) { }
             lifeBusy = false
             ui.post { cb?.invoke(msg) }

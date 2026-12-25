@@ -370,7 +370,7 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
         title(this, "📁 Files")
         addView(RunUi.button(act, "+ Add a file", 0xFF374151.toInt(), Color.WHITE) { pickFile() }, lp())
         addView(fileList)
-        addView(note("Your Command Center uploads on this phone (the journal archive and other files). Tap a file to open or delete it. Files stay on the device they were added on — they're too big to sync."))
+        addView(note("Your Life tab uploads on this phone (the journal archive and other files). Tap a file to open or delete it. Files stay on the device they were added on — they're too big to sync."))
     }
     /** From the Command Center: the file list. */
     fun onFiles(json: String) = ui.post {
@@ -425,24 +425,20 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     private val keyState = RunUi.text(act, "", Color.WHITE, 14f, true)
     private val ctxToggle = RunUi.text(act, "", RunUi.ACCENT, 13f, true)
     private var aiContext = true
+    private val oldKeyBtn by lazy { RunUi.button(act, "Remove the old Life tab key (no longer used)", 0xFF374151.toInt(), Color.WHITE) { js("ccNative.setKey('')") { loadSettings() } } }
     private fun settingsCard() = RunUi.card(act).apply {
-        title(this, "⚙️ Command Center settings")
+        title(this, "⚙️ Life tab settings")
         addView(keyState.apply { setPadding(0, d(8), 0, d(4)) })
-        val key = input("Paste Anthropic API key (sk-ant-…)").apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD }
-        addView(key, lp())
-        addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(8), 0, 0)
-            addView(RunUi.button(act, "Save key", RunUi.ACCENT) { val k = key.text.toString().trim(); if (k.isNotEmpty()) js("ccNative.setKey(${JSONObject.quote(k)})") { key.setText(""); loadSettings() } },
-                LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = d(8) })
-            addView(RunUi.button(act, "Remove key", 0xFF374151.toInt(), Color.WHITE) { js("ccNative.setKey('')") { loadSettings() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
-        addView(note("The Command Center's own key: it stays in this phone's Command Center only — never synced or backed up. BeyondStride's key is separate and is never given to it."))
+        addView(oldKeyBtn.apply { visibility = View.GONE }, lp())
+        addView(note("The Life tab's AI uses BeyondStride's AI key (Settings → 🔑 AI key). BeyondStride sends each request itself; the key never goes into the Life page, its data or its backups."))
         addView(ctxToggle.apply { setPadding(0, d(12), 0, d(4)); setOnClickListener { js("ccNative.setAIContext(${!aiContext})") { loadSettings() } } })
         addView(setText.apply { setPadding(0, d(8), 0, 0) })
-        addView(RunUi.button(act, "🔄 Sync now", 0xFF374151.toInt(), Color.WHITE) { js("ccNative.syncNow()") { ui.postDelayed({ loadSettings() }, 4000) } }, lp())
     }
     private fun loadSettings() {
         js("ccNative.settings()") { r ->
             val j = try { JSONObject(str(r)) } catch (e: Exception) { return@js }
-            keyState.text = if (j.optBoolean("hasKey")) "🔑 AI key: saved ✓" else "🔑 AI key: not set (needed for AI Fill, Ask AI and Bible Study)"
+            keyState.text = if (AiFood.hasKey(act)) "🔑 Life AI uses BeyondStride's AI key ✓" else "🔑 Life AI: add BeyondStride's AI key (Settings → 🔑 AI key) for AI Fill and Bible Study"
+            oldKeyBtn.visibility = if (j.optBoolean("oldKey") && AiFood.hasKey(act)) View.VISIBLE else View.GONE
             aiContext = j.optBoolean("aiContext", true)
             ctxToggle.text = (if (aiContext) "☑" else "☐") + "  Let the AI read your journal for answers and reviews"
             val sync = j.optJSONObject("sync")

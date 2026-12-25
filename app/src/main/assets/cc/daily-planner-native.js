@@ -524,7 +524,7 @@
         return {key:x.key,kb:Math.round(x.bytes/1024),field:f};});
       return JSON.stringify({pct:Math.round(used/Q*100),mb:Math.round(used/1048576*100)/100,entries:r.planner,invalid:r.invalid,top:top});},
     settings:function(){var h=document.getElementById('journalStorageHealth');try{journalStorageHealth();}catch(e){}
-      return JSON.stringify({hasKey:typeof journalAIKey==='function'&&!!journalAIKey(),aiContext:(function(){try{return journalPrefs().aiContext!==false;}catch(e){return true;}})(),
+      return JSON.stringify({hasKey:typeof journalAIKey==='function'&&!!journalAIKey(),oldKey:(function(){try{return !!localStorage.getItem('ai_key');}catch(e){return false;}})(),aiContext:(function(){try{return journalPrefs().aiContext!==false;}catch(e){return true;}})(),
         storage:h?String(h.innerText||'').replace(/\s+/g,' ').trim().slice(0,300):'',store:(function(){try{return JSON.parse(ccNative.storage()||'null');}catch(e){return null;}})(),sync:window.ccSync?{linked:ccSync.linked(),pending:ccSync.pending()}:null,
         status:(document.getElementById('v26SaveText')||{}).textContent||''});},
     setKey:function(k){k=String(k||'').trim();if(k)localStorage.setItem('ai_key',k);else localStorage.removeItem('ai_key');return true;},

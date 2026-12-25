@@ -307,7 +307,7 @@ class LifeActivity : Activity() {
     // ── Native sections ──
     private fun buildNative() {
         nativeCol.removeAllViews()
-        nativeCol.addView(RunUi.text(this, "Your Command Center, as BeyondStride screens. Changes save to the Command Center right away and sync with Chrome and your computer.", RunUi.MUTED, 12f).apply { setPadding(0, RunUi.dp(this@LifeActivity, 6), 0, 0) })
+        nativeCol.addView(RunUi.text(this, "Your Life tab. Everything is saved in BeyondStride and kept in its Backup.", RunUi.MUTED, 12f).apply { setPadding(0, RunUi.dp(this@LifeActivity, 6), 0, 0) })
         calendar = LifeCalendar(this, web) { pickDay(it) }.also { nativeCol.addView(it.view) }
         focusCard = FocusCard().also { nativeCol.addView(it.view) }
         scheduleCard = ScheduleCard().also { nativeCol.addView(it.view) }
@@ -661,9 +661,9 @@ class LifeActivity : Activity() {
             confirmedEarly = false
             web.evaluateJavascript("window.ccNative&&ccNative.reviewFill?ccNative.reviewFill():false") { r ->
                 if (r.contains("nokey")) {
-                    android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed in the Command Center")
-                        .setMessage("AI Fill uses the Command Center's own AI key, which stays in each browser and isn't synced. Add it once here: Tools → 📓 Full view → Settings → Anthropic API key.\n\n(BeyondStride's own key stays in the app and is never given to the Command Center.)")
-                        .setPositiveButton("Open full view") { _, _ -> show(true) }.setNegativeButton("Not now", null).show()
+                    android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed")
+                        .setMessage("AI Fill uses BeyondStride's AI key. Add it once in Settings → 🔑 AI key.")
+                        .setPositiveButton("Open Settings") { _, _ -> startActivity(Intent(this@LifeActivity, RunSettingsActivity::class.java).putExtra("page", "ai")) }.setNegativeButton("Not now", null).show()
                     return@evaluateJavascript
                 }
                 if (r == "true") { busy = true; note.text = "✨ Writing your review…"; fill.isEnabled = false; ui.postDelayed(poll, 2000) }
@@ -683,8 +683,8 @@ class LifeActivity : Activity() {
                 if (msg == "done") LifeStore.sync(this@LifeActivity, web, force = true) { ui.postDelayed({ if (date().toString() == dt) showDay() }, 1500); ui.postDelayed({ if (date().toString() == dt) showDay() }, 4000) }
                 when (msg) {
                     "done" -> android.widget.Toast.makeText(this@LifeActivity, "✨ Review written and saved", android.widget.Toast.LENGTH_SHORT).show()
-                    "nokey" -> android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed in the Command Center")
-                        .setMessage("AI Fill uses the Command Center's own AI key. Add it once here: Tools → 📓 Full view → Settings → Anthropic API key.")
+                    "nokey" -> android.app.AlertDialog.Builder(this@LifeActivity).setTitle("AI key needed")
+                        .setMessage("AI Fill uses BeyondStride's AI key. Add it once in Settings → 🔑 AI key.")
                         .setPositiveButton("OK", null).show()
                     else -> android.widget.Toast.makeText(this@LifeActivity, "Couldn't write the review ($msg). Try again in a minute.", android.widget.Toast.LENGTH_LONG).show()
                 }
@@ -704,31 +704,16 @@ class LifeActivity : Activity() {
             for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); val et = edits[o.optString("id")] ?: continue
                 if (o.optBoolean("unsaved")) unsaved = true
                 if (!et.hasFocus() && et.text.toString() != o.optString("value")) et.setText(o.optString("value")) }
-            note.text = when { busy -> "✨ Writing your review…"; unsaved -> "Not saved yet — tap Save Review when it looks right."; !r.optBoolean("hasKey") -> "AI Fill needs the Command Center's AI key (one time)."; else -> "" }
+            note.text = when { busy -> "✨ Writing your review…"; unsaved -> "Not saved yet — tap Save Review when it looks right."; !r.optBoolean("hasKey") -> "AI Fill needs BeyondStride's AI key (Settings → 🔑 AI key)."; else -> "" }
             note.visibility = if (note.text.isEmpty()) View.GONE else View.VISIBLE
         }
     }
 
     private fun needKey() {
-        // Check what the Command Center in this tab actually has, so the message can say why.
-        val diag = "(function(){var n=0;try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||'').length;}}catch(e){}" +
-            "var ok=false;try{localStorage.setItem('__bs_probe','x');localStorage.removeItem('__bs_probe');ok=true;}catch(e){}" +
-            "return JSON.stringify({key:!!String(localStorage.getItem('ai_key')||'').trim(),pct:Math.round(n/5242880*100),canSave:ok});})()"
-        web.evaluateJavascript(diag) { r ->
-            val j = try { JSONObject(JSONTokener(r).nextValue() as String) } catch (e: Exception) { JSONObject() }
-            val full = !j.optBoolean("canSave", true) || j.optInt("pct") >= 98
-            val msg = when {
-                j.optBoolean("key") -> "The key is saved here now — try again."
-                full -> "The Command Center's storage in this tab is full (${j.optInt("pct")}%), so the key couldn't be saved. " +
-                    "Your data is safe (it's also in Chrome and the cloud copy). Tell Claude \"Life tab storage is full\" and it will make room."
-                else -> "This tab doesn't have the key yet. The key typed into Chrome doesn't carry over — add it here:\n\n" +
-                    "Open Settings → 📓 Life tab → paste the key → Save key.\n\n(BeyondStride's own key stays in the app and is never given to the Command Center.)"
-            }
-            android.app.AlertDialog.Builder(this).setTitle(if (j.optBoolean("key")) "AI key found" else "AI key needed in the Command Center").setMessage(msg)
-                .setPositiveButton(if (j.optBoolean("key")) "OK" else "Open Settings") { _, _ ->
-                    if (!j.optBoolean("key")) startActivity(Intent(this, RunSettingsActivity::class.java).putExtra("page", "life"))
-                }.setNegativeButton("Not now", null).show()
-        }
+        // 🔑 Dec 25 2026: the Life AI uses BeyondStride's own key (LifeAiBridge).
+        android.app.AlertDialog.Builder(this).setTitle("AI key needed").setMessage("The Life tab's AI uses BeyondStride's AI key. Add it once in Settings → 🔑 AI key.")
+            .setPositiveButton("Open Settings") { _, _ -> startActivity(Intent(this, RunSettingsActivity::class.java).putExtra("page", "ai")) }
+            .setNegativeButton("Not now", null).show()
     }
 
     /** 📖 Bible Study + 🧘 Meditation — today's reading, progress, memory verse; the guided session / timer open full screen. */
@@ -1484,7 +1469,7 @@ class LifeActivity : Activity() {
         private fun icon(g: String) = when { g.contains("Bible") -> "📖"; g.contains("Meditation") -> "🧘"; g.contains("Listening") -> ""; g.contains("Wellness") -> "💚"; g.contains("Planning") -> "📝"; else -> "•" }
         private fun nice(l: String) = l.replaceFirstChar { it.uppercase() }.replace(Regex("^Goal\\s+"), "")
         fun fill(j: JSONObject) {
-            val arr = j.optJSONArray("checks") ?: run { summary.text = "Getting the newest Command Center…"; return }
+            val arr = j.optJSONArray("checks") ?: run { summary.text = "Getting your Life data…"; return }
             val items = (0 until arr.length()).map { arr.getJSONObject(it) }.filter { include(it.optString("group")) }
             val n = { st: String -> items.count { it.optString("state") == st } }
             summary.text = "${n("green")} done · ${n("purple")} partly · ${n("red")} not done · ${n("black")} N/A · ${n("")} not marked"
@@ -1519,7 +1504,7 @@ class LifeActivity : Activity() {
     private inner class FocusCard {
         val view = RunUi.card(this@LifeActivity)
         private val count = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 13f, true)
-        private val status = RunUi.text(this@LifeActivity, "Loading your Command Center…", RunUi.MUTED, 12f)
+        private val status = RunUi.text(this@LifeActivity, "Loading your Life data…", RunUi.MUTED, 12f)
         private val boxes = HashMap<String, TextView>(); private val edits = HashMap<String, EditText>(); private val states = HashMap<String, String>()
         private val ORDER = listOf("", "green", "black", "purple", "red")
         private val title = RunUi.text(this@LifeActivity, "🎯 Today's Focus", Color.WHITE, 16f, true)

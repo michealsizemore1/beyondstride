@@ -137,7 +137,7 @@ class FoodAddActivity : Activity() {
     private fun needKey(): Boolean {
         if (AiFood.hasKey(this)) return false
         android.app.AlertDialog.Builder(this).setTitle("Add your Anthropic key")
-            .setMessage("AI search and label photos use your Anthropic API key (the same one the Command Center uses). Add it in Settings → AI key.")
+            .setMessage("AI search and label photos use your Anthropic API key (the same one the Life tab uses). Add it in Settings → AI key.")
             .setPositiveButton("Open Settings") { _, _ -> startActivity(android.content.Intent(this, RunSettingsActivity::class.java).putExtra("page", "ai")) }
             .setNegativeButton("Cancel", null).show()
         return true

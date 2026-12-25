@@ -83,7 +83,7 @@ object SysHealth {
             Check("🤖", "AI · Coach, Day Review, food", AiCheck.lastOk(ctx, "app"), 24.0 * 14, false, if (!AiFood.hasKey(ctx)) "No key" else null,
                 AiCheck.lastErr(ctx, "app").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "app")),
             Check("🌱", "Life data (kept by BeyondStride)" + LifeStore.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeStore.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open the Life tab once; while it's open, BeyondStride keeps the Command Center page filled from its own data every 10 minutes."),
+                fix = "Open the Life tab once; while it's open, BeyondStride keeps the Life page filled from its own data every 10 minutes."),
             Check("⏱", TabSpeed.info(ctx), TabSpeed.lastAt(ctx).takeIf { it > 0L } ?: System.currentTimeMillis(), 24.0 * 30, false,
                 fix = "Send a screenshot of this line: it shows which screens are slow so they can be fixed.", failing = TabSpeed.slow(ctx)),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
@@ -105,7 +105,7 @@ object SysHealth {
                     fix = (w.getString("what", "") ?: "") + (if (top.isNotEmpty()) " · $top" else "") + " — send a screenshot of this line.", failing = true) } }
         // 💾 The Life backup file (Dec 25 2026): who made it last, and why the page had to if BeyondStride's copy couldn't.
         if (LifeTab.on(ctx)) list += Check("💾", "Life backup file · " + CcEngine.lifeInfo(ctx).ifBlank { "not made yet" }, CcEngine.lifeAt(ctx), 48.0, false,
-            fix = if (LifeBackupNative.ready(ctx)) "Open Life or Today once; the nightly backup also makes it." else "BeyondStride's copy can't make it yet (" + LifeBackupNative.why(ctx) + "), so the Command Center page does. Open Life once.")
+            fix = if (LifeBackupNative.ready(ctx)) "Open Life or Today once; the nightly backup also makes it." else "BeyondStride's copy can't make it yet (" + LifeBackupNative.why(ctx) + "), so the Life page does. Open Life once.")
         // 🌱 A Life restore from a backup that hasn't gone back in (shown only then; audit fix #8).
         CcEngine.lifeRestoreErr(ctx).takeIf { it.isNotBlank() }?.let { err -> list += Check("🌱", "Life restore from backup", 0L, 24.0, false, fix = err, failing = true) }
 

@@ -54,7 +54,10 @@ object LifeReviewUpgrade {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest) = !CcEngine.isBundled(view.context, req.url)
             }
             // Marks this as the app's copy, so the page doesn't sync with the website.
-            addJavascriptInterface(object { @JavascriptInterface fun changed() {} }, "BSNative")
+            addJavascriptInterface(object { @JavascriptInterface fun changed() {}
+                @JavascriptInterface fun hasAiKey(): Boolean = LifeAiBridge.has(context)
+                @JavascriptInterface fun aiStart(id: String, body: String) { LifeAiBridge.start(context, this@apply, id, body) }
+                @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) } }, "BSNative")
         }
         fun finish(msg: String) {
             running = false

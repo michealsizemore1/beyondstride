@@ -10,8 +10,8 @@ import android.widget.LinearLayout
 import org.json.JSONObject
 
 /**
- * 🌱 Life tab settings, in BeyondStride's Settings (moved from Life → Tools): the Command Center's own AI key (kept
- * separate from BeyondStride's — two keys, by choice), whether the AI may read the journal, and that the Life tab is its own copy (not synced with the website).
+ * 🌱 Life tab settings, in BeyondStride's Settings (moved from Life → Tools): the Life AI's key (BeyondStride's own since
+ * Dec 25 2026, owner's choice), whether the AI may read the journal, and that the Life tab is its own copy (not synced with the website).
  * Talks to the same shared Command Center page as the Life tab (CcEngine).
  */
 object LifeSettings {
@@ -25,15 +25,17 @@ object LifeSettings {
         val storage = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
         var aiContext = true
         lateinit var load: () -> Unit
+        lateinit var oldKeyBtn: android.view.View
         load = {
             js("ccNative.settings()") { r ->
                 val j = LifeUi.obj(r)
                 if (j == null) { keyState.text = "Starting the Life tab…"; CcEngine.ui.postDelayed({ load() }, 1500); return@js }
-                keyState.text = if (j.optBoolean("hasKey")) "🔑 Life tab AI key: saved ✓" else "🔑 Life tab AI key: not set (needed for AI Fill, Ask AI and Bible Study)"
+                keyState.text = if (AiFood.hasKey(act)) "🔑 Life AI uses BeyondStride's AI key ✓" else "🔑 Life AI: add BeyondStride's AI key (Settings → 🔑 AI key) for AI Fill and Bible Study"
+                oldKeyBtn.visibility = if (j.optBoolean("oldKey") && AiFood.hasKey(act)) android.view.View.VISIBLE else android.view.View.GONE
                 aiContext = j.optBoolean("aiContext", true)
                 ctxToggle.text = (if (aiContext) "☑" else "☐") + "  Let the AI read your journal for answers and reviews"
                 status.text = listOfNotNull(
-                    "🔌 Not synced with the Command Center website: the Life tab is its own copy. It's kept safe by BeyondStride's Backup.",
+                    "🔌 The Life tab's data belongs to BeyondStride (no website, no sync). It's kept safe by BeyondStride's Backup.",
                     j.optString("status").takeIf { it.isNotBlank() }).joinToString("\n")
                 // 💾 Storage, laid out line by line, colored by how full it is.
                 storage.removeAllViews()
@@ -50,18 +52,12 @@ object LifeSettings {
                 }
             }
         }
-        val key = EditText(act).apply { hint = "Paste Anthropic API key (sk-ant-…)"; isSingleLine = true; setTextColor(Color.WHITE); setHintTextColor(RunUi.DIM); textSize = 14f
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            background = RunUi.rounded(0xFF26302C.toInt(), d(8).toFloat()); setPadding(d(10), d(8), d(10), d(8)) }
         return RunUi.card(act).apply {
-            addView(RunUi.text(act, "⚙️ Command Center (Life tab)", Color.WHITE, 16f, true))
+            addView(RunUi.text(act, "⚙️ Life tab", Color.WHITE, 16f, true))
             addView(keyState.apply { setPadding(0, d(8), 0, d(4)) })
-            addView(key, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(4) })
-            addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(8), 0, 0)
-                addView(RunUi.button(act, "Save key", RunUi.ACCENT) { val k = key.text.toString().trim(); if (k.isNotEmpty()) js("ccNative.setKey(${JSONObject.quote(k)})") { key.setText(""); load() } },
-                    LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { marginEnd = d(8) })
-                addView(RunUi.button(act, "Remove key", 0xFF374151.toInt(), Color.WHITE) { js("ccNative.setKey('')") { load() } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)) })
-            addView(RunUi.text(act, "The Life tab's own key: it stays in this phone's Command Center only — never synced or backed up. BeyondStride's key (AI food search, Coach) is separate and is never given to it.", RunUi.DIM, 11f).apply { setPadding(0, d(6), 0, 0) })
+            oldKeyBtn = RunUi.button(act, "Remove the old Life tab key (no longer used)", 0xFF374151.toInt(), Color.WHITE) { js("ccNative.setKey('')") { load() } }
+            addView(oldKeyBtn, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = d(6) }); oldKeyBtn.visibility = android.view.View.GONE
+            addView(RunUi.text(act, "The Life tab's AI requests are sent by BeyondStride with its own key; the key never goes into the Life page, its data or its backups.", RunUi.DIM, 11f).apply { setPadding(0, d(6), 0, 0) })
             addView(ctxToggle.apply { setPadding(0, d(12), 0, d(4)); setOnClickListener { js("ccNative.setAIContext(${!aiContext})") { load() } } })
             addView(status.apply { setPadding(0, d(8), 0, 0) })
             addView(storage.apply { setPadding(0, d(8), 0, 0) })

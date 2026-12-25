@@ -198,8 +198,8 @@ class RunSettingsActivity : Activity() {
         if (on("ai")) {
             val key = input("Anthropic API key", if (AiFood.hasKey(this)) "••••••••" + AiFood.key(this).takeLast(4) else "",
                 InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "sk-ant-…")
-            col.addView(RunUi.text(this, "Turns on ✨ AI search and 🏷 Label photo in Add food (phone and watch). Use the same key as the Command Center " +
-                "(console.anthropic.com → API keys). It stays on this phone: not in backups, not sent to the watch or the Command Center. Each search costs a fraction of a cent on your Anthropic account.",
+            col.addView(RunUi.text(this, "Turns on ✨ AI search and 🏷 Label photo in Add food (phone and watch). The Life tab's AI uses it too " +
+                "(console.anthropic.com → API keys). It stays on this phone: not in backups, not sent to the watch or into the Life page. Each search costs a fraction of a cent on your Anthropic account.",
                 RunUi.MUTED, 12f).apply { setPadding(dp(4), dp(6), 0, 0) })
             col.addView(RunUi.button(this, "Save key", RunUi.ACCENT) {
                 val k = key.text.toString().trim()
@@ -332,7 +332,7 @@ class RunSettingsActivity : Activity() {
             else col.addView(RunUi.button(this, "Show the Life tab", RunUi.ACCENT) { LifeTab.setOn(ctx, true); render()
                 android.widget.Toast.makeText(ctx, "Life tab is back", android.widget.Toast.LENGTH_SHORT).show() }
                 .apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(12) } })
-            col.addView(RunUi.text(this, "The Life tab is the Command Center inside the app (phone only — never on the watch). Its data is in your Backup.", RunUi.DIM, 12f).apply { setPadding(dp(4), dp(10), 0, 0) })
+            col.addView(RunUi.text(this, "The Life tab is phone only (never on the watch). Its data belongs to BeyondStride and is in your Backup.", RunUi.DIM, 12f).apply { setPadding(dp(4), dp(10), 0, 0) })
             // Escape hatch, tucked at the bottom: hides the tab (nothing is deleted). Asks first, since a lot depends on it now.
             if (LifeTab.on(ctx)) col.addView(RunUi.text(this, "Hide the Life tab…", 0xFFF87171.toInt(), 13f, true).apply { setPadding(dp(4), dp(28), 0, dp(8))
                 setOnClickListener {
@@ -471,7 +471,7 @@ class RunSettingsActivity : Activity() {
             startActivity(Intent(ctx, SystemHealthActivity::class.java)) }
         row("🕒", "Automatic updates", "When everything runs on its own, and when it last did") {
             startActivity(Intent(ctx, AutoUpdatesActivity::class.java)) }
-        row("📓", "Life tab", if (LifeTab.on(ctx)) "Command Center settings, AI key, sync, storage" else "Hidden · tap to show it again") { page = "life"; render() }
+        row("📓", "Life tab", if (LifeTab.on(ctx)) "AI, journal access, storage" else "Hidden · tap to show it again") { page = "life"; render() }
         run { val L = io.github.michealsizemore1.beyondstride.AppLock
             row("🔒", "App lock", if (!L.available(ctx)) "Needs a screen lock on the phone (Settings → Lock screen)" else if (L.enabled(ctx)) "On · asks when you open the app after closing it, or after 5 minutes away · tap to turn off" + L.last(ctx).let { if (it.isEmpty()) "" else "\nLast: $it" } else "Off · tap to require fingerprint or screen lock") {
                 L.setEnabled(ctx, !L.enabled(ctx)); render() } }
@@ -557,13 +557,13 @@ class RunSettingsActivity : Activity() {
         col.addView(RunUi.text(this, "🩺 Blood pressure (Health Connect)", Color.WHITE, 15f, true).apply { setPadding(0, dp(14), 0, 0) })
         col.addView(RunUi.card(this).apply {
             addView(Switch(ctx).apply {
-                text = "Send blood pressure to the Command Center"; setTextColor(Color.WHITE); textSize = 15f
+                text = "Send blood pressure to Life → Wellness"; setTextColor(Color.WHITE); textSize = 15f
                 isChecked = BpImport.enabled(ctx)
                 setOnCheckedChangeListener { _, v -> BpImport.setEnabled(ctx, v)
                     if (v) Thread { val g = BpImport.granted(applicationContext); runOnUiThread { if (!g) askHealth(BpImport.PERMS) else syncBp() } }.start() }
             })
             addView(RunUi.text(ctx, "Your cuff's app (Withings, Omron Connect, Samsung Health…) must share Blood pressure with Health Connect. " +
-                "All of the day's readings (up to 3 in a row) are averaged. It fills BP and Pulse in the Command Center's Wellness section (a value you typed there is never replaced). " +
+                "All of the day's readings (up to 3 in a row) are averaged. It fills BP and Pulse in Life → Wellness (a value you typed there is never replaced). " +
                 "Checks when you open the app and about every 15 minutes.", RunUi.MUTED, 12f))
             BpImport.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { addView(RunUi.text(ctx, it, RunUi.DIM, 12f).apply { setPadding(0, dp(4), 0, 0) }) }
             if (BpImport.enabled(ctx)) addView(RunUi.button(ctx, "Check blood pressure now", RunUi.CARD, Color.WHITE) {

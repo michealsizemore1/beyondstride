@@ -1,5 +1,20 @@
 var journalCloudClient=null,journalCloudUser=null,journalCloudTimer=null,journalCloudApplying=false,journalCloudBusy=false,journalCloudReady=false,journalCloudPreparedFor='',journalCloudChangeSeq=0;
 var journalOriginalFetch=window.fetch.bind(window);
+// 🔑 Dec 25 2026 (owner: the Life AI uses BeyondStride's key): inside BeyondStride every Anthropic call is handed to the app
+// (BSNative.aiStart), which sends it with BeyondStride's own key; the key never enters this page. The page's old ai_key
+// is only used if BeyondStride has no key.
+var journalRealFetch=journalOriginalFetch;
+window.__bsAi={n:0,w:{}};
+window.__bsAiDone=function(id,status,text){var r=__bsAi.w[id];if(!r)return;delete __bsAi.w[id];
+  r(new Response(String(text||'{}'),{status:(status>=200&&status<=599)?status:502,headers:{'Content-Type':'application/json'}}));};
+function bsNativeAi(){try{return !!(window.BSNative&&BSNative.aiStart&&BSNative.hasAiKey&&BSNative.hasAiKey());}catch(e){return false;}}
+journalOriginalFetch=function(url,opts){
+  if(typeof url==='string'&&url.indexOf('https://api.anthropic.com/v1/messages')===0&&bsNativeAi()){
+    return new Promise(function(res){var id='a'+(++__bsAi.n)+'_'+Date.now();__bsAi.w[id]=res;
+      try{BSNative.aiStart(id,String(opts&&opts.body||'{}'));}catch(e){delete __bsAi.w[id];res(new Response(JSON.stringify({error:{message:'The AI is not available right now.'}}),{status:500,headers:{'Content-Type':'application/json'}}));}});
+  }
+  return journalRealFetch(url,opts);
+};
 // The 5.5 models think before answering unless told not to, and the thinking uses up max_tokens: answers came back
 // empty (Dec 2026). Haiku 5.5 turns it off with "disabled", Sonnet 5.5 with "between_tools"; Opus 5.5 always thinks.
 // 🤖 Tells BeyondStride whether each AI call worked (System health → AI check). Never the key or the text.
@@ -31,6 +46,7 @@ function journalCloudWithTimeout(promise,ms,message){
 }
 function journalAIAvailable(){return !!journalAIKey();}
 function journalAIKey(){
+  if(bsNativeAi())return 'beyondstride';
   try{return String(localStorage.getItem('ai_key')||'').trim();}catch(e){return'';}
 }
 

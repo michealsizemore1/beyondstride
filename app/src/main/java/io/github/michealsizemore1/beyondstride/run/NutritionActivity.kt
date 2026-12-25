@@ -41,7 +41,7 @@ class NutritionActivity : Activity() {
             gravity = Gravity.CENTER; setPadding(RunUi.dp(ctx, 10), RunUi.dp(ctx, 4), RunUi.dp(ctx, 2), RunUi.dp(ctx, 4))
             setOnClickListener {
                 android.app.AlertDialog.Builder(ctx).setTitle("Delete “$title”?").setMessage(if (dbTab == "recent") "It won't show in Recent anymore (days you already logged keep it)."
-                    else "Removes it from your " + (if (dbTab == "meals") "Saved Meals" else if (dbTab == "fav") "Food Database" else "Healthy 7+ list") + " here and in the Command Center.")
+                    else "Removes it from your " + (if (dbTab == "meals") "Saved Meals" else if (dbTab == "fav") "Food Database" else "Healthy 7+ list") + ".")
                     .setPositiveButton("Delete") { _, _ -> delete(); render() }.setNegativeButton("Cancel", null).show()
             }
         })
