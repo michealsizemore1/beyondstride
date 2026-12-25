@@ -51,7 +51,7 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     private val boxes = HashMap<String, TextView>(); private val states = HashMap<String, String>()
     private val verse = RunUi.text(act, "", PURPLE, 17f).apply { setTypeface(Typeface.SERIF, Typeface.ITALIC) }
     private val verseField = LifeUi.field(act, "Type or paste a verse / Daily Bread reference...") { v ->
-        web.evaluateJavascript("window.ccNative&&ccNative.setVerse(${JSONObject.quote(v)})") { load() } }
+        LifeWrite.verse(act, web, v); LifeUi.ui.postDelayed({ load() }, 400) }
     private val explain = result(); private val worship = result(); private val prayer = result()
     private var polls = 0
 
@@ -61,7 +61,7 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
     private fun header(c: LinearLayout, key: String, title: String, extra: View? = null) {
         val b = LifeUi.box(act); boxes[key] = b; LifeUi.paintBox(b, "")
         b.setOnClickListener { val st = LifeUi.CYCLE[(LifeUi.CYCLE.indexOf(states[key] ?: "") + 1) % LifeUi.CYCLE.size]; states[key] = st; LifeUi.paintBox(b, st)
-            web.evaluateJavascript("window.ccNative&&ccNative.setCheck(${JSONObject.quote(key)},${JSONObject.quote(st)})", null) }
+            LifeWrite.check(act, web, null, key, st) }
         c.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             addView(b, LinearLayout.LayoutParams(d(28), d(28)))
             addView(RunUi.text(act, title, HEAD, 13f, true).apply { setPadding(d(10), 0, d(6), 0); letterSpacing = 0.03f }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))

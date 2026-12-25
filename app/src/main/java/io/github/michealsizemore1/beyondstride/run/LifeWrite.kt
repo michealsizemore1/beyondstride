@@ -287,6 +287,59 @@ object LifeWrite {
         return true
     }
 
+
+    // ── Step 2g (Dec 25 2026, owner: "go ahead" with Bible, the last area): Bible ──
+    // The Bible checks (Daily Bread, Bible Audio, Worship, AI Prayer) use [check]; the Daily Bread verse is planner_<today>'s
+    // spDailyBreadText ([verse], ccNative.setVerse). In the Daily Bible Study, your typed answers are written into
+    // BeyondStride's copy of bstudy_<date> first, then sent with the new bibleStudy.nAnswerOn(date,key,value) (sets, never
+    // toggles); verse highlights into bstudy_highlights first, then bibleStudy.nHl (sets that verse's list). Waiting fields
+    // "s:<key>" (keyed by bstudy_<date>) and "hl:<verse>" (keyed by bstudy_highlights); [overlay] covers both. Making the
+    // study (AI), its steps, cross-references and "I listened" still go through the Command Center.
+    fun verse(ctx: Context, web: WebView?, v: String) =
+        save(ctx, web, today(), "spDailyBreadText", v, "ccNative.setVerse(${q(v)})", loose = true)
+    fun isStudyKey(k: String) = k == "bstudy_highlights" || STUDYKEY.matches(k)
+    private val STUDYKEY = Regex("^bstudy_\\d{4}-\\d{2}-\\d{2}$")
+    /** A study answer: key 's' / 'p' or 'o<n>' / 'a<n>' (observation / application n) for the study of [date]. */
+    fun studyAnswer(ctx: Context, web: WebView?, date: String, key: String, value: String) {
+        val app = ctx.applicationContext; val sk = "bstudy_$date"
+        val call = "window.bibleStudy&&bibleStudy.nAnswerOn&&bibleStudy.nAnswerOn(${q(date)},${q(key)},${q(value)})"
+        val legacy = "window.bibleStudy&&bibleStudy.nAnswer&&bibleStudy.nAnswer(${q(key)},${q(value)})"
+        if (!on(app) || LifeStore.get(app, sk) == null) { web?.let { w -> ui.post { w.evaluateJavascript(legacy, null) } }; return }   // off, or the copy hasn't got this study yet: as before
+        load(app)
+        val w = W(sk, "s:$key", value, call, System.currentTimeMillis()); waiting[keyOf(sk, "s:$key")] = w; persist(app)
+        LifeStore.edit(app, sk) { cur -> val o = try { JSONObject(cur ?: "") } catch (e: Exception) { return@edit null }; answerPut(o, key, value); o.toString() }
+        bump(app, "saves")
+        sendJs(app, web, w)
+    }
+    /** A verse's highlights ([json] = the list of [from, to, colour]; "[]" clears it). */
+    fun highlight(ctx: Context, web: WebView?, verse: String, json: String) {
+        val app = ctx.applicationContext
+        val call = "window.bibleStudy&&bibleStudy.nHl&&bibleStudy.nHl(${q(verse)},${q(json)})"
+        if (!on(app) || LifeStore.keys(app).isEmpty()) { web?.let { w -> ui.post { w.evaluateJavascript(call, null) } }; return }
+        val v = try { val a = org.json.JSONArray(json); if (a.length() == 0) "" else a.toString() } catch (e: Exception) { "" }
+        load(app)
+        val w = W("bstudy_highlights", "hl:$verse", v, call, System.currentTimeMillis()); waiting[keyOf(w.date, w.field)] = w; persist(app)
+        LifeStore.edit(app, "bstudy_highlights") { cur -> val o = try { JSONObject(cur ?: "{}") } catch (e: Exception) { JSONObject() }
+            if (v.isEmpty()) o.remove(verse) else o.put(verse, org.json.JSONArray(v)); o.toString() }
+        bump(app, "saves")
+        sendJs(app, web, w)
+    }
+    private fun answerGet(o: JSONObject, key: String): String { val a = o.optJSONObject("answers") ?: return ""
+        return if (key == "s" || key == "p") a.optString(key) else a.optJSONArray(key.take(1))?.let { arr -> val i = key.drop(1).toIntOrNull() ?: return ""; if (i < arr.length() && !arr.isNull(i)) arr.optString(i) else "" } ?: "" }
+    private fun answerPut(o: JSONObject, key: String, value: String) {
+        val a = o.optJSONObject("answers") ?: JSONObject().also { o.put("answers", it) }
+        if (key == "s" || key == "p") { a.put(key, value); return }
+        val i = key.drop(1).toIntOrNull() ?: return
+        val arr = a.optJSONArray(key.take(1)) ?: org.json.JSONArray().also { a.put(key.take(1), it) }
+        while (arr.length() < i) arr.put(""); arr.put(i, value)
+    }
+    /** Like [send], for calls that aren't ccNative's (bibleStudy is on the same page). */
+    private fun sendJs(app: Context, web: WebView?, w: W) {
+        if (web == null) return
+        ui.post { try { web.evaluateJavascript("(" + w.call + ")?'ok':'no'") { r ->
+            w.tries++; if (r != null && r.contains("ok")) w.applied = System.currentTimeMillis(); persist(app) } } catch (e: Exception) { } }
+    }
+
     /** Page copy of habits2_state vs a waiting habit change: true when the page already holds it. */
     private fun habitSame(o: JSONObject, w: W): Boolean {
         val id = w.field.removePrefix("h:"); val e = o.optJSONObject("logs")?.optJSONObject(w.date)?.optJSONObject(id)
@@ -324,7 +377,7 @@ object LifeWrite {
     /** Send again whatever the Command Center hasn't taken yet (CcEngine.ready, and each Daily load). */
     fun flush(ctx: Context, web: WebView?) {
         val app = ctx.applicationContext; load(app); prune(app)
-        waiting.values.filter { it.applied == 0L && it.tries < 40 }.sortedBy { it.at }.forEach { send(app, web, it) }
+        waiting.values.filter { it.applied == 0L && it.tries < 40 }.sortedBy { it.at }.forEach { if (it.call.startsWith("window.bibleStudy")) sendJs(app, web, it) else send(app, web, it) }
     }
 
     /**
@@ -357,6 +410,18 @@ object LifeWrite {
             mine.forEach { w -> if (bookSame(arr, w)) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") } else { arr = bookPut(arr, w); changed = true } }
             if (done) persist(ctx)
             return if (changed) arr.toString() else v
+        }
+        if (isStudyKey(k)) {
+            val mine = waiting.values.filter { it.date == k }; if (mine.isEmpty()) return v
+            val o = try { JSONObject(v) } catch (e: Exception) { return v }
+            var changed = false; var done = false
+            mine.forEach { w -> val want = (w.value as? String).orEmpty()
+                val same = if (w.field.startsWith("s:")) answerGet(o, w.field.removePrefix("s:")) == want
+                    else { val cur = o.optJSONArray(w.field.removePrefix("hl:")); if (want.isEmpty()) cur == null || cur.length() == 0 else cur != null && cur.toString() == org.json.JSONArray(want).toString() }
+                if (same) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") }
+                else { if (w.field.startsWith("s:")) answerPut(o, w.field.removePrefix("s:"), want) else { val id = w.field.removePrefix("hl:"); if (want.isEmpty()) o.remove(id) else o.put(id, org.json.JSONArray(want)) }; changed = true } }
+            if (done) persist(ctx)
+            return if (changed) o.toString() else v
         }
         if (isReviewKey(k)) {
             val mine = waiting.values.filter { it.date == k }; if (mine.isEmpty()) return v
@@ -391,7 +456,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily, Wellness, Meditation, Habits, Calendar, Reviews & Library saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Every Life area (Daily, Wellness, Meditation, Habits, Calendar, Reviews, Library, Bible) saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

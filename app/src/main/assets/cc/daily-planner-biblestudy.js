@@ -414,6 +414,10 @@ var box=document.querySelector('.tri-check[data-key="'+key+'"]');if(!box)return;
       preparing:!!S._preparing,error:S._err||'',verses:v,loadingVerses:!!S._loading,nlt:nltLink(S.segs),memory:memoryLine(),xref:S._x||{},hl:hlFor(S.verses)});
   }
   function nAnswer(k,val){if(!S)return false;if(k==='s'||k==='p')S.answers[k]=String(val||'');else{var arr=S.answers[k[0]];if(!arr)return false;arr[+k.slice(1)]=String(val||'');}persist();return true;}
+  // Step 2g (Dec 25 2026): BeyondStride saves study answers into its own copy first, then sends this — it sets (never
+  // toggles), works for any saved day whether or not that study is open here, so sending it again is safe.
+  function nAnswerOn(date,k,val){if(S&&S.date===date)return nAnswer(k,val);var o=ls('bstudy_'+date);if(!o||!o.answers)return false;var a=o.answers;
+    if(k==='s'||k==='p')a[k]=String(val||'');else{var arr=a[k[0]];if(!arr)arr=a[k[0]]=[];arr[+k.slice(1)]=String(val||'');}ls('bstudy_'+date,o);return true;}
   function nXref(i){
     if(!S||!S.study)return false;S._x=S._x||{};if(S._x[i]){delete S._x[i];return true;}
     var r=parseSeg(String(S.study.crossrefs[i]).split(/\s+[—–-]\s+/)[0]);if(!r){S._x[i]='(couldn\'t read that reference)';return true;}
@@ -438,7 +442,7 @@ var box=document.querySelector('.tri-check[data-key="'+key+'"]');if(!box)return;
     keys.sort().reverse();return keys.map(function(k){return ls(k);}).filter(function(o){return o&&o.study;}).map(function(o){var a=o.answers||{},st=o.study||{};
       return {date:o.date,label:st.focus_label||'',theme:st.theme||'',ref:o.segs?o.segs.map(segLabel).join('; '):((o.book||'')+' '+(o.chapter||'')),
         s:a.s||'',o:(a.o||[]).filter(Boolean),a:(a.a||[]).filter(Boolean),p:a.p||'',finished:!!o.finished};});}
-  window.bibleStudy={nDates:nDates,nHl:nHl,nDay:nDay,nFix:nFix,nPlan:nPlan,nCard:nCard,nJournal:nJournal,info:info,nStart:nStart,nState:nState,nStep:function(i){stepTo(i);return nState();},nAnswer:nAnswer,nXref:nXref,
+  window.bibleStudy={nDates:nDates,nHl:nHl,nDay:nDay,nFix:nFix,nPlan:nPlan,nCard:nCard,nJournal:nJournal,info:info,nStart:nStart,nState:nState,nStep:function(i){stepTo(i);return nState();},nAnswer:nAnswer,nAnswerOn:nAnswerOn,nXref:nXref,
     nChron:nChron,nListened:function(){listened();return true;},nListenedApp:function(){listened();if(S&&S.step===1)stepTo(2);return true;},nRetry:function(){if(S){S._err='';S._preparing=false;if(!S.study)prepare();}return true;},open:open,close:close,step:function(d){stepTo(S.step+d);},go:function(i){stepTo(i);},listen:listen,listened:listened,listenedApp:listenedApp,xref:xref,plan:choosePlan,journal:journal,day:pickDay,fix:fixReading,
     retry:function(){S._preparing=false;render();}};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(renderCard,800);});else setTimeout(renderCard,800);

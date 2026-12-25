@@ -350,7 +350,7 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
         if (color != null) out.put(JSONArray().put(f).put(t).put(color))
         if (out.length() == 0) hl.remove(key) else hl.put(key, out)
         if (draw) show(i)
-        call("bibleStudy.nHl(${JSONObject.quote(key)},${JSONObject.quote(out.toString())})")
+        LifeWrite.highlight(act, web, key, out.toString())
     }
 
     private var tts: TextToSpeech? = null
@@ -427,7 +427,7 @@ class BibleStudyPage(private val act: Activity, private val web: WebView, privat
             body.addView(EditText(act).apply {
                 setText(value); setTextColor(Color.WHITE); textSize = 15f; minLines = lines; gravity = Gravity.TOP
                 background = RunUi.rounded(0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(10), d(8), d(10), d(8))
-                val commit = Runnable { call("bibleStudy.nAnswer(${JSONObject.quote(key)},${JSONObject.quote(text.toString())})") }
+                val commit = Runnable { val day = shown.ifEmpty { todayStr() }; LifeWrite.studyAnswer(act, web, day, key, text.toString()) }
                 addTextChangedListener(object : TextWatcher {
                     override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                     override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
