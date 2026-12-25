@@ -130,7 +130,6 @@ object Reminders {
         try { DayReviewAi.schedule(ctx) } catch (e: Exception) { }
         try { SysHealth.hourly(ctx) } catch (e: Exception) { }   // 🩺 System health heartbeat + warning
         try { DailySummary.prune(ctx) } catch (e: Exception) { }   // 🧹 old sig_/sent_ date keys, once a day (audit N10)
-        try { WeeklyRunWrap.maybeAuto(ctx) } catch (e: Exception) { }   // 📝 Weekly Run Notes on Saturday night
         try { schedulePre(ctx) } catch (e: Exception) { }
         val d = Nutrition.today(NutritionStore.days(ctx))
 

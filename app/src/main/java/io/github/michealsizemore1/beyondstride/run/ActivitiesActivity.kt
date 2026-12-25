@@ -34,7 +34,6 @@ class ActivitiesActivity : Activity() {
     private var scroller: ScrollView? = null
     private var logOpen = false
     private val panels = HashSet<String>()
-    private var wrnOff = 0
 
     override fun onResume() {
         io.github.michealsizemore1.beyondstride.Theme.load(this, "runsettings")
@@ -95,7 +94,6 @@ class ActivitiesActivity : Activity() {
         ActivityAnalysis(this, panels) { render() }.apply {
             metrics(col, all)   // (charts removed Dec 13 2026) race times, heat & humidity and training zones are on Fitness
         }
-        weekNotes(col)
         shoes(col)
         watchWorkouts(col)
         uploadPlan(col)
@@ -1171,68 +1169,8 @@ class ActivitiesActivity : Activity() {
         }
     }
 
-    // ══ Phase 4: Weekly Run Notes, Import / Export / Print ══
-    private fun wrnMonday() = S.weekStart().plusWeeks(wrnOff.toLong())   // the week's Sunday (training weeks start Sunday)
-    private fun wrnLabel(): String { val m = wrnMonday(); return m.format(java.time.format.DateTimeFormatter.ofPattern("MMM d", Locale.US)) + " – " + m.plusDays(6).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)) }
-
-    private fun weekNotes(col: LinearLayout) {
-        val ctx = this
-        val isOpen = "wrn" in panels
-        col.addView(RunUi.groupRow(this, "📝", "Weekly Run Notes", null, isOpen) { if (isOpen) panels.remove("wrn") else panels.add("wrn"); render() })
-        if (!isOpen) return
-        val week = wrnMonday().toString()
-        val note = EditText(this).apply {
-            setText(S.weekNotes(ctx).let { it[week] ?: it[java.time.LocalDate.parse(week).plusDays(1).toString()] } ?: "")   // older notes were saved under the Monday; hint = "Reflect on this week's runs — effort, progress, how your body felt, what to focus on next week..."
-            minLines = 5; gravity = Gravity.TOP; setTextColor(Color.WHITE); setHintTextColor(RunUi.DIM); textSize = 14f
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            background = RunUi.rounded(0xFF26302C.toInt(), dp(8).toFloat()); setPadding(dp(10), dp(8), dp(10), dp(8))
-        }
-        col.addView(RunUi.card(this).apply {
-            addView(LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                fun arrow(t: String, d: Int) = addView(txt(t, Color.WHITE, 16f, true).apply { background = RunUi.rounded(0xFFE67E22.toInt(), dp(6).toFloat()); setPadding(dp(12), dp(2), dp(12), dp(4))
-                    setOnClickListener { wrnOff += d; render() } })
-                arrow("‹", -1); addView(txt(wrnLabel(), 0xFFFCD34D.toInt(), 14f, true).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f)); arrow("›", 1)
-            })
-            wrnNote = note
-            addView(note, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) })
-            addView(FlowLayout(ctx, dp(6), dp(6)).apply {
-                setPadding(0, dp(8), 0, 0)
-                pbtn(this, "💾 Save Note", 0xFFE67E22.toInt()) { S.saveWeekNote(ctx, week, note.text.toString().trim()); android.widget.Toast.makeText(ctx, "Saved ✓", android.widget.Toast.LENGTH_SHORT).show() }
-                pbtn(this, "✨ AI Weekly Run Wrap-Up", 0xFF6D28D9.toInt()) { wrapUp(week, note) }
-                pbtn(this, "🗑 Clear", 0xFF3A3F3D.toInt()) { note.setText(""); S.saveWeekNote(ctx, week, ""); android.widget.Toast.makeText(ctx, "Saved ✓", android.widget.Toast.LENGTH_SHORT).show() }
-            })
-        })
-    }
-
-    private var wrnNote: EditText? = null
-    private fun runsInWeek(week: String): List<JSONObject> = WeeklyRunWrap.runsInWeek(this, week)
-
-    /** Same prompt and facts as the Command Center's "AI Weekly Run Wrap-Up". */
-    private fun wrapUp(week: String, note: EditText) {
-        val ctx = this
-        if (!AiFood.hasKey(this)) { android.widget.Toast.makeText(this, "Add your Anthropic key in Settings → AI key first.", android.widget.Toast.LENGTH_LONG).show(); return }
-        val runs = runsInWeek(week)
-        if (runs.isEmpty()) {
-            // Early in a week with nothing run yet: wrap up the week that just ended instead.
-            val prev = java.time.LocalDate.parse(week).minusWeeks(1).toString()
-            if (wrnOff == 0 && runsInWeek(prev).isNotEmpty()) {
-                wrnOff = -1; render()
-                android.widget.Toast.makeText(this, "No runs yet this week — wrapping up last week (${wrnLabel()}).", android.widget.Toast.LENGTH_LONG).show()
-                wrnNote?.let { wrapUp(prev, it) }; return
-            }
-            android.widget.Toast.makeText(this, "No running activities were found for ${wrnLabel()}.", android.widget.Toast.LENGTH_LONG).show(); return
-        }
-        val prompt = WeeklyRunWrap.prompt(this, week, note.text.toString()) ?: return
-        val wait = AlertDialog.Builder(this).setMessage("⏳ Thinking...").setCancelable(false).show()
-        Thread {
-            val r = try { Result.success(AiFood.askText(ctx, prompt, 2200)) } catch (e: Exception) { Result.failure(e) }
-            runOnUiThread { wait.dismiss(); if (isFinishing) return@runOnUiThread
-                r.onSuccess { t -> note.setText(t); S.saveWeekNote(ctx, week, t.trim()); android.widget.Toast.makeText(ctx, "Saved ✓", android.widget.Toast.LENGTH_SHORT).show() }
-                 .onFailure { android.widget.Toast.makeText(ctx, "AI wrap-up could not be created: ${it.message}", android.widget.Toast.LENGTH_LONG).show() } }
-        }.start()
-    }
-
+    // ══ Phase 4: Import / Export / Print ══ (📝 Weekly Run Notes removed Dec 25 2026, owner: "I have not been reading them";
+    // notes already saved stay in the activities data.)
     private val PICK_CSV = 7302; private val SAVE_CSV = 7303
     private var csvHint = ""; private var csvText = ""
     private fun importMenu() {

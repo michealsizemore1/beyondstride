@@ -144,7 +144,6 @@ object SysHealth {
         mark(ctx, "hourly"); watchCheck(ctx)
         try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
         try { RunWeather.backfillWind(ctx) } catch (e: Exception) { }   // 🌬️ wind along the route for older runs (25 a day)
-        try { WeeklyRunWrap.catchUp(ctx) } catch (e: Exception) { }   // 📝 last week's notes if Saturday night's run missed them
         try { PodcastWeek.weekly(ctx) } catch (e: Exception) { }   // 🎙 Thirty-One Miles: the week's training summary for the podcast
         if (!warnOn(ctx)) return
         val bad = problems(ctx); if (bad.isEmpty()) return
