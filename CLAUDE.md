@@ -184,6 +184,9 @@ Read this before you change anything. These are the owner's standing decisions.
 ## 📚 My Books (Dec 15 2026, owner: "a program like Kindle for the books I create … a new section under apps")
 - Bookshelf (com.sizemore.bookshelf; CC repo android-app/bookshelf, releases bookshelf-app-N, Bookshelf.apk): Kindle-style reader with listen-along word highlighting for the owner's own books (.book files; never in the public repo). Its own Apps group 📚 My Books, in AppUpdates, AppsBackup (highlights/notes/positions only; the books stay in the app's files) and the manifest queries. Since Dec 19 2026 a book can hold several narrations (full cast, Mike only, a female narrator) picked with the player's 🎙 button.
 
+## ▾ Collapsible Apps sections (Dec 24 2026, owner: "Allow me to collapse the sections")
+- Tap a heading on the Apps tab to fold/unfold it (▾ open, "N ▸" folded); remembered in prefs `apps` `collapsed` (set of headings). A search shows every matching section open.
+
 ## 🎭 My Entertainment (Dec 24 2026, owner: one Apps group for his own books, music and movies)
 - The Apps tab's 📚 My Books and 🎵 My Music & Movies groups were merged into **🎭 My Entertainment** = Bookshelf, Encore, Premiere (in that order). 🎮 Games stays separate.
 

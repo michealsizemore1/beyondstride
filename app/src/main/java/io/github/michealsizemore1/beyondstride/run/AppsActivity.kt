@@ -147,7 +147,16 @@ class AppsActivity : Activity() {
             .filter { q.isEmpty() || it.second.lowercase().contains(q) || heading.lowercase().contains(q) }
         if (tiles.isEmpty()) return@forEach
         shown += tiles.size
-        col.addView(RunUi.text(this, heading, RunUi.ACCENT, 13f, true).apply { setPadding(d(2), d(16), 0, 0) })
+        // ▾/▸ Collapsible sections (Dec 24 2026, owner): tap a heading to fold it; remembered (prefs apps "collapsed").
+        // A search always shows every matching section open.
+        val folded = q.isEmpty() && heading in collapsed()
+        col.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(d(2), d(16), 0, d(2))
+            addView(RunUi.text(this@AppsActivity, heading, RunUi.ACCENT, 13f, true), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(RunUi.text(this@AppsActivity, (if (folded) "${tiles.size}  ▸" else "▾"), RunUi.ACCENT, 15f, true).apply { setPadding(d(12), 0, d(6), 0) })
+            setOnClickListener { if (q.isNotEmpty()) return@setOnClickListener
+                val c = collapsed().toMutableSet(); if (!c.add(heading)) c.remove(heading)
+                getSharedPreferences("apps", 0).edit().putStringSet("collapsed", c).apply(); fillTiles(box) } })
+        if (folded) return@forEach
         tiles.chunked(2).forEach { row ->
             col.addView(LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, d(8), 0, 0)
                 row.forEachIndexed { i, (pkg, name, emoji) ->
@@ -182,6 +191,7 @@ class AppsActivity : Activity() {
         }
         if (shown == 0) col.addView(RunUi.text(this, "No apps match \"${query.trim()}\".", RunUi.MUTED, 13f).apply { setPadding(d(2), d(16), 0, 0) })
     }
+    private fun collapsed(): Set<String> = getSharedPreferences("apps", 0).getStringSet("collapsed", emptySet()) ?: emptySet()
     /** 🗂 The Apps tab's categories (Nov 27 2026), in order. Every app in MY_APPS belongs to one. */
     private val APP_GROUPS = listOf(
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
