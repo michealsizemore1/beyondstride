@@ -65,15 +65,12 @@ object ChronicleLink {
             // setCheck for a past date moved the hidden Life page to that day: bring it back to today (audit fix N5),
             // so typing in 📓 Full view doesn't save to yesterday.
             val today = java.time.LocalDate.now().toString()
-            if (dates.any { it != today }) CcEngine.web?.evaluateJavascript("(window.ccNative&&ccNative.realDay)?ccNative.realDay():null", null)
+            if (dates.any { it != today }) CcEngine.ui.postDelayed({ CcEngine.web?.evaluateJavascript("(window.ccNative&&ccNative.realDay)?ccNative.realDay():null", null) }, 1500)
             return
         }
-        val w = CcEngine.web ?: return
+        // 🎧 Dec 25 2026: saved into BeyondStride's copy (the master) through LifeWrite.check, page or no page.
         val d = dates[i]
-        val arg = if (d == java.time.LocalDate.now().toString()) "" else "," + JSONObject.quote(d)
-        w.evaluateJavascript("(window.ccNative&&ccNative.setCheck)?ccNative.setCheck('spBibleAudio','green'$arg):null") { r ->
-            if (r == "true") applied.add(d)
-            CcEngine.ui.post { apply(c, dates, i + 1, applied) }
-        }
+        LifeWrite.check(c, CcEngine.web, d, "spBibleAudio", "green"); applied.add(d)
+        CcEngine.ui.post { apply(c, dates, i + 1, applied) }
     }
 }

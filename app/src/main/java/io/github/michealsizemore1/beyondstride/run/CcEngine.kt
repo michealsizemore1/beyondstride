@@ -153,12 +153,8 @@ object CcEngine {
         Thread {
             val date = java.time.LocalDate.now().toString()
             val w = try { DailySummary.build(app, date).optJSONObject("wellness") } catch (e: Exception) { null } ?: return@Thread
-            fun tryPush(n: Int) {
-                val v = web ?: return
-                ui.post { v.evaluateJavascript("(typeof bsFillWellnessNow==='function'&&typeof dk==='function'&&typeof today!=='undefined')?bsFillWellnessNow(${org.json.JSONObject.quote(date)},$w):'wait'") { r ->
-                    if (r?.contains("wait") == true && n > 0) ui.postDelayed({ tryPush(n - 1) }, 1000) } }
-            }
-            tryPush(30)
+            // ❤️ Dec 25 2026: filled by BeyondStride into its own copy (LifeAutoWellness), page or no page.
+            LifeAutoWellness.fill(app, date, w)
         }.start()
     }
 
