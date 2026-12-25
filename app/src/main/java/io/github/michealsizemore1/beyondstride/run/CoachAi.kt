@@ -94,22 +94,36 @@ object CoachAi {
                 sb.append("- ${o.optString("name")}: streak ${o.optInt("streak")}, best ${o.optInt("best")}, ${o.optInt("rate")}% kept; last 30 days ${o.optString("month")} (d done, p partly, s skipped, m missed, n not due)\n") } } } catch (e: Exception) { }
         try { val b = LifeBibleData.info(ctx)
             sb.append("\n## Bible study\nToday: ${b.optString("label")} — ${b.optString("passages")} (${b.optString("status")})" + b.optString("memory").takeIf { it.isNotBlank() }?.let { "; memory verse: $it" }.orEmpty() + "\n")
+            // Saved studies, read the way the Command Center's bibleStudyDayText does (audit Dec 20 2026: the old field names
+            // didn't exist, so only the reading label got through).
             LifeBibleData.dates(ctx).takeLast(10).reversed().forEach { d -> LifeStore.get(ctx, "bstudy_$d")?.let { raw -> try { val o = JSONObject(raw)
-                val t = listOf("label", "notes", "reflection", "prayer", "takeaway", "application").mapNotNull { k -> o.optString(k).takeIf { it.isNotBlank() && it.length < 2000 }?.let { "$k: " + it.replace("\n", " ").take(400) } }
+                val st = o.optJSONObject("study") ?: JSONObject(); val an = o.optJSONObject("answers") ?: JSONObject(); val t = ArrayList<String>()
+                (st.optString("focus_label").ifBlank { o.optString("label") }).takeIf { it.isNotBlank() }?.let { t += "focus: $it" }
+                st.optString("theme").takeIf { it.isNotBlank() }?.let { t += "theme: $it" }
+                st.opt("key_verse")?.let { k -> (if (k is JSONObject) k.optString("ref").ifBlank { k.optString("text") } else k.toString()).takeIf { it.isNotBlank() && it != "null" }?.let { t += "key verse: $it" } }
+                listOf("s" to "scripture noted", "o" to "observation", "a" to "application", "p" to "prayer").forEach { (k, l) ->
+                    val v = an.opt(k)?.let { x -> if (x is JSONArray) (0 until x.length()).map { x.optString(it) }.filter { it.isNotBlank() }.joinToString(" / ") else x.toString() }
+                    v?.takeIf { it.isNotBlank() && it != "null" }?.let { t += "$l: " + it.replace("\n", " ").take(400) } }
                 if (t.isNotEmpty()) sb.append("- $d: " + t.joinToString(" · ") + "\n") } catch (e: Exception) { } } } } catch (e: Exception) { }
         try { val all = LifeCalendarData.mine(ctx) + LifeCalendarData.moneyEvents(ctx); val ev = ArrayList<String>()
             for (i in 0 until 14) { val d = today.plusDays(i.toLong()); val a = LifeCalendarData.events(ctx, d.toString(), all)
                 for (k in 0 until a.length()) a.optJSONObject(k)?.let { e -> ev += "- ${fmt(d)}: " + listOf(e.optString("timeLabel"), e.optString("title"), e.optString("note")).filter { it.isNotBlank() }.joinToString(" · ") } }
             if (ev.isNotEmpty()) sb.append("\n## Calendar, next 14 days\n" + ev.joinToString("\n") + "\n") } catch (e: Exception) { }
-        try { LifeLibraryData.page(ctx, "recent").let { p -> sb.append("\n## Library\n" + p.toString().take(2500) + "\n") } } catch (e: Exception) { }
+        // One short line per book (audit Dec 20 2026: raw JSON cut at 2,500 characters covered only a book or two).
+        try { LifeLibraryData.page(ctx, "recent").let { p -> val b = p.optJSONArray("books") ?: JSONArray()
+            sb.append("\n## Library (${p.optInt("count")} books, ${p.optInt("year")} finished this year)" + p.optString("text").takeIf { it.isNotBlank() }?.let { "; listening now: $it" }.orEmpty() + "\n")
+            for (i in 0 until minOf(b.length(), 60)) { val o = b.getJSONObject(i)
+                sb.append("- ${o.optString("title")}" + o.optString("author").takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty() +
+                    (if (o.optString("date").isNotBlank()) " (finished ${o.optString("date")})" else " (reading / not finished)") +
+                    o.optDouble("rating", 0.0).takeIf { it > 0 }?.let { " ★${it.toInt()}" }.orEmpty() + "\n") } } } catch (e: Exception) { }
         return sb.toString().take(45_000)
     }
     fun lifeSystem(ctx: Context, question: String) = """You are Ask AI inside BeyondStride, answering about the owner's Life tab: his daily focus and notes, daily checks, Daily AI Reviews and Weekly Reviews, habits, Bible study, calendar and books. He is also a distance runner, but here he wants help with his life and faith, not training.
-Answer from the data below and the app matches; quote dates. Be warm, specific and practical. Don't give running or nutrition advice unless he asks. If something isn't in the data, say so instead of guessing.
+Answer from the data below; quote dates. Be warm, specific and practical. Don't give running or nutrition advice unless he asks. If something isn't in the data, say so instead of guessing.
 Keep it readable on a phone: short sections with bold headings, bullets, no tables, no long preambles.
 
 HIS LIFE TAB:
-${lifeContext(ctx)}${appMatches(ctx, question)}"""
+${lifeContext(ctx)}"""
 
     fun id(a: JSONObject) = S.str(a, "id").ifEmpty { S.str(a, "date") + "|" + S.num(a, "distance") }
     fun isRun(a: JSONObject) = Regex("run|jog|tempo|interval|race|long|recovery|easy|fartlek|stride", RegexOption.IGNORE_CASE)
@@ -184,7 +198,8 @@ ${lifeContext(ctx)}${appMatches(ctx, question)}"""
         val sb = StringBuilder("\n## All runs (${all.size}) — date · title · type · miles · time · pace · avg HR · power · cadence · climb ft · calories · temp/humidity · RSS · execution · notes\n")
         val skip = setOf("id", "date", "title", "type", "distance", "duration", "pace", "heartRate", "power", "cadence", "elevGain", "calories", "temp", "temperature", "humidity", "rss", "execScore", "notes", "source",
             "points", "track", "gps", "route", "polyline", "samples", "hrseries", "series", "stream", "streams", "map", "photo", "photos", "routeUrl")
-        all.forEach { a ->
+        val detailFrom = all.size - 150   // audit Dec 20 2026: the prompt grew with every run and wind line
+        all.forEachIndexed { idx, a ->
             fun n(k: String) = S.num(a, k).takeIf { it > 0 }
             val line = listOf(S.str(a, "date").take(10), S.str(a, "title").take(40), S.str(a, "type"), String.format(Locale.US, "%.2f", S.num(a, "distance")), S.str(a, "duration"), S.str(a, "pace"),
                 n("heartRate")?.let { Math.round(it).toString() } ?: "", n("power")?.let { Math.round(it).toString() } ?: "", n("cadence")?.let { Math.round(it).toString() } ?: "",
@@ -196,7 +211,7 @@ ${lifeContext(ctx)}${appMatches(ctx, question)}"""
             val extra = a.keys().asSequence().filter { it !in skip && it.lowercase() !in skip }.mapNotNull { k -> val v = a.opt(k)
                 if (v == null || v is JSONArray || v is JSONObject) null else v.toString().takeIf { it.isNotBlank() && it != "0" && it != "0.0" && it != "false" && it != "null" && it.length <= 60 }?.let { "$k=$it" } }.toList()
             if (extra.isNotEmpty()) sb.append(" · ").append(extra.joinToString(", "))
-            watchMetrics(ctx, a)?.let { sb.append(" · ").append(it) }
+            if (idx >= detailFrom) watchMetrics(ctx, a)?.let { sb.append(" · ").append(it) }   // recorded detail for the newest 150 only
             sb.append("\n")
         }
         return sb.toString()
@@ -323,7 +338,7 @@ Finish with 2–4 clear, practical takeaways. Use only the data given — if som
 Keep it readable on a phone: short sections with bold headings, bullets, no tables, no long preambles.
 
 DATA THE RUNNER CHOSE:
-${context(ctx, question)}${appMatches(ctx, question)}"""
+${context(ctx, question).let { if (it.length > 150_000) it.take(150_000) + "\n[…the rest was cut to fit]" else it }}${appMatches(ctx, question)}"""
 
     /** 🔍 What "Ask AI about everything" used to add (merged into Coach AI Dec 12 2026, audit item 14): the app's own
      *  matches for the question's words — activities, food, notes, workouts, earlier Coach AI answers. */
