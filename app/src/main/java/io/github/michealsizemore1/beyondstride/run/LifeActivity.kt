@@ -1285,7 +1285,10 @@ class LifeActivity : Activity() {
         private val nextBtn = RunUi.text(this@LifeActivity, "›", Color.WHITE, 24f, true)
         private val todayBtn = RunUi.text(this@LifeActivity, "Today", RunUi.ACCENT, 13f, true)
         private var lastJson: JSONObject? = null
-        private fun shift(n: Int) { val o = (off + n).coerceAtMost(0); if (o == off) return; off = o; currentFocus?.clearFocus()
+        private fun shift(n: Int) { val o = (off + n).coerceAtMost(0); if (o == off) return
+            // Save what's being typed for the day it was typed on, THEN change day (audit Dec 20 2026: clearing focus after
+            // the change saved a half-typed BP/weight into the day you moved to).
+            currentFocus?.clearFocus(); off = o
             if (off == 0 && lastJson != null) fill(lastJson!!) else fillDay() }
         /** An earlier day comes from BeyondStride's own copy of the Life data (the Command Center page stays on today). */
         private fun fillDay() {
