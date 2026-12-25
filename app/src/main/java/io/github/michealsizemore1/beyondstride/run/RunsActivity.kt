@@ -42,7 +42,8 @@ open class RunsActivity : Activity() {
         // hands its link to the open one and closes.
         alive?.get()?.takeIf { it !== this && !it.isFinishing && !it.isDestroyed }?.let {
             if (intent?.getStringExtra("open") != null) handleLink(intent)
-            else startActivity(Intent(this, RunsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            else startActivity(Intent(this, RunsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+                .setData(intent?.data))   // a plan link reaches the open Today too (audit Dec 20 2026)
             finish(); @Suppress("DEPRECATION") overridePendingTransition(0, 0); wrongDevice = true; return
         }
         alive = java.lang.ref.WeakReference(this)

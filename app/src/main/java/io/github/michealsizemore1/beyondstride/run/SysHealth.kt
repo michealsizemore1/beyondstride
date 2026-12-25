@@ -238,6 +238,10 @@ class SystemHealthActivity : Activity() {
                 addView(RunUi.text(ctx, c.off ?: ago(c.at), RunUi.MUTED, 12.5f)) })
             if ((st == SysHealth.St.BAD || st == SysHealth.St.LATE) && c.fix.isNotEmpty())
                 row.addView(RunUi.text(this, c.fix, RunUi.MUTED, 12f).apply { setPadding(d(26), d(2), 0, 0) })
+            // 🩺 The watch crash line can be cleared once it's been seen or fixed (audit Dec 20 2026: it stayed red 30 days).
+            if (c.icon == "🩺" && c.name.startsWith("Watch app closed"))
+                row.addView(RunUi.text(this, "✓ Got it — clear this line", RunUi.ACCENT, 13f, true).apply { setPadding(d(26), d(6), 0, 0)
+                    setOnClickListener { getSharedPreferences("watchcrash", 0).edit().clear().apply(); render() } })
             card.addView(row)
         }
         col.addView(card)
