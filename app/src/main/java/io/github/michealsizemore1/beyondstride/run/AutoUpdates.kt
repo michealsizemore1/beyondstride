@@ -18,16 +18,16 @@ import java.time.ZonedDateTime
 
 /**
  * 🕒 Automatic updates (owner's request, Dec 7 2026): everything that runs on its own (BeyondStride's background
- * jobs, your other apps, the website's GitHub data feeds and the Claude scheduled tasks), with when each is supposed
+ * jobs, your other apps and the Claude scheduled tasks), with when each is supposed
  * to happen and when it last actually did. Settings → 🕒 Automatic updates (also linked from System health).
  *
  * Last-run times: BeyondStride's own jobs from SysHealth.mark()/their stores; other apps from their backup copies
- * (AllBackupProvider info); GitHub feeds from the GitHub API (latest run of each workflow); Claude tasks from
+ * (AllBackupProvider info); Claude tasks from
  * status/task-runs.json in BeyondStride's own repo, which each scheduled task updates at the end of its run.
- * Only reads; nothing personal is sent anywhere (two public GET requests).
+ * Only reads; nothing personal is sent anywhere (one public GET request). Dec 25 2026 (owner: nothing relying on the apps repo): the
+ * website data feeds section is gone.
  */
 object AutoUpdates {
-    private const val REPO = "michealsizemore1/ChatGPT-The-Master-App"
     // Dec 25 2026 (owner: "I don't want anything relying on the Command Center"): each scheduled task records its run in
     // BeyondStride's own repo (status/task-runs.json), read straight from GitHub.
     private const val TASKS_URL = "https://raw.githubusercontent.com/michealsizemore1/beyondstride/main/status/task-runs.json"
@@ -108,7 +108,6 @@ object AutoUpdates {
             Job("🍝", "Pre-fueling reminder", Sched("5–9 PM the evening before a hard or long workout (only then)"), sh(ctx, "prefuel")),
             Job("🌱", "Copy of your Life data", Sched("While the Life tab is open: every 10 minutes"), LifeStore.lastOk(ctx)),
             Job("🎧", "Chronicle → Bible Audio check", Sched("Each time the Life tab starts"), sh(ctx, "chronicle")),
-            Job("⬆️", "Update check for your apps", Sched("When you open the Apps tab"), sh(ctx, "appupdates")),
             Job("🌤", "Weather for Today", Sched("About hourly while you use Today"), sp("todayweather").getLong("at", 0L)),
         ).onEach { if (it.last <= 0L) it.sched.since = first }
     }
@@ -127,22 +126,7 @@ object AutoUpdates {
         "❤️ Health Records saves a backup to Downloads/Health Records once a day.",
         "🏃 Track & Field and Cross Country download their newest data each time you open them.")
 
-    /** The website's GitHub data feeds: workflow file → (icon, name, schedule). Cron times are UTC.
-     *  GitHub runs scheduled workflows "best effort" and skips some when it's busy (the XC meets feed, every 3 h, often ran
-     *  only every 9–24 h), so the grace here is how stale the data may get before the dot turns, not one skipped slot
-     *  (Dec 12 2026, owner's screenshot: red/yellow dots for feeds that were working). */
-    private val FEEDS = listOf(
-        Triple("update-tf-news.yml", "🏟️ Track & Field news", Sched("Every 6 hours", listOf(t(0, 41), t(6, 41), t(12, 41), t(18, 41)), zone = UTC, graceMin = 12 * 60)),
-        Triple("update-xc-news.yml", "🌲 Cross Country news", Sched("Every 6 hours", listOf(t(0, 17), t(6, 17), t(12, 17), t(18, 17)), zone = UTC, graceMin = 12 * 60)),
-        Triple("update-xc-meets.yml", "🌲 Cross Country meets (website)", Sched("Every 3 hours", (0..21 step 3).map { t(it, 23) }, zone = UTC, graceMin = 18 * 60)),
-        Triple("update-top25-stories.yml", "🏈 Saturday Top 25 stories", Sched("Sundays", listOf(t(18, 0)), setOf(DayOfWeek.SUNDAY), zone = UTC, graceMin = 120)),
-        Triple("update-msiz-market-data.yml", "📈 MSIZ market data", Sched("Weekdays every 15 min (6 AM–4 PM), every 30 min overnight Sun–Fri, plus daily",
-            listOf(t(1, 15)), zone = UTC, graceMin = 20 * 60)),
-        Triple("msiz-market-hours.yml", "📈 MSIZ market hours loop", Sched("Weekdays, starts 6:20 AM, 7 AM, 9:30 AM, 12:05 PM (refreshes every 15 min until the close)",
-            listOf(t(13, 20), t(14, 0), t(16, 30), t(19, 5)), setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY), zone = UTC, graceMin = 20 * 60)),
-    )
-
-    /** Claude scheduled tasks (cloud): key in data/task-runs.json → (icon, name, schedule). */
+    /** Claude scheduled tasks (cloud): key in status/task-runs.json → (icon, name, schedule). */
     private val TASKS = listOf(
         Triple("audit", "🔎 BeyondStride weekly audit", Sched("Sundays", listOf(t(23, 55)), setOf(DayOfWeek.SUNDAY), graceMin = 180, since = LocalDate.parse("2026-12-07").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("athletics", "🏃 Running & Athletics apps refresh", Sched("Mondays and Thursdays", listOf(t(5, 41)), setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY), graceMin = 180, since = LocalDate.parse("2026-12-07").atStartOfDay(DENVER).toInstant().toEpochMilli())),
@@ -165,40 +149,19 @@ object AutoUpdates {
     private fun cache(ctx: Context) = ctx.getSharedPreferences("autoupdates", 0)
     var lastError = ""
 
-    /** GitHub feeds and Claude tasks with their last runs (cached 10 minutes). Call off the main thread. */
-    fun remote(ctx: Context, force: Boolean = false): Pair<List<Job>, List<Job>> {
+    /** Claude tasks with their last runs (cached 10 minutes). Call off the main thread. */
+    fun remote(ctx: Context, force: Boolean = false): List<Job> {
         val c = cache(ctx); val fresh = System.currentTimeMillis() - c.getLong("at", 0L) < 10 * 60_000L
         if (force || !fresh) {
-            var fails = 0
-            val runs = JSONObject(c.getString("runs", "{}") ?: "{}")
-            FEEDS.forEach { (file, _, _) ->
-                val j = get("https://api.github.com/repos/$REPO/actions/workflows/$file/runs?per_page=5&event=schedule")
-                    ?.let { try { JSONObject(it).optJSONArray("workflow_runs") } catch (e: Exception) { null } }
-                if (j == null) { fails++; return@forEach }
-                // The newest finished run (a run in progress counts once it has finished).
-                val r = (0 until j.length()).map { j.getJSONObject(it) }.firstOrNull { it.optString("status") == "completed" } ?: return@forEach
-                runs.put(file, JSONObject().put("at", r.optString("run_started_at", r.optString("created_at"))).put("ok", r.optString("conclusion") == "success"))
-            }
             val tasks = get(TASKS_URL + "?v=" + System.currentTimeMillis())
-            if (tasks == null) fails++
-            c.edit().putString("runs", runs.toString()).apply {
-                if (tasks != null) putString("tasks", tasks)
-                if (fails < FEEDS.size + 1) putLong("at", System.currentTimeMillis())
-            }.apply()
-            lastError = if (fails == FEEDS.size + 1) "Couldn't reach GitHub. Showing the last times seen." else ""
+            if (tasks != null) c.edit().putString("tasks", tasks).putLong("at", System.currentTimeMillis()).apply()
+            lastError = if (tasks == null) "Couldn't reach GitHub. Showing the last times seen." else ""
         }
-        val runs = try { JSONObject(c.getString("runs", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
         val tasks = try { JSONObject(c.getString("tasks", "{}") ?: "{}").optJSONObject("tasks") ?: JSONObject() } catch (e: Exception) { JSONObject() }
-        val feeds = FEEDS.map { (file, name, s) ->
-            val r = runs.optJSONObject(file)
-            Job(name.substringBefore(' '), name.substringAfter(' '), s, r?.let { iso(it.optString("at")) } ?: 0L, r?.optBoolean("ok", true) ?: true,
-                if (r != null && !r.optBoolean("ok", true)) "Last run failed" else "")
-        }
-        val cl = TASKS.map { (key, name, s) ->
+        return TASKS.map { (key, name, s) ->
             val r = tasks.optJSONObject(key)
             Job(name.substringBefore(' '), name.substringAfter(' '), s, r?.let { iso(it.optString("at")) } ?: 0L, r?.optBoolean("ok", true) ?: true, r?.optString("note").orEmpty())
         }
-        return feeds to cl
     }
     fun remoteCheckedAt(ctx: Context) = cache(ctx).getLong("at", 0L)
 
@@ -231,20 +194,19 @@ object AutoUpdates {
 }
 
 class AutoUpdatesActivity : Activity() {
-    private var feeds: List<AutoUpdates.Job>? = null
     private var tasks: List<AutoUpdates.Job>? = null
     private var apps: List<AutoUpdates.Job>? = null
     private var loading = false
 
     override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); render(); load(false) }
-    override fun onResume() { super.onResume(); if (feeds != null) render() }
+    override fun onResume() { super.onResume(); if (tasks != null) render() }
 
     private fun load(force: Boolean) {
         if (loading) return; loading = true
         Thread {
             val r = try { AutoUpdates.remote(applicationContext, force) } catch (e: Exception) { null }
             val a = AutoUpdates.apps(applicationContext)
-            runOnUiThread { loading = false; if (r != null) { feeds = r.first; tasks = r.second }; apps = a; if (!isFinishing) render() }
+            runOnUiThread { loading = false; if (r != null) tasks = r; apps = a; if (!isFinishing) render() }
         }.start()
     }
 
@@ -282,7 +244,6 @@ class AutoUpdatesActivity : Activity() {
 
         section("📱 BEYONDSTRIDE (THIS PHONE)", AutoUpdates.phone(this), "")
         section("🤖 CLAUDE SCHEDULED TASKS (CLOUD)", tasks, "Couldn't load. Tap Refresh below.")
-        section("🌐 WEBSITE DATA FEEDS (GITHUB)", feeds, "Couldn't load. Tap Refresh below.")
         section("📲 YOUR OTHER APPS", apps, "No other Sizemore apps found.")
         col.addView(RunUi.card(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -291,7 +252,7 @@ class AutoUpdatesActivity : Activity() {
 
         val checked = AutoUpdates.remoteCheckedAt(this)
         col.addView(RunUi.text(this, (if (AutoUpdates.lastError.isNotEmpty()) AutoUpdates.lastError + " " else "") +
-            "Cloud and GitHub times checked " + AutoUpdates.when_(checked).replaceFirstChar { it.lowercase() } + ". GitHub can start its feeds 5–30 minutes late.",
+            "Cloud task times checked " + AutoUpdates.when_(checked).replaceFirstChar { it.lowercase() } + ".",
             RunUi.DIM, 11.5f).apply { setPadding(0, d(12), 0, 0) })
         col.addView(RunUi.button(this, if (loading) "Checking…" else "🔄 Refresh", RunUi.ACCENT) { load(true); render() }.apply {
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = d(10) } })

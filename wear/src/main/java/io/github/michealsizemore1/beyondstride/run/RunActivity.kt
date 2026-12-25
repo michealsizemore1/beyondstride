@@ -728,34 +728,11 @@ class RunActivity : Activity() {
             }
             col.addView(box)
         }
-        // 📚 Bookshelf watch app (Dec 24 2026): installs it without Wear Installer / ADB.
-        run {
-            val U = io.github.michealsizemore1.beyondstride.Updater
+        // 📚 Bookshelf watch app: a shortcut when it's installed (Dec 25 2026: BeyondStride no longer installs it).
+        if (io.github.michealsizemore1.beyondstride.Updater.bookshelfInstalled(this)) {
             val box = card2()
-            val has = U.bookshelfInstalled(this)
-            val up = getSharedPreferences("updater", 0)
-            val st = label(if (has) "Installed · it updates itself" else "Your books, audio only · downloads and installs it", C.MUTED, 10f)
-            box.addView(label(if (has) "📚 Bookshelf ✓" else "📚 Install Bookshelf", Color.WHITE, 12f, true)); box.addView(st)
-            box.setOnClickListener {
-                if (U.bookshelfInstalled(this)) { try { startActivity(packageManager.getLaunchIntentForPackage(U.BOOKSHELF_PKG)) } catch (e: Exception) { }; return@setOnClickListener }
-                if (!U.canInstall(this)) { st.text = "Turn on \"Allow from this source\", then tap again"; try { startActivity(U.permissionIntent(this)) } catch (e: Exception) { }; return@setOnClickListener }
-                st.text = "Downloading…"
-                Thread { val err = U.installBookshelf(applicationContext) { pct -> runOnUiThread { st.text = "Downloading… $pct%" } }
-                    runOnUiThread { st.text = err ?: "Installing… confirm on the screen that opens"
-                        if (err == null) {
-                            val start = System.currentTimeMillis(); up.edit().remove("bkErr").apply()
-                            val h = android.os.Handler(mainLooper)
-                            val poll = object : Runnable { override fun run() {
-                                val e = up.getString("bkErr", null)
-                                when {
-                                    up.getLong("bkAt", 0L) > start || U.bookshelfInstalled(this@RunActivity) -> st.text = "Installed ✓ — find Bookshelf in the watch's apps"
-                                    e != null -> st.text = "Didn't install: $e"
-                                    System.currentTimeMillis() - start > 90_000 -> st.text = "No answer from the installer — tap to try again"
-                                    else -> h.postDelayed(this, 1000)
-                                } } }
-                            h.postDelayed(poll, 1000)
-                        } } }.start()
-            }
+            box.addView(label("📚 Bookshelf", Color.WHITE, 12f, true)); box.addView(label("Open your books · it updates itself", C.MUTED, 10f))
+            box.setOnClickListener { try { startActivity(packageManager.getLaunchIntentForPackage(io.github.michealsizemore1.beyondstride.Updater.BOOKSHELF_PKG)) } catch (e: Exception) { } }
             col.addView(box)
         }
         // ⌚ BeyondStride watch face (a separate small app).

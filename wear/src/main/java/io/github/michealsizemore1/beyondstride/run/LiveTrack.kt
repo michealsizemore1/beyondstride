@@ -36,7 +36,7 @@ object LiveTrack {
     private fun id(ctx: Context) = p(ctx).getString("liveId", "") ?: ""
     private fun stopMin(ctx: Context) = p(ctx).getInt("liveStopMin", 10)
     private fun name(ctx: Context) = p(ctx).getString("liveName", "")?.takeIf { it.isNotBlank() } ?: "Micheal"
-    fun link(ctx: Context) = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/livetrack.html#db=" +
+    fun link(ctx: Context) = "https://michealsizemore1.github.io/beyondstride/livetrack.html#db=" +
         android.net.Uri.encode(db(ctx).removePrefix("https://")) + "&id=" + id(ctx)
     private fun contacts(ctx: Context) = (p(ctx).getString("liveContacts", "") ?: "").split(",", ";", "\n").map { it.trim() }
         .filter { it.count(Char::isDigit) >= 7 }
