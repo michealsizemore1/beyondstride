@@ -583,6 +583,11 @@
     setWeekly:function(id,value){if(!WREV.some(function(r){return r[0]===id;}))return false;var el=document.getElementById(id);if(!el)return false;
       el.value=String(value||'');try{if(typeof autoGrowReviewField==='function')autoGrowReviewField(el);}catch(e){}try{saveReview();}catch(e){}return true;},
     saveWeekly:function(){try{saveReview();}catch(e){return false;}return true;},
+    /** ✍️ Step 2e (Dec 24 2026): set one Weekly Review box for an explicit week (Sunday ws), whichever week the page shows. */
+    setWeeklyOn:function(ws,id,value){ws=String(ws||'');var ids=['revAnalysis'].concat(WREV.map(function(r){return r[0];}));if(!/^\d{4}-\d{2}-\d{2}$/.test(ws)||ids.indexOf(id)<0)return false;
+      try{if(dk(wkStart(revOff2))===ws){var el=document.getElementById(id);if(el){el.value=String(value||'');try{if(typeof autoGrowReviewField==='function')autoGrowReviewField(el);}catch(e){}saveReview();return true;}}
+        var k='review_'+ws,v={};try{v=JSON.parse(localStorage.getItem(k)||'{}')||{};}catch(e){}ids.forEach(function(i){if(!(i in v))v[i]='';});v[id]=String(value||'');
+        localStorage.setItem(k,JSON.stringify(v));try{if(window.BSNative&&BSNative.changed)BSNative.changed();}catch(e){}return true;}catch(e){return false;}},
     weeklyFill:function(){var b=document.getElementById('aiFillReviewBtn');if(!b||b.disabled)return false;if(!(typeof journalAIKey==='function'&&journalAIKey()))return 'nokey';aiFillEntireReview(b);return true;},
     /** Change a Wellness value (BP, weight, sleep, steps…) — the Command Center's auto-checks react as if typed there. */
     setField:function(id,value){

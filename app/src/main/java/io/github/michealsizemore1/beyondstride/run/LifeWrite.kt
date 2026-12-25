@@ -166,6 +166,33 @@ object LifeWrite {
         return e != null && listOf("date", "time", "title", "note").all { e.optString(it) == n.optString(it) } && e.optInt("reminderMinutes", -1) == n.optInt("reminderMinutes", -1)
     }
 
+    // ── Step 2e (Dec 24 2026, owner's System health screenshot: Reviews 🌱 257 checks in a row): Reviews ──
+    // Typing in the Daily AI Review (any day, ‹ ›) or the Weekly Review writes that field into BeyondStride's copy of
+    // dayreview_<date> / review_<Sunday> first (the other fields kept, missing ones added empty like the Command Center
+    // does), then the Command Center gets ccNative.setReviewDay / setWeeklyOn with the explicit date (both set, never
+    // toggle, so a resend is safe). Waiting field "r:<id>" / "w:<id>" keyed by the storage key; [overlay] keeps it on top
+    // of an older page copy. ✨ AI Fill and Save Review (after an AI Fill) still go through the Command Center.
+    private val REV_IDS = listOf("dayRevWins", "dayRevImprove", "dayRevFocus", "dayRevLessons")
+    private val WREV_IDS = listOf("revAnalysis", "revWins", "revImprove", "revFocus", "revLessons")
+    private val REVKEY = Regex("^(dayreview|review)_\\d{4}-\\d{2}-\\d{2}$")
+    fun isReviewKey(k: String) = REVKEY.matches(k)
+    /** A Daily AI Review box for [date]. [legacy] = the old call (used when saving by BeyondStride is off). */
+    fun review(ctx: Context, web: WebView?, date: String, id: String, value: String) =
+        jsonField(ctx, web, "dayreview_$date", "r:$id", id, value, REV_IDS, "ccNative.setReviewDay(${q(date)},${q(id)},${q(value)})", "ccNative.setReviewDay(${q(date)},${q(id)},${q(value)})")
+    /** A Weekly Review box for the week starting Sunday [ws]. */
+    fun weekly(ctx: Context, web: WebView?, ws: String, id: String, value: String) =
+        jsonField(ctx, web, "review_$ws", "w:$id", id, value, WREV_IDS, "ccNative.setWeeklyOn(${q(ws)},${q(id)},${q(value)})", "ccNative.setWeekly(${q(id)},${q(value)})")
+    private fun jsonField(ctx: Context, web: WebView?, key: String, field: String, id: String, value: String, ids: List<String>, call: String, legacy: String) {
+        val app = ctx.applicationContext
+        if (!on(app) || LifeStore.keys(app).isEmpty()) { web?.let { w -> ui.post { w.evaluateJavascript("window.ccNative&&$legacy", null) } }; return }
+        load(app)
+        val w = W(key, field, value, call, System.currentTimeMillis()); waiting[keyOf(key, field)] = w; persist(app)
+        LifeStore.edit(app, key) { cur -> val o = try { JSONObject(cur ?: "{}") } catch (e: Exception) { JSONObject() }
+            ids.forEach { if (!o.has(it)) o.put(it, "") }; o.put(id, value); o.toString() }
+        bump(app, "saves")
+        send(app, web, w)
+    }
+
     /** Page copy of habits2_state vs a waiting habit change: true when the page already holds it. */
     private fun habitSame(o: JSONObject, w: W): Boolean {
         val id = w.field.removePrefix("h:"); val e = o.optJSONObject("logs")?.optJSONObject(w.date)?.optJSONObject(id)
@@ -229,6 +256,15 @@ object LifeWrite {
             if (done) persist(ctx)
             return if (changed) arr.toString() else v
         }
+        if (isReviewKey(k)) {
+            val mine = waiting.values.filter { it.date == k }; if (mine.isEmpty()) return v
+            val o = try { JSONObject(v) } catch (e: Exception) { return v }
+            var changed = false; var done = false
+            mine.forEach { w -> val id = w.field.substringAfter(':')
+                if (o.optString(id) == w.value) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") } else { o.put(id, w.value); changed = true } }
+            if (done) persist(ctx)
+            return if (changed) o.toString() else v
+        }
         if (!k.startsWith("planner_")) return v
         val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") && !it.field.startsWith("e:") }; if (mine.isEmpty()) return v
         val o = try { JSONObject(v) } catch (e: Exception) { return v }
@@ -253,7 +289,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily, Wellness, Meditation, Habits & Calendar saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Daily, Wellness, Meditation, Habits, Calendar & Reviews saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

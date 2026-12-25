@@ -567,7 +567,7 @@ class LifeActivity : Activity() {
         private val fill = RunUi.button(this@LifeActivity, "✨ AI Fill Day Review", 0xFF7C3AED.toInt(), Color.WHITE) { aiFill() }
         private val save = RunUi.button(this@LifeActivity, "Save Review", RunUi.ACCENT) {
             if (off == 0L) { js("ccNative.saveReview()"); ui.postDelayed(reload, 400) }
-            else { edits.forEach { (id, et) -> js("ccNative.setReviewDay(${JSONObject.quote(date().toString())},${JSONObject.quote(id)},${JSONObject.quote(et.text.toString())})") }
+            else { edits.forEach { (id, et) -> LifeWrite.review(this@LifeActivity, web, date().toString(), id, et.text.toString()) }   /* ✍️ step 2e */
                 android.widget.Toast.makeText(this@LifeActivity, "Saved", android.widget.Toast.LENGTH_SHORT).show() } }
         private val edits = LinkedHashMap<String, EditText>()
         private var busy = false
@@ -595,8 +595,7 @@ class LifeActivity : Activity() {
                     setTextColor(Color.WHITE); setHintTextColor(RunUi.DIM); textSize = 14f; minLines = 2; gravity = android.view.Gravity.TOP
                     hint = when (id) { "dayRevWins" -> "What went well today?"; "dayRevImprove" -> "Areas to work on…"; "dayRevFocus" -> "Top priorities…"; else -> "Key takeaways…" }
                     background = RunUi.rounded(0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(10), d(8), d(10), d(8))
-                    val commit = Runnable { js(if (off == 0L) "ccNative.setReview(${JSONObject.quote(id)},${JSONObject.quote(text.toString())})"
-                        else "ccNative.setReviewDay(${JSONObject.quote(date().toString())},${JSONObject.quote(id)},${JSONObject.quote(text.toString())})") }
+                    val commit = Runnable { LifeWrite.review(this@LifeActivity, web, date().toString(), id, text.toString()) }   /* ✍️ step 2e: saved by BeyondStride first */
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                         override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -613,7 +612,7 @@ class LifeActivity : Activity() {
                     .setMessage("Empties Wins, Improve, Focus and Lessons for ${date().format(java.time.format.DateTimeFormatter.ofPattern("EEE, MMM d", java.util.Locale.US))}.")
                     .setPositiveButton("Clear") { _, _ ->
                         edits.forEach { (id, et) -> et.clearFocus(); et.setText("")
-                            js(if (off == 0L) "ccNative.setReview(${JSONObject.quote(id)},'')" else "ccNative.setReviewDay(${JSONObject.quote(date().toString())},${JSONObject.quote(id)},'')") }
+                            LifeWrite.review(this@LifeActivity, web, date().toString(), id, "") }
                         if (off == 0L) js("ccNative.saveReview()")
                         android.widget.Toast.makeText(this@LifeActivity, "Review cleared", android.widget.Toast.LENGTH_SHORT).show()
                     }.setNegativeButton("Cancel", null).show()
@@ -1080,9 +1079,10 @@ class LifeActivity : Activity() {
         private val fillBtn = RunUi.button(this@LifeActivity, "✨ AI Fill Review", 0xFF7C3AED.toInt(), Color.WHITE) { aiFill() }
         private val edits = LinkedHashMap<String, EditText>()
         private var busy = false
+        private var shownOff = 0   // the week the boxes show (0 = this week), from the Command Center's weekly()
         private fun d(v: Int) = RunUi.dp(this@LifeActivity, v)
         private fun arrow(t: String, n: Int) = RunUi.text(this@LifeActivity, t, RunUi.ACCENT, 22f, true).apply { setPadding(d(14), 0, d(14), 0)
-            setOnClickListener { web.evaluateJavascript("window.ccNative&&ccNative.weeklyShift($n)") { reload.run() } } }
+            setOnClickListener { edits.values.forEach { it.clearFocus() }; web.evaluateJavascript("window.ccNative&&ccNative.weeklyShift($n)") { reload.run() } } }
         init {
             view.addView(RunUi.text(this@LifeActivity, "📅 Weekly Review", Color.WHITE, 16f, true))
             view.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding(0, d(4), 0, 0)
@@ -1094,7 +1094,7 @@ class LifeActivity : Activity() {
                 val et = EditText(this@LifeActivity).apply {
                     setTextColor(Color.WHITE); setHintTextColor(RunUi.DIM); textSize = 14f; minLines = 2; gravity = android.view.Gravity.TOP; hint = "…"
                     background = RunUi.rounded(0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(10), d(8), d(10), d(8))
-                    val commit = Runnable { js("ccNative.setWeekly(${JSONObject.quote(id)},${JSONObject.quote(text.toString())})") }
+                    val commit = Runnable { LifeWrite.weekly(this@LifeActivity, web, LifeReviewData.weekStart(shownOff).toString(), id, text.toString()) }   /* ✍️ step 2e */
                     addTextChangedListener(object : TextWatcher {
                         override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                         override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -1116,7 +1116,7 @@ class LifeActivity : Activity() {
         fun fill(j: JSONObject) {
             val w = j.optJSONObject("weekly") ?: run { view.visibility = View.GONE; return }
             view.visibility = View.VISIBLE
-            label.text = w.optString("label"); stats.text = w.optString("stats")
+            label.text = w.optString("label"); stats.text = w.optString("stats"); shownOff = w.optInt("off", 0)
             busy = w.optBoolean("busy"); fillBtn.isEnabled = !busy; fillBtn.alpha = if (busy) 0.5f else 1f
             val arr = w.optJSONArray("fields") ?: return; var unsaved = false
             for (i in 0 until arr.length()) { val o = arr.getJSONObject(i); val et = edits[o.optString("id")] ?: continue
