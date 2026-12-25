@@ -133,12 +133,13 @@ object AutoUpdates {
      *  (Dec 12 2026, owner's screenshot: red/yellow dots for feeds that were working). */
     private val FEEDS = listOf(
         Triple("update-tf-news.yml", "🏟️ Track & Field news", Sched("Every 6 hours", listOf(t(0, 41), t(6, 41), t(12, 41), t(18, 41)), zone = UTC, graceMin = 12 * 60)),
-        Triple("chronicle-voice-2.yml", "🎙️ Chronicle expressive voice (until the year is recorded)", Sched("Every 6 hours", listOf(t(0, 17), t(6, 17), t(12, 17), t(18, 17)), zone = UTC, graceMin = 12 * 60)),
         Triple("update-xc-news.yml", "🌲 Cross Country news", Sched("Every 6 hours", listOf(t(0, 17), t(6, 17), t(12, 17), t(18, 17)), zone = UTC, graceMin = 12 * 60)),
         Triple("update-xc-meets.yml", "🌲 Cross Country meets (website)", Sched("Every 3 hours", (0..21 step 3).map { t(it, 23) }, zone = UTC, graceMin = 18 * 60)),
         Triple("update-top25-stories.yml", "🏈 Saturday Top 25 stories", Sched("Sundays", listOf(t(18, 0)), setOf(DayOfWeek.SUNDAY), zone = UTC, graceMin = 120)),
         Triple("update-msiz-market-data.yml", "📈 MSIZ market data", Sched("Weekdays every 15 min (6 AM–4 PM), every 30 min overnight Sun–Fri, plus daily",
             listOf(t(1, 15)), zone = UTC, graceMin = 20 * 60)),
+        Triple("msiz-market-hours.yml", "📈 MSIZ market hours loop", Sched("Weekdays, starts 6:20 AM, 7 AM, 9:30 AM, 12:05 PM (refreshes every 15 min until the close)",
+            listOf(t(13, 20), t(14, 0), t(16, 30), t(19, 5)), setOf(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY), zone = UTC, graceMin = 20 * 60)),
     )
 
     /** Claude scheduled tasks (cloud): key in data/task-runs.json → (icon, name, schedule). */
@@ -151,7 +152,6 @@ object AutoUpdates {
         Triple("cf", "🕵️ The Calloway Files weekly episode (Premiere)", Sched("Saturdays", listOf(t(6, 19)), setOf(DayOfWeek.SATURDAY), graceMin = 360, since = LocalDate.parse("2026-12-27").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("ccc", "☕ Cold Case Coffee weekly episode", Sched("Wednesdays", listOf(t(5, 33)), setOf(DayOfWeek.WEDNESDAY), graceMin = 300, since = LocalDate.parse("2026-12-26").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("tom", "🏃 Thirty-One Miles weekly episode", Sched("Sundays", listOf(t(5, 47)), setOf(DayOfWeek.SUNDAY), graceMin = 300, since = LocalDate.parse("2026-12-26").atStartOfDay(DENVER).toInstant().toEpochMilli())),
-        Triple("cleanup", "🧹 BeyondStride cleanup check-in (one time)", Sched("Once", once = LocalDate.of(2026, 12, 27).atTime(10, 0).atZone(DENVER), graceMin = 240)),
     )
 
     private fun get(url: String): String? = try {

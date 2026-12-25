@@ -33,8 +33,10 @@ object LifeReviewUpgrade {
         p(app).edit().putString("triesDay", today).putInt("tries", tries + 1).putLong("triedAt", System.currentTimeMillis()).apply()
         val day = LocalDate.now().minusDays(1).toString()
         val main = try { CcEngine.get(act) } catch (e: Exception) { return }
-        main.evaluateJavascript("window.ccNative&&ccNative.reviewNeeds?ccNative.reviewNeeds('$day'):'no'") { r ->
+        main.evaluateJavascript("window.ccNative&&ccNative.reviewNeeds?ccNative.reviewNeeds('$day'):'nopage'") { r ->
             if (r?.contains("yes") == true) fill(app, day) { }
+            // Yesterday's review is already full: the job has done its part today (audit Dec 20 2026: it showed "missed").
+            else if (r?.trim('"') == "no") SysHealth.mark(app, "fullreview")
         }
     }
 
