@@ -122,6 +122,9 @@ object SysHealth {
                 val top = (w.getString("trace", "") ?: "").lines().firstOrNull { it.contains("beyondstride") && it.trim().startsWith("at ") }?.trim()?.removePrefix("at ").orEmpty()
                 list += Check("🩺", "Watch app closed by an error $whenTxt$during", 0L, 24.0, false,
                     fix = (w.getString("what", "") ?: "") + (if (top.isNotEmpty()) " · $top" else "") + " — send a screenshot of this line.", failing = true) } }
+        // 💾 The Life backup file (Dec 25 2026): who made it last, and why the page had to if BeyondStride's copy couldn't.
+        if (LifeTab.on(ctx)) list += Check("💾", "Life backup file · " + CcEngine.lifeInfo(ctx).ifBlank { "not made yet" }, CcEngine.lifeAt(ctx), 48.0, false,
+            fix = if (LifeBackupNative.ready(ctx)) "Open Life or Today once; the nightly backup also makes it." else "BeyondStride's copy can't make it yet (" + LifeBackupNative.why(ctx) + "), so the Command Center page does. Open Life once.")
         // 🌱 A Life restore from a backup that hasn't gone back in (shown only then; audit fix #8).
         CcEngine.lifeRestoreErr(ctx).takeIf { it.isNotBlank() }?.let { err -> list += Check("🌱", "Life restore from backup", 0L, 24.0, false, fix = err, failing = true) }
 

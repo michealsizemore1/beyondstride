@@ -467,12 +467,17 @@
       // Same secret rule as lifeBackup and the copy (audit fix N14): no AI key, tokens, passwords or a value holding an Anthropic key.
       function safe(k){var l=String(k||'').toLowerCase();if(!l)return false;if(l==='ai_key'||l.indexOf('sb-')===0||l.indexOf('journal_cloud_')===0||l.indexOf('journal_google_')===0)return false;
         return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
+      // 💾 Dec 25 2026: a backup made by BeyondStride from its copy keeps pictures as data links {__blob:type,data}; put them back as Blobs.
+      function isB(x){return !!x&&typeof x==='object'&&!Array.isArray(x)&&typeof x.__blob==='string'&&typeof x.data==='string'&&x.data.indexOf('data:')===0;}
+      function d2b(x){try{var s=x.data,i=s.indexOf(','),meta=s.slice(5,i),raw=meta.indexOf(';base64')>=0?atob(s.slice(i+1)):decodeURIComponent(s.slice(i+1)),a=new Uint8Array(raw.length);
+        for(var j=0;j<raw.length;j++)a[j]=raw.charCodeAt(j);return new Blob([a],{type:x.__blob||meta.split(';')[0]||''});}catch(e){return x;}}
+      function unb(v){if(isB(v))return d2b(v);if(v&&typeof v==='object'&&!Array.isArray(v)){var r={};Object.keys(v).forEach(function(k){r[k]=isB(v[k])?d2b(v[k]):v[k];});return r;}return v;}
       var n=0;Object.keys(o.localStorage||{}).forEach(function(k){var v=o.localStorage[k];if(!safe(k)||(v&&String(v).indexOf('sk-ant-')>=0))return;try{localStorage.setItem(k,v);n++;}catch(e){}});
       var jobs=[];Object.keys(o.indexedDB||{}).forEach(function(name){var stores=o.indexedDB[name];
         var opener=window.ccIdbOpen&&['BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'].indexOf(name)>=0?ccIdbOpen(name):new Promise(function(res,rej){var r=indexedDB.open(name);
           r.onupgradeneeded=function(){Object.keys(stores).forEach(function(st){if(!r.result.objectStoreNames.contains(st))r.result.createObjectStore(st);});};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});
         jobs.push(opener.then(function(db){return Promise.all(Object.keys(stores).map(function(st){return new Promise(function(res){if(!db.objectStoreNames.contains(st)){res();return;}
-          var tx=db.transaction(st,'readwrite'),os=tx.objectStore(st);(stores[st]||[]).forEach(function(kv){try{if(os.keyPath)os.put(kv[1]);else os.put(kv[1],kv[0]);}catch(e){}});
+          var tx=db.transaction(st,'readwrite'),os=tx.objectStore(st);(stores[st]||[]).forEach(function(kv){try{var v=unb(kv[1]);if(os.keyPath)os.put(v);else os.put(v,kv[0]);}catch(e){}});
           tx.oncomplete=res;tx.onerror=res;tx.onabort=res;});}));}).catch(function(){}));});
       Promise.all(jobs).then(function(){setTimeout(function(){location.reload();},300);});
       return 'ok:'+n;},

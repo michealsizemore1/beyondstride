@@ -182,6 +182,30 @@ object CcEngine {
         if (lp(act).getBoolean("pending", false)) { done("error: a restore is waiting to be put back first (open Life once)"); return }
         if (lifeBusy && now - lifeStarted < 90_000L) { val prev = lifeCb; lifeCb = { m -> prev?.invoke(m); done(m) }; return }   // one already running: tell both when it ends
         lifeBusy = true; lifeStarted = now; lifeCb = done; synchronized(lifeBuf) { lifeBuf.setLength(0) }
+        // 💾 Dec 25 2026: made by BeyondStride from its own copy when that copy matches the page (LifeBackupNative);
+        // otherwise (or if that fails) the Command Center page makes it, as before.
+        if (LifeBackupNative.ready(act)) { val app = act.applicationContext
+            Thread { val info = try { exportLifeNative(app) } catch (e: Exception) { null }
+                ui.post { if (info != null) { lifeBusy = false; val cb = lifeCb; lifeCb = null; cb?.invoke(info) } else exportLifeFromPage(act) } }.start()
+            return }
+        exportLifeFromPage(act)
+    }
+    /** Writes life_backup.json from BeyondStride's copy (not while a restore waits). Returns the summary, or null. Off the main thread. */
+    private fun exportLifeNative(app: android.content.Context): String? {
+        if (lp(app).getBoolean("pending", false)) return null
+        val info = LifeBackupNative.write(app, lifeFile(app)) ?: return null
+        val msg = "$info · made by BeyondStride"
+        lp(app).edit().putLong("at", System.currentTimeMillis()).putString("info", msg)
+            .putString("try", java.text.SimpleDateFormat("h:mm a", java.util.Locale.US).format(java.util.Date()) + ": " + msg).apply()
+        return msg
+    }
+    /** For the nightly backup (no screen needed): a fresh Life file from the copy if it's ready and the file is over 20 min old. */
+    fun refreshLifeQuietly(ctx: android.content.Context) {
+        val app = ctx.applicationContext
+        if (!LifeBackupNative.ready(app) || System.currentTimeMillis() - lifeAt(app) < 20 * 60_000L || lifeBusy) return
+        try { exportLifeNative(app) } catch (e: Exception) { }
+    }
+    private fun exportLifeFromPage(act: Activity) {
         val w = get(act)
         // The page may still be starting (e.g. straight from Settings): wait for it, up to 40 seconds.
         fun attempt(n: Int) {
@@ -202,7 +226,7 @@ object CcEngine {
                 // A backup was restored while this copy was being made: keep the restored file for the restore (audit fix #8).
                 if (lp(ctx).getBoolean("pending", false)) throw IllegalStateException("restore pending")
                 val tmp = java.io.File(ctx.filesDir, "life_backup.json.tmp"); tmp.writeText(txt)
-                if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", msg).apply() }
+                if (tmp.length() > 50) { tmp.renameTo(lifeFile(ctx)); lp(ctx).edit().putLong("at", System.currentTimeMillis()).putString("info", "$msg · made by the Command Center page").apply() }
             } catch (e: Exception) { }
             lifeBusy = false
             ui.post { cb?.invoke(msg) }

@@ -89,6 +89,16 @@ object LifeStore {
     /** Records of one IndexedDB store: key (as JSON) → the record's JSON [key, value]. */
     fun idbKeys(ctx: Context, db: String, store: String): List<String> = "$IDB$db|$store|".let { pre -> idx(ctx).keys.filter { it.startsWith(pre) }.map { it.removePrefix(pre) } }
     fun count(ctx: Context) = idx(ctx).keys.count { !it.startsWith(IDB) }
+    /** Every IndexedDB record's item name (for the Life backup made from the copy). */
+    fun idbAll(ctx: Context): List<String> = idx(ctx).keys.filter { it.startsWith(IDB) }
+    /** When the picture/file stores were last compared with the page. */
+    fun idbOkAt(ctx: Context) = p(ctx).getLong("idbOk", 0L)
+    fun idbInStep(ctx: Context) = p(ctx).getBoolean("idbInStep", false)
+    /** The last localStorage check found the copy exactly like the page (nothing re-copied or removed) and how many items it had. */
+    fun inStep(ctx: Context) = p(ctx).getBoolean("inStep", false)
+    fun pageItems(ctx: Context) = p(ctx).getInt("pageItems", -1)
+    /** Runs [block] on the copy's own thread (after every save already handed over) and waits up to [ms]. Never call it from that thread. */
+    fun <T> onCopy(ms: Long, block: () -> T): T? = try { ex.submit(java.util.concurrent.Callable { block() }).get(ms, java.util.concurrent.TimeUnit.MILLISECONDS) } catch (e: Exception) { null }
     fun idbCount(ctx: Context) = idx(ctx).keys.count { it.startsWith(IDB) }
     fun bytes(ctx: Context) = dir(ctx).listFiles()?.sumOf { it.length() } ?: 0L
     /** When the last check found both sides matching (or fixed them). */
@@ -116,7 +126,7 @@ object LifeStore {
         val need = JSONArray(); m.keys().forEach { k -> val h = m.getString(k); if (have[k] != h) { need.put(k); idbSig[k] = h } }
         val gone = have.keys.filter { it.startsWith(IDB) && !m.has(it) && droppable(it) }
         gone.forEach { write(ctx, it, null) }; if (gone.isNotEmpty()) saveIdx(ctx)
-        p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putString("idbinfo", "${m.length()} journal/picture/file records" +
+        p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putBoolean("idbInStep", need.length() + gone.size == 0).putString("idbinfo", "${m.length()} journal/picture/file records" +
             (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")).apply()
         val w = webRef?.get() ?: return@execute
         if (need.length() == 0) return@execute
@@ -148,7 +158,8 @@ object LifeStore {
                     val gone = have.keys.filter { !it.startsWith(IDB) && !m.has(it) }
                     gone.forEach { write(app, it, null) }; if (gone.isNotEmpty()) saveIdx(app)
                     val info = "${m.length()} items" + (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")
-                    p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info).apply()
+                    p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info)
+                        .putBoolean("inStep", need.length() + gone.size == 0).putInt("pageItems", m.length()).apply()
                     if (need.length() > 0) CcEngine.ui.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
                     CcEngine.ui.post { done(info) }
                     // Then the picture/file and journal stores (heavier: at most every 30 minutes).

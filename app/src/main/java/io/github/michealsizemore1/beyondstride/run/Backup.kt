@@ -93,7 +93,7 @@ object Backup {
             }
             FILES.forEach { n -> File(ctx.filesDir, n).takeIf { it.exists() }?.let { put(n, it.readBytes()) } }
             // 🌱 Life tab (the Command Center inside the app): its saved data and pictures/files — never the AI key. File backups only.
-            if (dirs) CcEngine.lifeFile(ctx).takeIf { it.exists() }?.let { put("life_backup.json", it.readBytes()) }
+            if (dirs) CcEngine.lifeFile(ctx).takeIf { it.exists() }?.let { f -> z.putNextEntry(ZipEntry("life_backup.json")); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }   // streamed: a big library never sits in memory
             put("prefs.json", prefsJson(ctx).toString().toByteArray())
             // 🗄 Your other apps (see AppsBackup).
             if (apps > 0) appsN = try { AppsBackup.copyInto(ctx, z, health = apps >= 2) } catch (e: Exception) { 0 }
@@ -156,6 +156,7 @@ object Backup {
         val due = force || (last < today.toString() && t.hour * 60 + t.minute >= 23 * 60 + 30) || last < today.minusDays(1).toString()
         if (!due || (last == today.toString() && !force)) return null
         val name = "BeyondStride-daily-$today.zip"
+        try { if (LifeTab.on(ctx)) CcEngine.refreshLifeQuietly(ctx) } catch (e: Exception) { }   // 💾 tonight's Life data, made from BeyondStride's copy
         val info = try {
             val (runs, courses) = writeDaily(ctx, name)
             info(ctx, runs, courses)
