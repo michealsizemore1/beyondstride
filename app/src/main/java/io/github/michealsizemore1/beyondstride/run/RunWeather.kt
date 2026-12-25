@@ -303,15 +303,17 @@ object RunWeather {
         if (pr.getString("extrasDone", "") == "all") return
         var n = if (pr.getString("windDay", "") == today) pr.getInt("windN", 0) else 0
         var left = false
+        // Runs already checked are remembered, so each run file is read in full once, not every hour (audit Dec 20 2026).
+        val done = HashSet(pr.getStringSet("extrasChecked", emptySet()) ?: emptySet())
         for (f in PhoneRuns.list(ctx).sortedByDescending { it.name }) {
+            if (f.name in done) continue
             val run = PhoneRuns.read(f) ?: continue
-            val w = run.optJSONObject("weather") ?: continue
-            if (!needsExtras(run)) continue
+            if (run.optJSONObject("weather") == null || !needsExtras(run)) { done += f.name; continue }
             if (n >= 25) { left = true; break }
             try { addWind(ctx, run.optLong("start")) } catch (e: Exception) { left = true; break }
-            n++
+            done += f.name; n++
         }
-        pr.edit().putString("windDay", today).putInt("windN", n).putString("extrasDone", if (left) "" else "all").apply()
+        pr.edit().putStringSet("extrasChecked", done).putString("windDay", today).putInt("windN", n).putString("extrasDone", if (left) "" else "all").apply()
     }
 
     /** Looks up and saves the weather into the run file. Call off the main thread. True if it worked. */
