@@ -2163,9 +2163,9 @@ function aiFillEntireDayReview(btn){
       try{if(typeof window.autoTickReviewWritten==='function')window.autoTickReviewWritten();}catch(eT){}
       if(btn.__auto){saveDayReview(true);try{localStorage.setItem('autoRevText_'+dk(today),dayRevJoined());}catch(eS){}btn.__fallback=null;v26Toast('🌙 Day Review filled and saved automatically');}
       else v26Toast('Day Review filled — edit it, then tap Save Review to keep it');
-    }catch(e){if(btn.__auto&&btn.__fallback){var fb=btn.__fallback;btn.__fallback=null;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;fb();return;}if(btn.__auto)v26Toast('Automatic Day Review: the AI answer could not be read — tap AI Fill Day Review to try again');else alert('The AI response could not be placed into the Review fields. Please try again.');}
+    }catch(e){if(btn.__auto&&btn.__fallback){var fb=btn.__fallback;btn.__fallback=null;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;fb('the AI answer could not be read');return;}if(btn.__auto)v26Toast('Automatic Day Review: the AI answer could not be read — tap AI Fill Day Review to try again');else alert('The AI response could not be placed into the Review fields. Please try again.');}
     btn.__auto=false;btn.disabled=false;btn.innerHTML=original;
-  },function(err){if(btn.__auto&&btn.__fallback){var fb=btn.__fallback;btn.__fallback=null;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;fb();return;}var a=btn.__auto;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;if(a)v26Toast('Automatic Day Review: AI error — '+err);else alert('AI error: '+err);});
+  },function(err){if(btn.__auto&&btn.__fallback){var fb=btn.__fallback;btn.__fallback=null;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;fb(err);return;}var a=btn.__auto;btn.__auto=false;btn.disabled=false;btn.innerHTML=original;if(a)v26Toast('Automatic Day Review: AI error — '+err);else alert('AI error: '+err);});
 }
 // 🌙 Automatic Day Review at 11:50 PM (catches almost the whole day — on an early night, tap AI Fill Day Review
 // yourself): fill and save today's review when it's empty.

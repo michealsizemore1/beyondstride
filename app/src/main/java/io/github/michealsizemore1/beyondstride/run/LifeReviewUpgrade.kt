@@ -75,9 +75,13 @@ object LifeReviewUpgrade {
             override fun onPageFinished(view: WebView, url: String) {
                 if (started) return; started = true
                 // Give the page a few seconds to set itself up, then write the review and wait (up to 3 minutes).
-                ui.postDelayed({
-                    w.evaluateJavascript("window.ccNative&&ccNative.upgradeReview?ccNative.upgradeReview('$day'):'error'") { r0 ->
-                        if (r0?.contains("running") != true) { finish(r0?.trim('"') ?: "error"); return@evaluateJavascript }
+                // The page may still be starting on a slow phone: wait for it (up to ~25 s more) instead of failing at once.
+                var waits = 0
+                lateinit var go: Runnable
+                go = Runnable {
+                    w.evaluateJavascript("(window.ccNative&&ccNative.upgradeReview)?ccNative.upgradeReview('$day'):'nopage'") { r0 ->
+                        if (r0?.contains("nopage") == true && ++waits < 12) { ui.postDelayed(go, 2000); return@evaluateJavascript }
+                        if (r0?.contains("running") != true) { finish(r0?.trim('"')?.replace("nopage", "the Life page didn't start") ?: "error"); return@evaluateJavascript }
                         var n = 0
                         val poll = object : Runnable { override fun run() {
                             w.evaluateJavascript("window.__upg||''") { r ->
@@ -87,7 +91,8 @@ object LifeReviewUpgrade {
                         } }
                         ui.postDelayed(poll, 3000)
                     }
-                }, 5000)
+                }
+                ui.postDelayed(go, 5000)
             }
         }
         w.loadUrl(LifeActivity.CC_PAGE + (NutritionSync.linkPart(app).takeIf { it.isNotEmpty() }?.let { "#app=bs$it" } ?: ""))
