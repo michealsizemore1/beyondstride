@@ -98,6 +98,11 @@ object PhoneRuns {
     /** Deletes the run here and tells the watch to delete its copy too. */
     fun deleteEverywhere(ctx: Context, start: Long) {
         delete(ctx, start)
+        tellWatchDeleted(ctx, start)
+    }
+    /** Deleted here in the last 60 days (audit Dec 20 2026: the watch's resend of runs the phone lacks brought deleted runs back). */
+    fun deletedRecently(ctx: Context, start: Long) = System.currentTimeMillis() - flags(ctx).getLong("del_$start", 0L) < 60L * 86_400_000L
+    fun tellWatchDeleted(ctx: Context, start: Long) {
         val app = ctx.applicationContext
         Thread {
             try {
@@ -110,7 +115,7 @@ object PhoneRuns {
 
     fun delete(ctx: Context, start: Long) {
         file(ctx, start).delete()
-        flags(ctx).edit().remove("cc_$start").apply()
+        flags(ctx).edit().remove("cc_$start").putLong("del_$start", System.currentTimeMillis()).apply()
     }
 
     // Where each run has been sent.
@@ -263,6 +268,10 @@ class RunReceiverService : WearableListenerService() {
                 val text = GZIPInputStream(input).use { it.readBytes().toString(Charsets.UTF_8) }
                 val json = JSONObject(text)
                 val isNew = !PhoneRuns.file(this, json.optLong("start")).exists()
+                // A run deleted here that the watch sent again (it hadn't heard about the delete yet): ignore it and tell the
+                // watch again to delete its copy (audit Dec 20 2026).
+                if (isNew && PhoneRuns.deletedRecently(this, json.optLong("start"))) {
+                    Tasks.await(Wearable.getDataClient(this).deleteDataItems(item.uri)); PhoneRuns.tellWatchDeleted(this, json.optLong("start")); return@forEach }
                 // ✂️ A run trimmed here isn't replaced by the watch's untrimmed copy.
                 val keepTrim = !isNew && !json.has("trimmed") && PhoneRuns.read(this, json.optLong("start"))?.has("trimmed") == true
                 if (keepTrim) { Tasks.await(Wearable.getDataClient(this).deleteDataItems(item.uri)); return@forEach }
