@@ -84,6 +84,10 @@ object LifeStore {
         calls += if (keys.size > 30) "setTimeout(function(){location.reload()},500)" else "try{if(typeof load==='function')load()}catch(e){}"
         CcEngine.ui.post { calls.forEach { c -> try { web.evaluateJavascript(c, null) } catch (e: Exception) { } } }
     }
+    /** After saves already handed to the copy's thread, sends [k]'s value into the open page (if any) so its screens see it now. */
+    fun pushSoon(ctx: Context, web: WebView?, k: String, after: String? = null, done: (() -> Unit)? = null) = ex.execute {
+        try { if (web != null) pushToPage(ctx, web, listOf(k)) } catch (e: Exception) { }
+        CcEngine.ui.post { if (web != null && after != null) try { web.evaluateJavascript("try{$after}catch(e){}") { done?.invoke() } } catch (e: Exception) { done?.invoke() } else done?.invoke() } }
     /** IndexedDB records asked for by [idbManifest] → the hash the page listed for each, used when the record arrives. */
     private val idbSig = java.util.concurrent.ConcurrentHashMap<String, String>()
 

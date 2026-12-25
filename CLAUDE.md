@@ -21,6 +21,7 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## Keys and privacy
 - There are two separate AI keys: the app's Anthropic key and the CC website's own `ai_key`. Keep them separate.
+- Dec 25 2026 (owner: "Yes, that is OK concerning the key"): when the Life-tab AI (Day Review fill, Weekly fill, Bible study, Explain/Worship/Prayer) moves out of the Command Center page, it uses BeyondStride's Anthropic key. The CC page's own `ai_key` is then no longer needed; still never copy either key anywhere.
 - The Anthropic key stays on the phone only. Never put it in backups, the cloud copy, the watch, the CC or Firebase. Life backups exclude `ai_key` and any secrets.
 - The owner's email is private. Never send it to outside services.
 
@@ -229,3 +230,10 @@ Read this before you change anything. These are the owner's standing decisions.
 - Restore: the backup's saved items go into the copy first (`LifeStore.restoreLocal`, counted as BeyondStride's own), then into the page as before. The Life backup is always made from the copy (`LifeBackupNative.ready` = copy not empty).
 - Gone: the System health switches "Life saving by BeyondStride" (`LifeWrite.on` always true) and "Life screens read BeyondStride's copy" (`LifeRead.use` = copy not empty), the ✍️ line, the per-area 🌱 comparison lines and the comparisons themselves (`Life*Data.check` are no longer called; LifeActivity still saves the checks list with `LifeDaily.saveDefs`). One 🌱 "Life data (kept by BeyondStride)" line stays. LifeWrite still tells the page about each change so its screens stay current.
 - Still on the page (rebuild one at a time if the owner asks): the screens listed above. Retire the page only when none is left and the owner agrees; the Life tab itself stays forever.
+
+## 🧭 Retiring the Command Center page, part 1 (Dec 25 2026, owner: "start the process to completely remove the need for Command Center")
+- Plan agreed with the owner: (1) saves only the page made, (4) automatic things in the page's code, (2) screens still drawn by the page, (3) Life AI on BeyondStride's key, (5) final switch (remove the hidden page + assets/cc, Life backup restore into the copy) only after green System health and the owner's OK. The Life tab stays.
+- `LifeStore.pushSoon(ctx, web, key, after?, done?)`: after the copy's pending saves, puts that item into the open page (if any), runs `after` JS there, then `done`.
+- 🧘 `LifeMedit.kt`: the meditation log (medit_sessions) — phone timer (`log`, from LifeMore) and watch sessions (`addWatch`, from `CcEngine.flushMeditation`, which no longer waits for the Life page) — same rules as meditLog/addMeditation, copy first, then 🧘 check green via `LifeWrite.check`. The Meditation card reads `LifeMedit.sessions`.
+- 🔁 `LifeHabitSetup.kt`: add/edit/delete/reorder habits (habitSave/habitDelete/habitMove rules) into habits2_state in the copy, then the page redraws (h2Render). 🎯 `LifeGoals.save`: weekly goals (weekly_goals + act_goal_week_mi).
+- Still page-made: My Schedule (add/remove/restore/rename/time/tap — rebuilt with its screen in part 2), journal entries, files/documents, Saved AI answers, covers + finish-by plan, study steps/xref/listened.

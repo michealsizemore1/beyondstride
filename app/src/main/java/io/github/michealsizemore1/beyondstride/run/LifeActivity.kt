@@ -966,7 +966,7 @@ class LifeActivity : Activity() {
             label.text = j.optString("label"); targets = j.optJSONObject("targets") ?: JSONObject(); body.removeAllViews()
             // One weekly miles goal: Activities → Mileage's goal is the one; the Command Center's "Miles" follows it.
             run { val act = ActivityStore.goal(this@LifeActivity, "week"); val cc = targets.optDouble("Miles", 0.0).let { if (it.isNaN()) 0.0 else it }
-                if (act > 0 && kotlin.math.abs(act - cc) > 0.01) { web.evaluateJavascript("window.ccNative&&ccNative.setGoals(${JSONObject.quote(JSONObject().put("Miles", act).toString())})") { load() }; return }
+                if (act > 0 && kotlin.math.abs(act - cc) > 0.01) { LifeGoals.save(this@LifeActivity, web, JSONObject().put("Miles", act)) { load() }; return }
                 if (act <= 0 && cc > 0) ActivityStore.saveSettings(this@LifeActivity, JSONObject().put("goal_week", cc)) }
             val g = j.optJSONArray("goals")
             if (g == null || g.length() == 0) body.addView(RunUi.text(this@LifeActivity, "Tap ⚙️ Goals to set weekly targets (miles, Bible days, prayer days, run days, audiobook minutes).", RunUi.MUTED, 12f).apply { setPadding(0, d(6), 0, 0) })
@@ -1004,7 +1004,7 @@ class LifeActivity : Activity() {
                 .setPositiveButton("Save") { _, _ ->
                     val o = JSONObject(); edits.forEach { (et, k) -> o.put(k, et.text.toString().toDoubleOrNull() ?: 0.0) }
                     ActivityStore.saveSettings(this@LifeActivity, JSONObject().put("goal_week", o.optDouble("Miles", 0.0)))   // same goal as Activities → Mileage
-                    web.evaluateJavascript("window.ccNative&&ccNative.setGoals(${JSONObject.quote(o.toString())})") { load() }
+                    LifeGoals.save(this@LifeActivity, web, o) { load() }
                 }.setNegativeButton("Cancel", null).show()
         }
     }

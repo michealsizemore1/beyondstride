@@ -291,13 +291,13 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     private fun finishTimer() {
         stopTimer()
         try { val tg = ToneGenerator(AudioManager.STREAM_ALARM, 90); tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 900); ui.postDelayed({ tg.startTone(ToneGenerator.TONE_PROP_BEEP2, 900) }, 1500); ui.postDelayed({ tg.release() }, 3500) } catch (e: Exception) { }
-        js("ccNative.meditLog(${total / 60},${JSONObject.quote(medNotes.text.toString())})") { medNotes.setText(""); loadMeditation() }
+        LifeMedit.log(act, web, total / 60, medNotes.text.toString()) { medNotes.setText(""); loadMeditation() }
         timerText.text = "Done ✓"; timerStatus.text = "COMPLETE"; leftMs = total * 1000L
     }
     fun pause() { if (running) stopTimer() }
     private fun loadMeditation() {
-        js("ccNative.meditSessions()") { r ->
-            val arr = try { JSONArray(str(r)) } catch (e: Exception) { JSONArray() }
+        run {
+            val arr = JSONArray(LifeMedit.sessions(act))   // 🧘 from BeyondStride's copy (Dec 25 2026)
             medLog.removeAllViews()
             if (arr.length() == 0) medLog.addView(RunUi.text(act, "No sessions yet.", RunUi.MUTED, 12f))
             for (i in 0 until minOf(arr.length(), 7)) { val o = arr.getJSONObject(i)

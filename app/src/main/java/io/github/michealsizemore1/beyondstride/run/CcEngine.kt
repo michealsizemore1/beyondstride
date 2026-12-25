@@ -260,6 +260,18 @@ object CcEngine {
         android.os.Handler(android.os.Looper.getMainLooper()).post { flushMeditation(ctx.applicationContext) }
     }
     fun flushMeditation(ctx: android.content.Context) {
+        val p = mq(ctx); val q = p.getString("q", "[]") ?: "[]"
+        if (q == "[]") return
+        // 🧘 Dec 25 2026: saved into BeyondStride's copy (the master) — no need to wait for the Life page.
+        val list = try { org.json.JSONArray(q) } catch (e: Exception) { org.json.JSONArray() }
+        val app = ctx.applicationContext
+        Thread { if (LifeMedit.addWatch(app, list)) synchronized(this) {
+            val ids = (0 until list.length()).map { list.optJSONObject(it)?.optLong("ts") }.toSet()
+            val now = try { org.json.JSONArray(p.getString("q", "[]")) } catch (e: Exception) { org.json.JSONArray() }
+            val left = org.json.JSONArray(); for (i in 0 until now.length()) now.optJSONObject(i)?.takeIf { it.optLong("ts") !in ids }?.let { left.put(it) }
+            p.edit().putString("q", left.toString()).apply() } }.start()
+    }
+    @Suppress("unused") private fun flushMeditationViaPage(ctx: android.content.Context) {
         val w = web ?: return; val p = mq(ctx); val q = p.getString("q", "[]") ?: "[]"
         if (q == "[]") return
         w.evaluateJavascript("(window.ccNative&&ccNative.addMeditation)?ccNative.addMeditation(${org.json.JSONObject.quote(q)}):null") { r ->

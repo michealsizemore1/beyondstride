@@ -131,10 +131,10 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
             fun b(t: String, enabled: Boolean, on: () -> Unit) = RunUi.text(act, t, Color.WHITE, 13f, true).apply { gravity = Gravity.CENTER; alpha = if (enabled) 1f else 0.3f
                 background = RunUi.rounded(0xFF26302C.toInt(), d(8).toFloat()); setPadding(d(10), d(5), d(10), d(5)); if (enabled) setOnClickListener { on() } }
             val lp = { LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = d(6) } }
-            addView(b("▲", idx > 0) { act("ccNative.habitMove($id,-1)") }, lp())
-            addView(b("▼", idx < n - 1) { act("ccNative.habitMove($id,1)") }, lp())
-            addView(b("✎", true) { web.evaluateJavascript("window.ccNative&&ccNative.habitGet($id)") { r -> habitDialog(LifeUi.str(r).takeIf { it.isNotBlank() }?.let { JSONObject(it) }) } }, lp())
-            addView(b("🗑", true) { AlertDialog.Builder(act).setMessage("Delete \"${h.optString("name")}\" and its tracked history?").setPositiveButton("Delete") { _, _ -> act("ccNative.habitDelete($id)") }.setNegativeButton("Keep", null).show() }, lp()) })
+            addView(b("▲", idx > 0) { LifeHabitSetup.move(act, web, h.optString("id"), -1) { load(); changed() } }, lp())
+            addView(b("▼", idx < n - 1) { LifeHabitSetup.move(act, web, h.optString("id"), 1) { load(); changed() } }, lp())
+            addView(b("✎", true) { habitDialog(LifeHabitSetup.get(act, h.optString("id"))) }, lp())
+            addView(b("🗑", true) { AlertDialog.Builder(act).setMessage("Delete \"${h.optString("name")}\" and its tracked history?").setPositiveButton("Delete") { _, _ -> LifeHabitSetup.delete(act, web, h.optString("id")) { load(); changed() } }.setNegativeButton("Keep", null).show() }, lp()) })
         // Controls
         when (h.optString("kind")) {
             "check" -> c.addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL
@@ -274,7 +274,7 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
                 .put("target", target.text.toString().toIntOrNull() ?: 1).put("schedule", sched).put("weeklyTarget", weekly.text.toString().toIntOrNull() ?: 3)
                 .put("days", JSONArray(days.sorted())).put("why", why.text.toString()).put("cue", cue.text.toString()).put("minimum", min.text.toString())
             h?.optString("color")?.takeIf { it.isNotBlank() }?.let { o.put("color", it) }
-            web.evaluateJavascript("window.ccNative&&ccNative.habitSave(${JSONObject.quote(o.toString())})") { r -> val m = LifeUi.str(r)
+            LifeHabitSetup.save(act, web, o) { m ->
                 if (m == "ok") { dlg.dismiss(); load(); changed() } else AlertDialog.Builder(act).setMessage(m.ifBlank { "Couldn't save the habit." }).setPositiveButton("OK", null).show() } } }
         dlg.show()
     }
