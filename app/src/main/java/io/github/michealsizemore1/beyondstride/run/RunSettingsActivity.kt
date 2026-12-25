@@ -446,18 +446,20 @@ class RunSettingsActivity : Activity() {
         row("🎙", "Thirty-One Miles podcast", if (!PodcastWeek.on(ctx)) "Off · tap to send your week to the podcast" else ("On · sends your week Saturday nights" +
             (PodcastWeek.lastAt(ctx).takeIf { it > 0 }?.let { " · last " + java.text.SimpleDateFormat("EEE MMM d", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "") +
             PodcastWeek.lastError(ctx).let { if (it.isEmpty()) "" else " · $it" })) {
-            val opts = arrayOf(if (PodcastWeek.on(ctx)) "Turn off" else "Turn on", "Send this week now", "Copy the podcast code")
+            // Buttons, not setItems: a dialog with a message hides its item list (Dec 24 2026, owner saw no options).
             android.app.AlertDialog.Builder(ctx).setTitle("🎙 Thirty-One Miles")
-                .setMessage("Each Saturday night a training-only summary of your week (runs, plan, sleep, fueling, weight as a change only) goes to its own spot in your database for the weekly podcast. No blood pressure, health records or AI key.")
-                .setItems(opts) { _, i ->
-                    when (i) {
-                        0 -> { PodcastWeek.setOn(ctx, !PodcastWeek.on(ctx)); render() }
-                        1 -> { android.widget.Toast.makeText(ctx, "Sending…", android.widget.Toast.LENGTH_SHORT).show()
-                            Thread { val ok = PodcastWeek.send(applicationContext); runOnUiThread { android.widget.Toast.makeText(ctx, if (ok) "Sent ✓" else PodcastWeek.lastError(ctx), android.widget.Toast.LENGTH_LONG).show(); if (!isFinishing) render() } }.start() }
-                        2 -> { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("podcast code", PodcastWeek.code(ctx)))
-                            android.widget.Toast.makeText(ctx, "Code copied: paste it to Claude", android.widget.Toast.LENGTH_LONG).show() }
-                    }
-                }.show()
+                .setMessage("Each Saturday night a training-only summary of your week (runs, plan, sleep, fueling, weight as a change only) goes to its own spot in your database for the weekly podcast. No blood pressure, health records or AI key." +
+                    (if (PodcastWeek.on(ctx)) "\n\nIt's on." else "\n\nIt's off. Tap Turn on, then Send now, then Copy code."))
+                .setPositiveButton(if (PodcastWeek.on(ctx)) "Turn off" else "Turn on") { _, _ ->
+                    val turnOn = !PodcastWeek.on(ctx); PodcastWeek.setOn(ctx, turnOn); render()
+                    android.widget.Toast.makeText(ctx, if (turnOn) "On ✓ Now tap the row again: Send now, then Copy code" else "Off", android.widget.Toast.LENGTH_LONG).show() }
+                .setNeutralButton("Copy code") { _, _ ->
+                    getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("podcast code", PodcastWeek.code(ctx)))
+                    android.widget.Toast.makeText(ctx, "Code copied ✓", android.widget.Toast.LENGTH_LONG).show() }
+                .setNegativeButton("Send now") { _, _ ->
+                    android.widget.Toast.makeText(ctx, "Sending…", android.widget.Toast.LENGTH_SHORT).show()
+                    Thread { val ok = PodcastWeek.send(applicationContext); runOnUiThread { android.widget.Toast.makeText(ctx, if (ok) "Sent ✓" else PodcastWeek.lastError(ctx).ifEmpty { "Couldn't send" }, android.widget.Toast.LENGTH_LONG).show(); if (!isFinishing) render() } }.start() }
+                .show()
         }
         row("☁", "Stand-alone & cloud copy", CcStatus.line(ctx).first.removePrefix("Stand-alone · ").replaceFirstChar { it.uppercase() }) { page = "standalone"; render() }
         row("🔑", "AI key", if (AiFood.hasKey(ctx)) "Key saved · Ask AI, food search, label photos, plan adjust, reviews" else "Add your Anthropic key") { page = "ai"; render() }
