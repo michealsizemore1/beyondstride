@@ -26,6 +26,16 @@ object PhoneRuns {
     fun save(ctx: Context, json: JSONObject): File =
         File(dir(ctx), "${json.optLong("start")}.json").apply { writeText(json.toString()); parsed.remove(path) }
 
+    // 🔒 One lock per run (audit Dec 20 2026): a slow weather lookup read the run, waited on the network, then saved its old
+    // copy over a trim or 📏 Fix distance made meanwhile. Changes that take time go through [update]; RunTrim holds the lock.
+    private val locks = java.util.concurrent.ConcurrentHashMap<Long, Any>()
+    fun lock(start: Long): Any = locks.getOrPut(start) { Any() }
+    /** Read → change → save one run under its lock. [change] returns true when it changed something worth saving. */
+    fun update(ctx: Context, start: Long, change: (JSONObject) -> Boolean): Boolean = synchronized(lock(start)) {
+        val run = read(ctx, start) ?: return false
+        if (change(run)) { save(ctx, run); true } else false
+    }
+
     fun list(ctx: Context): List<File> =
         dir(ctx).listFiles { f -> f.name.endsWith(".json") }?.sortedByDescending { it.name }.orEmpty()
 

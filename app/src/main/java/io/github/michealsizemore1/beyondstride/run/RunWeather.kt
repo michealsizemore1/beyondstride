@@ -205,15 +205,21 @@ object RunWeather {
         val base = if ((System.currentTimeMillis() - mid) / 86_400_000L > 80) "https://archive-api.open-meteo.com/v1/archive" else "https://api.open-meteo.com/v1/forecast"
         val o = try { get("$base?$ll&hourly=wind_speed_10m,wind_direction_10m,$SKY&wind_speed_unit=mph&timezone=GMT&start_date=${day.format(Date(mid - 86_400_000L))}&end_date=${day.format(Date(mid + 86_400_000L))}") } catch (e: Exception) { null }
         if (o == null && wantSky) throw RuntimeException("rain/snow lookup failed")   // try again later
-        if (wantWind) {
-            val fn = o?.let { hourlyWind(it) }
-            val wr = (if (fn != null) windRun(run, fn, true) else null)
-                ?: w.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && w.has("windDir") }?.let { sp -> windRun(run, { sp to w.optDouble("windDir") }, false) }
-                ?: JSONObject().put("v", 1).put("none", true)   // no route usable: don't try again
-            w.put("windRun", wr)
+        val fn = o?.let { hourlyWind(it) }
+        // Saved onto a fresh read of the run under its lock (audit Dec 20 2026: saving the copy read before the lookup
+        // undid a trim or 📏 Fix distance made while it waited). Only windRun and sky are added.
+        PhoneRuns.update(ctx, start) { cur ->
+            val cw = cur.optJSONObject("weather") ?: return@update false
+            var changed = false
+            if (wantWind && needsWind(cur, cw)) {
+                val wr = (if (fn != null) windRun(cur, fn, true) else null)
+                    ?: cw.optDouble("windMph", Double.NaN).takeIf { !it.isNaN() && cw.has("windDir") }?.let { sp -> windRun(cur, { sp to cw.optDouble("windDir") }, false) }
+                    ?: JSONObject().put("v", 1).put("none", true)   // no route usable: don't try again
+                cw.put("windRun", wr); changed = true
+            }
+            if (wantSky && !cw.has("sky")) { cw.put("sky", o?.let { skyRun(it, start, runEnd(cur, start)) } ?: JSONObject().put("v", 1).put("none", true)); changed = true }
+            changed
         }
-        if (wantSky) w.put("sky", o?.let { skyRun(it, start, runEnd(run, start)) } ?: JSONObject().put("v", 1).put("none", true))
-        PhoneRuns.save(ctx, run)
         return true
     }
 
@@ -313,6 +319,7 @@ object RunWeather {
         val run = PhoneRuns.read(ctx, start) ?: return false
         if (has(run)) return true
         val hadWeather = run.optJSONObject("weather")?.let { it.has("tempF") && it.has("windMph") } == true
+        val hadElev = run.has("elevGain")
         val (lat, lon) = place(ctx, run).let { it[0] to it[1] }
         val mid = start + run.optLong("elapsedSeconds", run.optLong("movingSeconds")) * 500   // middle of the run
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = TimeZone.getTimeZone("GMT") }
@@ -351,10 +358,16 @@ object RunWeather {
                 run.put("elevGain", Math.round(up * 10) / 10.0).put("elevLoss", Math.round(down * 10) / 10.0).put("elevFrom", "map")
             }
         } catch (e: Exception) { }
-        if (hadWeather) { PhoneRuns.save(ctx, run); return true }
-        if (!w.has("tempF") && !w.has("aqi")) { if (run.has("elevGain")) PhoneRuns.save(ctx, run); return false }
-        w.put("lat", lat).put("lon", lon)
-        PhoneRuns.save(ctx, run.put("weather", w))
+        // Saved onto a fresh read under the run's lock, adding only what was looked up (audit Dec 20 2026).
+        val gotElev = !hadElev && run.has("elevGain")
+        val newW = if (!hadWeather && (w.has("tempF") || w.has("aqi"))) w.put("lat", lat).put("lon", lon) else null
+        if (gotElev || newW != null) PhoneRuns.update(ctx, start) { cur ->
+            if (gotElev && !cur.has("elevGain")) listOf("elevGain", "elevLoss", "elevFrom").forEach { k -> if (run.has(k)) cur.put(k, run.get(k)) }
+            if (newW != null) { cur.optJSONObject("weather")?.let { old -> old.keys().forEach { k -> if (!newW.has(k)) newW.put(k, old.get(k)) } }; cur.put("weather", newW) }
+            true
+        }
+        if (hadWeather) return true
+        if (newW == null) return false
         try { addWind(ctx, start) } catch (e: Exception) { }   // 🌨️ rain/snow (separate request)
         return true
     }

@@ -107,23 +107,27 @@ object RunTrim {
 
     /** Saves the trimmed run (keeping the original once) and updates Activities, the watch and today's totals. */
     fun apply(ctx: Context, start: Long, cut: Int): Boolean {
-        val run = PhoneRuns.read(ctx, start) ?: return false
-        val t = trimmed(ctx, run, cut) ?: return false
-        val orig = File(origDir(ctx), "$start.json")
-        if (!orig.exists()) orig.writeText(run.toString())
-        PhoneRuns.save(ctx, t)
+        synchronized(PhoneRuns.lock(start)) {
+            val run = PhoneRuns.read(ctx, start) ?: return false
+            val t = trimmed(ctx, run, cut) ?: return false
+            val orig = File(origDir(ctx), "$start.json")
+            if (!orig.exists()) orig.writeText(run.toString())
+            PhoneRuns.save(ctx, t)
+        }
         afterChange(ctx, start)
         return true
     }
 
     /** Puts the untrimmed run back. */
     fun undo(ctx: Context, start: Long): Boolean {
-        val orig = File(origDir(ctx), "$start.json"); if (!orig.exists()) return false
-        val o = try { JSONObject(orig.readText()) } catch (e: Exception) { return false }
-        // Keep anything added since (weather, Stryd details, a renamed title).
-        PhoneRuns.read(ctx, start)?.let { cur -> listOf("weather", "stryd", "name").forEach { k -> if (cur.has(k)) o.put(k, cur.get(k)) } }
-        o.put("untrimmed", System.currentTimeMillis()); o.remove("trimmed")
-        PhoneRuns.save(ctx, o); orig.delete()
+        synchronized(PhoneRuns.lock(start)) {
+            val orig = File(origDir(ctx), "$start.json"); if (!orig.exists()) return false
+            val o = try { JSONObject(orig.readText()) } catch (e: Exception) { return false }
+            // Keep anything added since (weather, Stryd details, a renamed title).
+            PhoneRuns.read(ctx, start)?.let { cur -> listOf("weather", "stryd", "name").forEach { k -> if (cur.has(k)) o.put(k, cur.get(k)) } }
+            o.put("untrimmed", System.currentTimeMillis()); o.remove("trimmed")
+            PhoneRuns.save(ctx, o); orig.delete()
+        }
         afterChange(ctx, start)
         return true
     }
@@ -155,20 +159,26 @@ object RunTrim {
 
     /** Sets the run's distance (miles) and updates Activities, the watch and today's totals. */
     fun fixDistance(ctx: Context, start: Long, miles: Double): Boolean {
-        val run = PhoneRuns.read(ctx, start) ?: return false
-        val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: run.optDouble("distance", 0.0)
-        val r = withDistance(ctx, run, miles * 1609.344) ?: return false
-        r.put("distFix", JSONObject().put("orig", orig).put("at", System.currentTimeMillis())); r.remove("distUnfix")
-        PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
+        synchronized(PhoneRuns.lock(start)) {
+            val run = PhoneRuns.read(ctx, start) ?: return false
+            val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: run.optDouble("distance", 0.0)
+            val r = withDistance(ctx, run, miles * 1609.344) ?: return false
+            r.put("distFix", JSONObject().put("orig", orig).put("at", System.currentTimeMillis())); r.remove("distUnfix")
+            PhoneRuns.save(ctx, r)
+        }
+        afterChange(ctx, start); return true
     }
 
     /** Back to the distance the watch recorded. */
     fun undoDistance(ctx: Context, start: Long): Boolean {
-        val run = PhoneRuns.read(ctx, start) ?: return false
-        val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: return false
-        val r = withDistance(ctx, run, orig) ?: return false
-        r.remove("distFix"); r.put("distUnfix", System.currentTimeMillis())
-        PhoneRuns.save(ctx, r); afterChange(ctx, start); return true
+        synchronized(PhoneRuns.lock(start)) {
+            val run = PhoneRuns.read(ctx, start) ?: return false
+            val orig = run.optJSONObject("distFix")?.optDouble("orig") ?: return false
+            val r = withDistance(ctx, run, orig) ?: return false
+            r.remove("distFix"); r.put("distUnfix", System.currentTimeMillis())
+            PhoneRuns.save(ctx, r)
+        }
+        afterChange(ctx, start); return true
     }
 
     private fun afterChange(ctx: Context, start: Long) {
