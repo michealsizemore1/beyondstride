@@ -30,7 +30,7 @@ object AutoUpdates {
     private const val REPO = "michealsizemore1/ChatGPT-The-Master-App"
     // Dec 25 2026 (owner: "I don't want anything relying on the Command Center"): each scheduled task records its run in
     // BeyondStride's own repo (status/task-runs.json), read straight from GitHub.
-    private const val TASKS = "https://raw.githubusercontent.com/michealsizemore1/beyondstride/main/status/task-runs.json"
+    private const val TASKS_URL = "https://raw.githubusercontent.com/michealsizemore1/beyondstride/main/status/task-runs.json"
     private val DENVER: ZoneId = ZoneId.of("America/Denver")
     private val UTC: ZoneId = ZoneId.of("UTC")
     private val ALL = DayOfWeek.values().toSet()
@@ -179,7 +179,7 @@ object AutoUpdates {
                 val r = (0 until j.length()).map { j.getJSONObject(it) }.firstOrNull { it.optString("status") == "completed" } ?: return@forEach
                 runs.put(file, JSONObject().put("at", r.optString("run_started_at", r.optString("created_at"))).put("ok", r.optString("conclusion") == "success"))
             }
-            val tasks = get(TASKS + "?v=" + System.currentTimeMillis())
+            val tasks = get(TASKS_URL + "?v=" + System.currentTimeMillis())
             if (tasks == null) fails++
             c.edit().putString("runs", runs.toString()).apply {
                 if (tasks != null) putString("tasks", tasks)
