@@ -102,6 +102,7 @@ object AutoUpdates {
                 Backup.dailyLastAt(ctx), ok = !Backup.dailyInfo(ctx).startsWith("Nightly backup failed"), note = if (!Backup.dailyOn(ctx)) "Off" else "", unknown = !Backup.dailyOn(ctx)),
             Job("🤖", "Daily AI Review (yesterday, full)", Sched("Each morning, when the Life tab or Today's Life card first loads", listOf(t(9, 0)), graceMin = 15 * 60), sh(ctx, "fullreview")),
             Job("🌙", "Nightly job (Weekly Run Notes on Saturday)", Sched("11:50 PM every night", listOf(t(23, 50)), graceMin = 90), sh(ctx, "dayreview")),
+            Job("🎙", "Thirty-One Miles: week's training summary for the podcast", Sched("Saturday from 8 PM (caught up Sunday/Monday)", listOf(t(20, 0)), setOf(DayOfWeek.SATURDAY), graceMin = 48 * 60), PodcastWeek.lastAt(ctx), note = if (!PodcastWeek.on(ctx)) "Off" else PodcastWeek.lastError(ctx), unknown = !PodcastWeek.on(ctx)),
             Job("📝", "Weekly Run Notes", Sched("Saturday 11:50 PM (end of the Sunday–Saturday week)", listOf(t(23, 50)), setOf(DayOfWeek.SATURDAY), graceMin = 120), sh(ctx, "weeklywrap")),
             Job("🔍", "Self-check (backups, reviews, impossible numbers, M&C Money)", Sched("Sundays, between 9 AM and 7 PM", listOf(t(9, 0)), setOf(DayOfWeek.SUNDAY), graceMin = 10 * 60), SelfCheck.lastAt(ctx)),
             Job("🍝", "Pre-fueling reminder", Sched("5–9 PM the evening before a hard or long workout (only then)"), sh(ctx, "prefuel")),

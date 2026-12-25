@@ -443,6 +443,22 @@ class RunSettingsActivity : Activity() {
         row("∿", "Zones & power", "Max ${fmt(RunSettings.hrMax(ctx))} · Rest ${fmt(RunSettings.hrRest(ctx))} · CP ${RunSettings.cp(ctx)} W") { page = "zones"; render() }
         row("◉", "LiveTrack", if (Live.db(ctx).isBlank()) "Not set up" else if (p.getBoolean("liveOn", false)) "On · ${Live.contacts(ctx).size} contact(s)" else "Off") {
             startActivity(Intent(ctx, LiveTrackActivity::class.java)) }
+        row("🎙", "Thirty-One Miles podcast", if (!PodcastWeek.on(ctx)) "Off · tap to send your week to the podcast" else ("On · sends your week Saturday nights" +
+            (PodcastWeek.lastAt(ctx).takeIf { it > 0 }?.let { " · last " + java.text.SimpleDateFormat("EEE MMM d", java.util.Locale.getDefault()).format(java.util.Date(it)) } ?: "") +
+            PodcastWeek.lastError(ctx).let { if (it.isEmpty()) "" else " · $it" })) {
+            val opts = arrayOf(if (PodcastWeek.on(ctx)) "Turn off" else "Turn on", "Send this week now", "Copy the podcast code")
+            android.app.AlertDialog.Builder(ctx).setTitle("🎙 Thirty-One Miles")
+                .setMessage("Each Saturday night a training-only summary of your week (runs, plan, sleep, fueling, weight as a change only) goes to its own spot in your database for the weekly podcast. No blood pressure, health records or AI key.")
+                .setItems(opts) { _, i ->
+                    when (i) {
+                        0 -> { PodcastWeek.setOn(ctx, !PodcastWeek.on(ctx)); render() }
+                        1 -> { android.widget.Toast.makeText(ctx, "Sending…", android.widget.Toast.LENGTH_SHORT).show()
+                            Thread { val ok = PodcastWeek.send(applicationContext); runOnUiThread { android.widget.Toast.makeText(ctx, if (ok) "Sent ✓" else PodcastWeek.lastError(ctx), android.widget.Toast.LENGTH_LONG).show(); if (!isFinishing) render() } }.start() }
+                        2 -> { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("podcast code", PodcastWeek.code(ctx)))
+                            android.widget.Toast.makeText(ctx, "Code copied: paste it to Claude", android.widget.Toast.LENGTH_LONG).show() }
+                    }
+                }.show()
+        }
         row("☁", "Stand-alone & cloud copy", CcStatus.line(ctx).first.removePrefix("Stand-alone · ").replaceFirstChar { it.uppercase() }) { page = "standalone"; render() }
         row("🔑", "AI key", if (AiFood.hasKey(ctx)) "Key saved · Ask AI, food search, label photos, plan adjust, reviews" else "Add your Anthropic key") { page = "ai"; render() }
         row("⇪", "Backup", Backup.lastAt(ctx).takeIf { it > 0 }?.let { "Last: " + java.text.SimpleDateFormat("MMM d, h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it)) +
