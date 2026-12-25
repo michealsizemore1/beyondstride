@@ -31,7 +31,7 @@ object Live {
     /** Firebase rules: LiveTrack (anyone with the link can watch) + nutrition shared from the Command Center (private code). */
     const val RULES = "{\n  \"rules\": {\n    \"live\": {\n      \"\$id\": {\n        \".read\": true,\n        \".write\": \"\$id.length >= 16\"\n      }\n    },\n" +
         "    \"nutrition\": {\n      \"\$id\": {\n        \".read\": \"\$id.length >= 16\",\n        \".write\": \"\$id.length >= 16\"\n      }\n    }\n  }\n}"
-    const val VIEWER = "https://michealsizemore1.github.io/ChatGPT-The-Master-App/livetrack.html"
+    const val VIEWER = "https://michealsizemore1.github.io/beyondstride/livetrack.html"   // BeyondStride's own page (docs/livetrack.html), Dec 25 2026
     private fun p(ctx: Context) = ctx.getSharedPreferences("runsettings", 0)
 
     fun db(ctx: Context) = (p(ctx).getString("liveDb", "") ?: "").trim().removeSuffix("/")
