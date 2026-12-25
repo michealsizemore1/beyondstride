@@ -43,6 +43,24 @@ class ActivitiesActivity : Activity() {
     }
 
     private val extrasAsked = HashSet<Long>()
+    // ⚡ Audit Dec 20 2026: light copies were built on the main thread while drawing, and each card missing rain/wind started
+    // its own lookup thread and full redraw. Now cards ask here; one background pass builds the copies (one redraw), then
+    // fetches missing extras a few at a time (one more redraw).
+    private val liteWant = LinkedHashSet<Long>(); private val liteTried = HashSet<String>(); private val extrasWant = LinkedHashSet<Long>()
+    @Volatile private var bgBusy = false
+    private fun kickBackground() {
+        if (bgBusy || (liteWant.isEmpty() && extrasWant.isEmpty())) return
+        bgBusy = true
+        val lites = liteWant.toList(); liteWant.clear(); val ex = extrasWant.take(6); extrasWant.removeAll(ex.toSet())
+        val app = applicationContext
+        Thread {
+            lites.forEach { st -> try { PhoneRuns.light(app, PhoneRuns.file(app, st)) } catch (e: Exception) { } }
+            if (lites.isNotEmpty()) runOnUiThread { if (!isFinishing) render() }   // bgBusy still set: this redraw only queues
+            var got = 0
+            ex.forEach { st -> try { if (RunWeather.addWind(app, st)) { PhoneRuns.light(app, PhoneRuns.file(app, st)); got++ } } catch (e: Exception) { } }
+            runOnUiThread { bgBusy = false; if (!isFinishing && (got > 0 || liteWant.isNotEmpty() || extrasWant.isNotEmpty())) render() }
+        }.start()
+    }
     private fun dp(v: Int) = RunUi.dp(this, v)
     private fun txt(t: String, c: Int, sp: Float, bold: Boolean = false) = RunUi.text(this, t, c, sp, bold)
 
@@ -170,6 +188,7 @@ class ActivitiesActivity : Activity() {
         RunUi.styleGroups(col)
         setContentView(RunUi.tabbed(this, sv, RunUi.TAB_RUNS))
         if (keepY > 0) sv.post { sv.scrollTo(0, keepY) }
+        kickBackground()
     }
 
     private fun filtered(all: List<JSONObject>): List<JSONObject> {
@@ -429,7 +448,7 @@ class ActivitiesActivity : Activity() {
         val st0 = S.idOf(a).toLongOrNull()
         val hasPage = st0 != null && PhoneRuns.file(ctx, st0).exists()
         val short = hasPage && RunCards.short(ctx)
-        val lite = if (hasPage) PhoneRuns.light(ctx, PhoneRuns.file(ctx, st0!!)) else null
+        val lite = if (hasPage) PhoneRuns.lightReady(ctx, PhoneRuns.file(ctx, st0!!)) ?: run { if (liteTried.add("$st0:" + PhoneRuns.file(ctx, st0!!).lastModified())) liteWant.add(st0!!); null } else null
         val openPage = { startActivity(Intent(ctx, RunDetailActivity::class.java).putExtra("start", st0)) }
         if (short) body.setOnClickListener { openPage() }
 
@@ -488,8 +507,8 @@ class ActivitiesActivity : Activity() {
         // 🌨️🌬️ Rain/snow and wind by mile for runs recorded by BeyondStride (Dec 13 2026, owner: "where is the weather info?").
         lite?.optJSONObject("weather")?.let { w ->
             if (!short) RunWeather.cardLines(w).forEach { l -> body.addView(txt(l.trim(), if (l.startsWith("   ")) RunUi.MUTED else Color.WHITE, if (l.startsWith("   ")) 12f else 13f).apply { setPadding(dp(2), dp(4), 0, 0) }) }
-            if (RunWeather.needsExtras(JSONObject().put("weather", w))) S.idOf(a).toLongOrNull()?.let { st -> val app = applicationContext
-                if (extrasAsked.add(st)) Thread { if (try { RunWeather.addWind(app, st) } catch (e: Exception) { false }) runOnUiThread { if (!isFinishing) render() } }.start() }
+            if (RunWeather.needsExtras(JSONObject().put("weather", w))) S.idOf(a).toLongOrNull()?.let { st ->
+                if (extrasAsked.add(st)) extrasWant.add(st) }
         }
 
         // Route, notes, injury report.

@@ -86,6 +86,11 @@ object PhoneRuns {
         lightMem[f.name] = stamp to o
         return o
     }
+    /** The light copy only if it's already in memory and current (no disk work: safe on the main thread). */
+    fun lightReady(ctx: Context, f: File): JSONObject? {
+        val (st, o) = lightMem[f.name] ?: return null
+        return o.takeIf { st == "${f.lastModified()}.${f.length()}.${RunSettings.hrMax(ctx)}.${RunSettings.hrRest(ctx)}" }
+    }
     private val LIGHT_DROP = setOf("samples", "track", "rr", "strydLog", "liveLog")
     private val lightMem =java.util.concurrent.ConcurrentHashMap<String, Pair<String, JSONObject>>()
     fun read(ctx: Context, start: Long): JSONObject? = file(ctx, start).takeIf { it.exists() }?.let { try { JSONObject(it.readText()) } catch (e: Exception) { null } }
