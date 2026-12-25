@@ -127,7 +127,6 @@ class LifeBible(private val act: Activity, private val web: WebView, private val
         web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.biblePage?JSON.stringify({info:(window.bibleStudy&&bibleStudy.info?bibleStudy.info():null),page:JSON.parse(ccNative.biblePage())}):null")) { r ->
             val (hooked, raw) = LifeRead.unwrap(r)
             val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-            LifeBibleData.check(act, JSONObject(cj.toString()), ccDates)
             // 🌱 BeyondStride's own copy of the card and checks when it's safe (LifeRead)
             LifeRead.read(act, LifeRead.use(act, LifeRead.Area.BIBLE, hooked), { c -> JSONObject(cj.toString()).also { LifeRead.mergeBible(it, LifeBibleData.info(c), LifeBibleData.page(c)) } }) { mj ->
             if (act.isFinishing) return@read

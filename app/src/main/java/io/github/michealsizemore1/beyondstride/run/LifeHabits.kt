@@ -43,7 +43,6 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
         web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.habitsPage?ccNative.habitsPage($o):null")) { r ->
             val (hooked, raw) = LifeRead.unwrap(r)
             val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-            LifeHabitsData.check(act, o, JSONObject(cj.toString()))
             // 🌱 BeyondStride's own copy of the numbers when it's safe (LifeRead)
             LifeRead.read(act, LifeRead.use(act, LifeRead.Area.HABITS, hooked), { c -> LifeHabitsData.page(c, o)?.let { m -> JSONObject(cj.toString()).also { LifeRead.mergeHabits(it, m) } } }) { mj ->
                 if (off != o || act.isFinishing) return@read

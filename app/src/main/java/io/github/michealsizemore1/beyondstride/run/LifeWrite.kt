@@ -21,13 +21,14 @@ import org.json.JSONObject
  *     ([overlay]), and if the page wasn't ready the call is sent again when it is ([flush], from CcEngine.ready).
  *     A waiting change is dropped after 2 days, or 10 minutes after the page said it applied it.
  *
- * Safety: the System health switch "Life saving by BeyondStride" (prefs lifewrite "on", default on) turns this off;
+ * (The System health switch "Life saving by BeyondStride" was removed Dec 25 2026: always on, the copy is the master.)
+ * Before that, the switch (prefs lifewrite "on") turned this off;
  * then every change goes straight to the Command Center as before. Nothing is removed from the Command Center.
  */
 object LifeWrite {
     private const val DAY = 24 * 3600_000L
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifewrite", 0)
-    fun on(ctx: Context) = p(ctx).getBoolean("on", true)
+    fun on(ctx: Context) = true   // 👑 Dec 25 2026: always (BeyondStride's copy is the master; the old switch is gone)
     fun setOn(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("on", v).apply()
 
     /** A change waiting for the Command Center: field of planner_<date> → value (String state/text or Boolean), the call. */

@@ -32,7 +32,8 @@ object LifeRead {
         Area.DAILY -> LifeDaily.lastOk(ctx); Area.WELL -> LifeWellnessData.lastOk(ctx); Area.REVIEWS -> LifeReviewData.lastOk(ctx)
         Area.CALENDAR -> LifeCalendarData.lastOk(ctx); Area.BIBLE -> LifeBibleData.lastOk(ctx); Area.HABITS -> LifeHabitsData.lastOk(ctx); Area.LIBRARY -> LifeLibraryData.lastOk(ctx) }
     /** Whether [a] may show BeyondStride's copy right now ([hooked] = the flush answered on this page load). */
-    fun use(ctx: Context, a: Area, hooked: Boolean) = hooked && on(ctx) && LifeStore.lastOk(ctx) > 0L && okAt(ctx, a) > 0L && !failing(ctx, a)
+    // 👑 Dec 25 2026: BeyondStride's copy is the master, so every area shows it once the copy has data (no switch, no 🌱 comparisons).
+    fun use(ctx: Context, a: Area, hooked: Boolean) = LifeStore.count(ctx) > 0
 
     /** JS expression → "1|<value>" (saves flushed, listener present) or "0|<value>"; null stays null. */
     fun wrap(expr: String) = "(function(){var h=0;try{if(window.__bsmFlush){__bsmFlush();h=1;}}catch(e){}var r=($expr);return r==null?null:(h+'|'+r);})()"

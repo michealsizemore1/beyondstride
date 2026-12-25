@@ -288,6 +288,9 @@ object CcEngine {
         val app = act.applicationContext; val w = web ?: run { restoring = false; return }
         Thread {
             val txt = try { lifeFile(app).readText() } catch (e: Exception) { ui.post { restoreFailed(app, "couldn't read the backup's Life file (${e.message})") }; return@Thread }
+            // 👑 Into BeyondStride's copy first (it's the master): the saved items count as BeyondStride's own, so the page is
+            // filled from them even if its own restore below fails. Pictures/files go in through the page and come back as usual.
+            try { org.json.JSONObject(txt).optJSONObject("localStorage")?.let { LifeStore.restoreLocal(app, it) } } catch (e: Throwable) { }
             ui.post {
                 w.evaluateJavascript("window.ccNative&&ccNative.lifeRestoreStart()", null)
                 // Parts never end between the two halves of an emoji (a surrogate pair), or that character would arrive broken.

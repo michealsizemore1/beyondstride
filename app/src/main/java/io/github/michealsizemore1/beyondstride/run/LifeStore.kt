@@ -12,8 +12,8 @@ import java.util.concurrent.Executors
  * 🌱 BeyondStride's own copy of the Life data — stage 1 of making the Life tab independent of the Command Center code
  * (owner's request, Dec 4 2026: "start the process, but don't remove anything yet").
  *
- * The Command Center (assets/cc, running hidden behind the Life tab) is still the one in charge: it keeps its data in its
- * own storage and nothing about that changes. assets/life/life-mirror.js listens to every save it makes and sends it here;
+ * 👑 Since Dec 25 2026 this copy is the master (see "BeyondStride's copy is the master" below); the Command Center page
+ * (assets/cc, hidden behind the Life tab) only draws the screens it still draws and is kept filled from here. assets/life/life-mirror.js listens to every save it makes and sends it here;
  * this keeps the same items as files on the phone (files/life_data, one file per item + index.json of length:hash).
  * [sync] compares both sides by length+hash and re-copies anything missing or different, and drops items the Command
  * Center no longer has, so the copy always matches. Never the AI key or secrets (same rule as the Life backup).
@@ -47,11 +47,42 @@ object LifeStore {
         // ✍️ Step 2 (Dec 10 2026): a day's planner arriving from the page keeps any newer change BeyondStride saved itself
         // that the page hasn't taken yet (LifeWrite).
         val v = if (fromPage && v0 != null && (k.startsWith("planner_") || k == "habits2_state" || k == "journal_calendar_events" || k == "library_books" || LifeWrite.isReviewKey(k) || LifeWrite.isStudyKey(k))) LifeWrite.overlay(ctx, k, v0) else v0
-        if (v == null) { f.delete(); idx(ctx).remove(k); return }
+        if (v == null) { f.delete(); idx(ctx).remove(k); if (local(ctx).remove(k) != null) saveLocal(ctx); return }
         val tmp = File(dir(ctx), name(k) + ".tmp")
         // An IndexedDB record is compared by the page's cheap stand-in hash (Blobs by type + size, audit fix #14), so keep
         // the hash the page listed for it; anything else keeps the hash of its value.
         tmp.writeText(v); tmp.renameTo(f); idx(ctx)[k] = (if (k.startsWith(IDB)) idbSig.remove(k) else null) ?: hc(v)
+        // 👑 Which items BeyondStride changed that the page hasn't saved back yet: those win over the page at [sync].
+        if (!k.startsWith(IDB)) { val lm = local(ctx); val changed = if (fromPage) lm.remove(k) != null else { lm[k] = System.currentTimeMillis(); true }
+            if (changed) saveLocal(ctx) }
+    }
+    // ── 👑 BeyondStride's copy is the master (Dec 25 2026, owner: "move everything over to BeyondStride without backing stuff up
+    // to the old Command Center"). The page's own saves still arrive through life-mirror.js and are taken as they come; at
+    // [sync] an item BeyondStride changed itself (and the page hasn't saved since) or one the page lost is put back INTO the
+    // page, and nothing is ever deleted from the copy just because the page doesn't have it (an emptied page used to empty
+    // the copy too). Only a removal the page makes while running (removeItem through the mirror) removes an item. ──
+    private var localMap: HashMap<String, Long>? = null
+    private fun localFile(ctx: Context) = File(dir(ctx), "local.json")
+    private fun local(ctx: Context): HashMap<String, Long> = localMap ?: HashMap<String, Long>().also { m ->
+        try { JSONObject(localFile(ctx).readText()).let { o -> o.keys().forEach { m[it] = o.getLong(it) } } } catch (e: Exception) { }
+        localMap = m }
+    private fun saveLocal(ctx: Context) { try { val t = File(dir(ctx), "local.json.tmp"); t.writeText(JSONObject(local(ctx) as Map<*, *>).toString()); t.renameTo(localFile(ctx)) } catch (e: Exception) { } }
+    /** Puts a backup's saved items into the copy (as BeyondStride's own, so they win over the page). On the copy's thread. */
+    fun restoreLocal(ctx: Context, ls: JSONObject) = ex.execute {
+        try { ls.keys().forEach { k -> val v = ls.optString(k, null) ?: return@forEach; if (!k.startsWith(IDB) && safeName(k) && safeValue(v)) write(ctx, k, v, fromPage = false) }; saveIdx(ctx) } catch (e: Exception) { } }
+    /** Sends [keys]' values from the copy into the page's storage (big ones in parts), then lets the page re-read. */
+    private fun pushToPage(ctx: Context, web: WebView, keys: List<String>) {
+        if (keys.isEmpty()) return
+        val calls = ArrayList<String>()
+        keys.forEach { k -> val v = get(ctx, k) ?: return@forEach
+            if (v.length <= 300_000) calls += "try{localStorage.setItem(${JSONObject.quote(k)},${JSONObject.quote(v)})}catch(e){}"
+            else { calls += "window.__bsPB=''"
+                var i = 0; while (i < v.length) { var e = minOf(v.length, i + 300_000); if (e < v.length && Character.isHighSurrogate(v[e - 1])) e--
+                    calls += "window.__bsPB+=${JSONObject.quote(v.substring(i, e))}"; i = e }
+                calls += "try{localStorage.setItem(${JSONObject.quote(k)},window.__bsPB)}catch(e){}window.__bsPB=null" } }
+        // Many items (an emptied page): reload it so everything it holds in memory starts from the restored data.
+        calls += if (keys.size > 30) "setTimeout(function(){location.reload()},500)" else "try{if(typeof load==='function')load()}catch(e){}"
+        CcEngine.ui.post { calls.forEach { c -> try { web.evaluateJavascript(c, null) } catch (e: Exception) { } } }
     }
     /** IndexedDB records asked for by [idbManifest] → the hash the page listed for each, used when the record arrives. */
     private val idbSig = java.util.concurrent.ConcurrentHashMap<String, String>()
@@ -124,13 +155,38 @@ object LifeStore {
         if (idbSig.size > 20_000) idbSig.clear()   // never grows without end if asked-for records keep not arriving
         val have = idx(ctx)
         val need = JSONArray(); m.keys().forEach { k -> val h = m.getString(k); if (have[k] != h) { need.put(k); idbSig[k] = h } }
-        val gone = have.keys.filter { it.startsWith(IDB) && !m.has(it) && droppable(it) }
+        // 👑 A store the page read completely but found EMPTY (or no longer has) while the copy has records = the page lost
+        // them: they're put back into the page instead of being dropped from the copy. Records missing from a store that
+        // still has others were deleted in the page on purpose, so they go.
+        val pageN = HashMap<String, Int>(); m.keys().forEach { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); if (pp.size == 3) { val ds = pp[0] + "|" + pp[1]; pageN[ds] = (pageN[ds] ?: 0) + 1 } }
+        val missing = have.keys.filter { it.startsWith(IDB) && !m.has(it) && droppable(it) }
+        val (back, gone) = missing.partition { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); dbs != null && (pageN[pp[0] + "|" + pp[1]] ?: 0) == 0 }
         gone.forEach { write(ctx, it, null) }; if (gone.isNotEmpty()) saveIdx(ctx)
+        if (back.isNotEmpty()) idbBack(ctx, back)
         p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putBoolean("idbInStep", need.length() + gone.size == 0).putString("idbinfo", "${m.length()} journal/picture/file records" +
             (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")).apply()
         val w = webRef?.get() ?: return@execute
         if (need.length() == 0) return@execute
         CcEngine.ui.post { w.evaluateJavascript("window.__bsmIdbSend?__bsmIdbSend(${JSONObject.quote(need.toString())}):''", null) }
+    }
+
+    /** Puts picture/file/journal records the page lost back into it (through its restore, which reloads the page). */
+    private fun idbBack(ctx: Context, keys: List<String>) {
+        val w = webRef?.get() ?: return
+        val groups = LinkedHashMap<String, LinkedHashMap<String, StringBuilder>>()
+        keys.forEach { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); if (pp.size < 3) return@forEach
+            val v = get(ctx, k)?.trim()?.takeIf { it.startsWith("[") && it.endsWith("]") && !it.contains("sk-ant-") } ?: return@forEach
+            val sb = groups.getOrPut(pp[0]) { LinkedHashMap() }.getOrPut(pp[1]) { StringBuilder() }; if (sb.isNotEmpty()) sb.append(','); sb.append(v) }
+        if (groups.isEmpty()) return
+        val txt = "{\"format\":\"beyondstride-life-backup\",\"version\":2,\"localStorage\":{},\"indexedDB\":{" +
+            groups.entries.joinToString(",") { (db, st) -> JSONObject.quote(db) + ":{" + st.entries.joinToString(",") { (n, sb) -> JSONObject.quote(n) + ":[" + sb + "]" } + "}" } + "}}"
+        p(ctx).edit().putString("idbBack", "${keys.size} records put back " + java.text.SimpleDateFormat("MMM d h:mm a", java.util.Locale.US).format(java.util.Date())).apply()
+        CcEngine.ui.post {
+            w.evaluateJavascript("window.ccNative&&ccNative.lifeRestoreStart()", null)
+            var i = 0; while (i < txt.length) { var e = minOf(txt.length, i + 400_000); if (e < txt.length && Character.isHighSurrogate(txt[e - 1])) e--
+                w.evaluateJavascript("ccNative.lifeRestorePart(${JSONObject.quote(txt.substring(i, e))})", null); i = e }
+            w.evaluateJavascript("ccNative.lifeRestoreEnd()", null)
+        }
     }
 
     /** Runs [block] on the copy's own thread, after every save already handed over (so it sees them). */
@@ -153,13 +209,22 @@ object LifeStore {
             web.evaluateJavascript("window.__bsmManifest?__bsmManifest():''") { mr ->
                 val m = try { JSONObject(LifeUi.str(mr)) } catch (e: Exception) { null } ?: run { done("no answer"); return@evaluateJavascript }
                 ex.execute {
-                    val have = idx(app)
-                    val need = JSONArray(); m.keys().forEach { k -> if (have[k] != m.getString(k)) need.put(k) }
-                    val gone = have.keys.filter { !it.startsWith(IDB) && !m.has(it) }
-                    gone.forEach { write(app, it, null) }; if (gone.isNotEmpty()) saveIdx(app)
-                    val info = "${m.length()} items" + (if (need.length() + gone.size == 0) " · all match" else " · re-copied ${need.length()}, removed ${gone.size}")
-                    p(app).edit().putLong("ok", System.currentTimeMillis()).putString("info", info)
-                        .putBoolean("inStep", need.length() + gone.size == 0).putInt("pageItems", m.length()).apply()
+                    val have = idx(app); val lm = local(app)
+                    // From the page: items only it has, and items it changed itself (BeyondStride didn't change them since).
+                    val need = JSONArray(); val push = ArrayList<String>()
+                    m.keys().forEach { k -> val mine = have[k]
+                        if (mine == null) need.put(k) else if (mine != m.getString(k)) { if (lm.containsKey(k)) push += k else need.put(k) } }
+                    // Items the page doesn't have: put back into the page — once. If the page drops it again on its own
+                    // (one of its tidy-ups before the listener was on), the copy lets it go the second time.
+                    val pr = p(app); val again = (pr.getStringSet("gonePushed", emptySet()) ?: emptySet()).toMutableSet()
+                    val drop = ArrayList<String>()
+                    have.keys.filter { !it.startsWith(IDB) && !m.has(it) }.forEach { k -> if (k in again) drop += k else { push += k; again += k } }
+                    again.removeAll { m.has(it) || it in drop }
+                    drop.forEach { write(app, it, null) }; if (drop.isNotEmpty()) saveIdx(app)
+                    val info = "${have.keys.count { !it.startsWith(IDB) }} items" + (if (need.length() + push.size + drop.size == 0) " · page in step" else " · from the page ${need.length()}, put back into the page ${push.size}" + (if (drop.isNotEmpty()) ", let go ${drop.size}" else ""))
+                    pr.edit().putLong("ok", System.currentTimeMillis()).putString("info", info).putStringSet("gonePushed", again)
+                        .putBoolean("inStep", true).putInt("pageItems", m.length()).apply()
+                    pushToPage(app, web, push)
                     if (need.length() > 0) CcEngine.ui.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
                     CcEngine.ui.post { done(info) }
                     // Then the picture/file and journal stores (heavier: at most every 30 minutes).

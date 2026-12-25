@@ -82,27 +82,8 @@ object SysHealth {
             // 🤖 AI: red when the most recent call failed (the error is shown as the fix line).
             Check("🤖", "AI · Coach, Day Review, food", AiCheck.lastOk(ctx, "app"), 24.0 * 14, false, if (!AiFood.hasKey(ctx)) "No key" else null,
                 AiCheck.lastErr(ctx, "app").let { if (it.isEmpty()) "Tap Test AI now below." else "Last error: $it" }, AiCheck.failing(ctx, "app")),
-            Check("🌱", "Life data copy (BeyondStride's own)" + LifeStore.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeStore.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open the Life tab once; it checks the copy every 10 minutes while open."),
-            Check("🌱", "Daily read from BeyondStride's copy" + LifeDaily.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeDaily.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open Life → Daily; each load compares it with the Command Center.", failing = LifeDaily.failing(ctx)),
-            Check("🌱", "Habits from BeyondStride's copy" + LifeHabitsData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeHabitsData.lastOk(ctx), 24.0 * 7, false,
-                fix = "Open Life → 🌱 Habits; each load compares it with the Command Center.", failing = LifeHabitsData.failing(ctx)),
-            Check("🌱", "Bible from BeyondStride's copy" + LifeBibleData.info2(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeBibleData.lastOk(ctx), 24.0 * 7, false,
-                fix = "Open Life → 📖 Bible; each load compares it with the Command Center.", failing = LifeBibleData.failing(ctx)),
-            Check("🌱", "Reviews from BeyondStride's copy" + LifeReviewData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeReviewData.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open the Life tab; it compares the reviews every 10 minutes while open.", failing = LifeReviewData.failing(ctx)),
-            Check("🌱", "Calendar from BeyondStride's copy" + LifeCalendarData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeCalendarData.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open the Life tab; it compares the calendar every 10 minutes while open.", failing = LifeCalendarData.failing(ctx)),
-            Check("🌱", "Life screens read BeyondStride's copy · " + LifeRead.info(ctx), LifeRead.lastAt(ctx).takeIf { it > 0L && LifeRead.on(ctx) } ?: System.currentTimeMillis(), 24.0 * 7, false,
-                fix = "Open the Life tab. Turn it off below (Options) to go back to the Command Center's answers."),
-            Check("✍️", LifeWrite.info(ctx), LifeWrite.lastSave(ctx).takeIf { it > 0L && LifeWrite.on(ctx) } ?: System.currentTimeMillis(), 24.0 * 7, false,
-                off = if (LifeWrite.on(ctx)) null else "Off · changes go straight to the Command Center",
-                fix = "Open the Life tab so the Command Center can take the waiting changes; they are already saved in BeyondStride.", failing = LifeWrite.stuck(ctx)),
-            Check("🌱", "Library from BeyondStride's copy" + LifeLibraryData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeLibraryData.lastOk(ctx), 24.0 * 7, false,
-                fix = "Open Life → 📚 Library; each load compares it with the Command Center.", failing = LifeLibraryData.failing(ctx)),
-            Check("🌱", "Wellness & Meditation from BeyondStride's copy" + LifeWellnessData.info(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeWellnessData.lastOk(ctx), 24.0 * 3, false,
-                fix = "Open the Life tab; each Daily load compares it with the Command Center.", failing = LifeWellnessData.failing(ctx)),
+            Check("🌱", "Life data (kept by BeyondStride)" + LifeStore.lastInfo(ctx).takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), LifeStore.lastOk(ctx), 24.0 * 3, false,
+                fix = "Open the Life tab once; while it's open, BeyondStride keeps the Command Center page filled from its own data every 10 minutes."),
             Check("⏱", TabSpeed.info(ctx), TabSpeed.lastAt(ctx).takeIf { it > 0L } ?: System.currentTimeMillis(), 24.0 * 30, false,
                 fix = "Send a screenshot of this line: it shows which screens are slow so they can be fixed.", failing = TabSpeed.slow(ctx)),
             Check("🤖", "AI · Life tab", AiCheck.lastOk(ctx, "life"), 24.0 * 14, false, null,
@@ -321,8 +302,6 @@ class SystemHealthActivity : Activity() {
         sw("Warn me when something stops", "A red line on Today and at most one notification a day (phone only)", SysHealth.warnOn(this)) { SysHealth.setWarn(this, it) }
         sw("Weekly self-check notification", "Sunday daytime, only when it finds something (phone only)", SelfCheck.notifyOn(this)) { SelfCheck.setNotify(this, it) }
         sw("Track which screens I use", "Stays on this phone; only used for the list above", SysHealth.trackOn(this)) { SysHealth.setTrack(this, it) }
-        sw("Life saving by BeyondStride", "Daily checks, Today's Focus, Wellness, Meditation, Habits, Calendar events, Reviews and Library books are saved by BeyondStride first, then the Command Center is kept in step. Off = saved by the Command Center as before", LifeWrite.on(this)) { LifeWrite.setOn(this, it) }
-        sw("Life screens read BeyondStride's copy", "Daily, Wellness, Reviews, Calendar, Bible, Habits. An area whose 🌱 check fails goes back to the Command Center's answers by itself", LifeRead.on(this)) { LifeRead.setOn(this, it) }
         sw("Calendar card on Today", "Coming up on the Life tab's calendar (not workouts)", TodayCalendar.shown(this)) { TodayCalendar.setShown(this, it) }
 
         setContentView(ScrollView(this).apply { setBackgroundColor(RunUi.BG); addView(col) })

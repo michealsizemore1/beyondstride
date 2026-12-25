@@ -358,11 +358,8 @@ class LifeActivity : Activity() {
                 if (tries == 0) LifeDaily.all(this, viewDate ?: java.time.LocalDate.now().toString())?.let { n -> focusCard?.fill(n); checksCard?.fill(n); bibleChecks?.fill(n) } ?: focusCard?.loading()
                 if (tries++ < 60) ui.postDelayed(reload, 700) ; return@evaluateJavascript }
             val day = viewDate ?: java.time.LocalDate.now().toString()
-            val cc = JSONObject(json.toString())    // the Command Center's own answer, for the 🌱 self-checks
-            LifeDaily.check(this, day, cc)
-            LifeWellnessData.check(this, cc)
-            LifeReviewData.check(this, web)
-            LifeCalendarData.check(this, web)
+            // The checks list (labels/groups) still comes from the page's layout; keep BeyondStride's copy of it current.
+            json.optJSONArray("checks")?.let { if (day == java.time.LocalDate.now().toString()) LifeDaily.saveDefs(this, it) }
             tries = 0; CcEngine.ready(this@LifeActivity); if (pendingStudy) { pendingStudy = false; ui.postDelayed({ bibleCard?.go?.performClick() }, 400) }
             // 🌱 Show BeyondStride's own copy of the values (Daily, Wellness & Meditation, Reviews) when it's safe (LifeRead).
             val useD = LifeRead.use(this, LifeRead.Area.DAILY, hooked); val useW = LifeRead.use(this, LifeRead.Area.WELL, hooked); val useR = LifeRead.use(this, LifeRead.Area.REVIEWS, hooked)

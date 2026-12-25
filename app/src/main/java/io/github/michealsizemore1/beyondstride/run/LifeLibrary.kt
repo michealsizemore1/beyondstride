@@ -57,7 +57,6 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
         web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.libraryPage?ccNative.libraryPage(${JSONObject.quote(so)}):null")) { r ->
             val (hooked, raw) = LifeRead.unwrap(r)
             val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
-            LifeLibraryData.check(act, so, JSONObject(cj.toString()))
             // Dec 25 2026: the values come from BeyondStride's copy (layout, week chart and plan from the page).
             LifeRead.read(act, LifeRead.use(act, LifeRead.Area.LIBRARY, hooked), { c -> JSONObject(cj.toString()).also { LifeRead.mergeLibrary(it, LifeLibraryData.page(c, so)) } }) { mj ->
                 data = mj ?: cj

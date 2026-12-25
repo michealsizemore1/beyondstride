@@ -12,28 +12,16 @@ import java.io.File
  * "beyondstride"), streamed to the file so a big library never sits in memory. Pictures kept as Blobs are stored as data
  * links ({__blob,data}); the page's restore turns them back into Blobs.
  *
- * Used only when the copy is known to match the page ([ready]): the last check found nothing to re-copy, its item count
- * equals the page's, and both checks are recent. Otherwise [CcEngine.exportLife] falls back to the page as before.
+ * Since Dec 25 2026 the copy is the master, so it always makes the backup once it has anything ([ready]).
  * Never secrets: the same name/value rule as the copy and the old backup.
  */
 object LifeBackupNative {
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifebackupnative", 0)
 
-    /** The copy can stand in for the page right now. */
-    fun ready(ctx: Context): Boolean {
-        val now = System.currentTimeMillis()
-        return LifeStore.inStep(ctx) && LifeStore.count(ctx) > 0 && LifeStore.pageItems(ctx) == LifeStore.count(ctx) &&
-            LifeStore.idbInStep(ctx) &&
-            now - LifeStore.lastOk(ctx) < 36 * 3600_000L && now - LifeStore.idbOkAt(ctx) < 72 * 3600_000L
-    }
-    fun why(ctx: Context): String = when {
-        LifeStore.count(ctx) == 0 -> "the copy is empty"
-        !LifeStore.inStep(ctx) -> "the copy was still catching up at its last check"
-        LifeStore.pageItems(ctx) != LifeStore.count(ctx) -> "the copy has ${LifeStore.count(ctx)} items, the page ${LifeStore.pageItems(ctx)}"
-        !LifeStore.idbInStep(ctx) -> "the pictures/files were still catching up at their last check"
-        System.currentTimeMillis() - LifeStore.lastOk(ctx) >= 36 * 3600_000L -> "the copy hasn't been checked for over a day (open Life)"
-        else -> "the picture/file stores haven't been checked for 3 days (open Life)"
-    }
+    /** Since Dec 25 2026 the copy is the master: it makes the backup whenever it has anything (a brand-new phone before the
+     *  first copy still falls back to the page). */
+    fun ready(ctx: Context): Boolean = LifeStore.count(ctx) > 0
+    fun why(ctx: Context): String = "BeyondStride's copy is still empty (open Life once)"
 
     /**
      * Writes [out] from the copy, on the copy's thread (so it includes every save handed over before it). Returns
