@@ -17,20 +17,20 @@ import org.json.JSONTokener
  *    is on (System health → Options) and that area's 🌱 self-check has matched at least once and isn't failing now; otherwise it shows the Command Center's
  *    answer exactly as before. The self-checks keep comparing the two all the time.
  *  · Only values are swapped (states, texts, numbers, events); the layout data still comes from the Command Center.
- * Library is not switched yet (it needs more matching checks first).
+ * Library switched Dec 25 2026 (owner, after its 🌱 check matched every load).
  */
 object LifeRead {
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("liferead", 0)
     fun on(ctx: Context) = p(ctx).getBoolean("on", true)
     fun setOn(ctx: Context, v: Boolean) = p(ctx).edit().putBoolean("on", v).apply()
 
-    enum class Area(val label: String) { DAILY("Daily"), WELL("Wellness"), REVIEWS("Reviews"), CALENDAR("Calendar"), BIBLE("Bible"), HABITS("Habits") }
+    enum class Area(val label: String) { DAILY("Daily"), WELL("Wellness"), REVIEWS("Reviews"), CALENDAR("Calendar"), BIBLE("Bible"), HABITS("Habits"), LIBRARY("Library") }
     private fun failing(ctx: Context, a: Area) = when (a) {
         Area.DAILY -> LifeDaily.failing(ctx); Area.WELL -> LifeWellnessData.failing(ctx); Area.REVIEWS -> LifeReviewData.failing(ctx)
-        Area.CALENDAR -> LifeCalendarData.failing(ctx); Area.BIBLE -> LifeBibleData.failing(ctx); Area.HABITS -> LifeHabitsData.failing(ctx) }
+        Area.CALENDAR -> LifeCalendarData.failing(ctx); Area.BIBLE -> LifeBibleData.failing(ctx); Area.HABITS -> LifeHabitsData.failing(ctx); Area.LIBRARY -> LifeLibraryData.failing(ctx) }
     private fun okAt(ctx: Context, a: Area) = when (a) {
         Area.DAILY -> LifeDaily.lastOk(ctx); Area.WELL -> LifeWellnessData.lastOk(ctx); Area.REVIEWS -> LifeReviewData.lastOk(ctx)
-        Area.CALENDAR -> LifeCalendarData.lastOk(ctx); Area.BIBLE -> LifeBibleData.lastOk(ctx); Area.HABITS -> LifeHabitsData.lastOk(ctx) }
+        Area.CALENDAR -> LifeCalendarData.lastOk(ctx); Area.BIBLE -> LifeBibleData.lastOk(ctx); Area.HABITS -> LifeHabitsData.lastOk(ctx); Area.LIBRARY -> LifeLibraryData.lastOk(ctx) }
     /** Whether [a] may show BeyondStride's copy right now ([hooked] = the flush answered on this page load). */
     fun use(ctx: Context, a: Area, hooked: Boolean) = hooked && on(ctx) && LifeStore.lastOk(ctx) > 0L && okAt(ctx, a) > 0L && !failing(ctx, a)
 
@@ -54,7 +54,7 @@ object LifeRead {
     fun info(ctx: Context): String {
         if (!on(ctx)) return "off (Command Center answers)"
         val bad = Area.values().filter { failing(ctx, it) }
-        return "Daily, Wellness & Meditation, Reviews, Calendar, Bible and Habits" + (if (bad.isEmpty()) "" else " · back on the Command Center: " + bad.joinToString { it.label }) + " · Library not yet"
+        return "Daily, Wellness & Meditation, Reviews, Calendar, Bible, Habits and Library" + (if (bad.isEmpty()) "" else " · back on the Command Center: " + bad.joinToString { it.label })
     }
 
     // ── Value swaps (Command Center layout, BeyondStride's values) ──
@@ -96,6 +96,12 @@ object LifeRead {
         val mh = byKey(mine.optJSONArray("habits")) { it.optString("id") }
         cc.optJSONArray("habits")?.let { a -> for (i in 0 until a.length()) { val o = a.getJSONObject(i); val m = mh[o.optString("id")] ?: continue
             listOf("status", "week", "month").forEach { k -> o.put(k, m.optString(k)) }; listOf("streak", "rate", "best").forEach { k -> o.put(k, m.optInt(k)) }; o.put("due", m.optBoolean("due")) } }
+    }
+    /** Library: today's listening, the counts and the books (the week chart and finish-by plan stay the page's). */
+    fun mergeLibrary(cc: JSONObject, mine: JSONObject) {
+        listOf("state", "text", "time").forEach { k -> cc.put(k, mine.optString(k)) }
+        listOf("count", "year").forEach { k -> cc.put(k, mine.optInt(k)) }
+        cc.put("books", mine.optJSONArray("books") ?: JSONArray())
     }
     /** Calendar day: the training-plan items from the page, then your events and money dates from the copy. */
     fun mergeEvents(cc: JSONArray, mine: JSONArray): JSONArray {

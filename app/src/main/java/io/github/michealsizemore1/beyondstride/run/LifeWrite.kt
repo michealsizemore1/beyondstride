@@ -193,6 +193,100 @@ object LifeWrite {
         send(app, web, w)
     }
 
+
+    // ── Step 2f (Dec 25 2026, owner: "move Life's Library to BeyondStride's own saving"): Library ──
+    // Today's listening (the check, what you're listening to, minutes) is planner_<today> like Daily: [check] and [listen].
+    // Books (add / edit / delete, reading notes) are worked out here with the Command Center's own rules (bookSave /
+    // bookNote / bookNoteDelete in daily-planner-native.js), written into BeyondStride's copy of library_books first, then
+    // the Command Center gets the whole book with the new ccNative.bookPut (or bookDel) — both set, never toggle, so a
+    // resend is safe. Waiting field "b:<id>" (value = the book's JSON, "" = deleted); [overlay] covers library_books.
+    // Book covers (IndexedDB) and the finish-by plan still go through the Command Center.
+    /** What you're listening to / time listened today (gaAudiobookText / gaAudiobookTime). */
+    fun listen(ctx: Context, web: WebView?, id: String, value: String) =
+        save(ctx, web, today(), id, value, "ccNative.setListen(${q(id)},${q(value)})", loose = true)
+    private fun libBooks(app: Context): org.json.JSONArray? = LifeStore.get(app, "library_books")?.let { try { org.json.JSONArray(it) } catch (e: Exception) { null } }
+    private fun libFind(a: org.json.JSONArray, id: String) = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.firstOrNull { it.opt("id")?.toString() == id }
+    private fun libOk(app: Context) = on(app) && libBooks(app) != null
+    /** Add (id "") or edit a book. [done] runs after the Command Center has it. */
+    fun book(ctx: Context, web: WebView?, id: String, title: String, author: String, date: String, rating: Int, notes: String, done: (() -> Unit)? = null) {
+        val app = ctx.applicationContext; val t = title.trim(); if (t.isEmpty()) return
+        val legacy = "ccNative.bookSave(${q(id)},${q(title)},${q(author)},${q(date)},$rating,${q(notes)})"
+        val a = libBooks(app)
+        if (!on(app) || a == null) { legacyCall(web, legacy, done); return }
+        val old = if (id.isNotEmpty()) libFind(a, id) else null
+        val b = if (old != null) JSONObject(old.toString()) else JSONObject().put("id", System.currentTimeMillis())
+        b.put("title", t).put("author", author.trim()).put("dateCompleted", date).put("rating", rating.coerceIn(0, 5)).put("notes", notes.trim())
+        if (old == null && id.isNotEmpty()) { legacyCall(web, legacy, done); return }   // a book the copy doesn't know yet: as before
+        bookSave(app, web, b.opt("id").toString(), b.toString(), done)
+    }
+    fun bookDelete(ctx: Context, web: WebView?, id: String, done: (() -> Unit)? = null) {
+        val app = ctx.applicationContext
+        if (!libOk(app)) { legacyCall(web, "ccNative.bookDelete(${q(id)})", done); return }
+        bookSave(app, web, id, "", done)
+    }
+    private val NOTE_KEYS = listOf("chapter", "quote", "summary", "insights", "application", "questions")
+    /** Add ([idx] −1) or change a reading note. [done] gets false when every field was empty. */
+    fun bookNote(ctx: Context, web: WebView?, id: String, idx: Int, n: JSONObject, done: (Boolean) -> Unit) {
+        val app = ctx.applicationContext
+        val a = libBooks(app); val old = a?.let { libFind(it, id) }
+        if (!on(app) || old == null) { val call = "ccNative.bookNote(${q(id)},$idx,${q(n.toString())})"
+            if (web == null) { done(false); return }; ui.post { web.evaluateJavascript("window.ccNative&&$call") { r -> done(r == "true") } }; return }
+        val iso = n.optString("isoDate").ifBlank { today() }
+        val nice = try { java.time.LocalDate.parse(iso).format(java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", java.util.Locale.US)) } catch (e: Exception) { iso }
+        val note = JSONObject().put("date", nice).put("isoDate", iso); NOTE_KEYS.forEach { note.put(it, n.optString(it).trim()) }
+        if (NOTE_KEYS.all { note.optString(it).isEmpty() }) { done(false); return }
+        val b = JSONObject(old.toString()); val rn = b.optJSONArray("readingNotes") ?: org.json.JSONArray()
+        val list = (0 until rn.length()).map { rn.get(it) }.toMutableList()
+        if (idx >= 0 && idx < list.size) list[idx] = note else list.add(0, note)
+        b.put("readingNotes", org.json.JSONArray(list))
+        bookSave(app, web, id, b.toString()) { done(true) }
+    }
+    fun bookNoteDelete(ctx: Context, web: WebView?, id: String, idx: Int, done: (() -> Unit)? = null) {
+        val app = ctx.applicationContext
+        val old = libBooks(app)?.let { libFind(it, id) }
+        if (!on(app) || old == null) { legacyCall(web, "ccNative.bookNoteDelete(${q(id)},$idx)", done); return }
+        val b = JSONObject(old.toString()); val rn = b.optJSONArray("readingNotes") ?: run { done?.invoke(); return }
+        if (idx < 0 || idx >= rn.length()) { done?.invoke(); return }
+        b.put("readingNotes", org.json.JSONArray((0 until rn.length()).filter { it != idx }.map { rn.get(it) }))
+        bookSave(app, web, id, b.toString(), done)
+    }
+    private fun legacyCall(web: WebView?, call: String, done: (() -> Unit)?) {
+        if (web == null) { done?.invoke(); return }; ui.post { web.evaluateJavascript("window.ccNative&&$call") { done?.invoke() } } }
+    private fun bookSave(app: Context, web: WebView?, id: String, value: String, done: (() -> Unit)?) {
+        val call = if (value.isEmpty()) "ccNative.bookDel(${q(id)})" else "ccNative.bookPut(${q(value)})"
+        load(app)
+        val w = W("lib", "b:$id", value, call, System.currentTimeMillis()); waiting[keyOf("lib", "b:$id")] = w; persist(app)
+        LifeStore.edit(app, "library_books") { cur -> val a = try { org.json.JSONArray(cur ?: "[]") } catch (e: Exception) { return@edit null }; bookPut(a, w).toString() }
+        bump(app, "saves")
+        if (web == null) { done?.invoke(); return }
+        ui.post { try { web.evaluateJavascript("(window.ccNative&&ccNative.bookPut&&(" + call + "))?'ok':'no'") { r ->
+            w.tries++; if (r != null && r.contains("ok")) w.applied = System.currentTimeMillis(); persist(app); done?.invoke() } } catch (e: Exception) { done?.invoke() } }
+    }
+    /** The array with the waiting book change applied (fields merged; a new book goes first, like the Command Center). */
+    private fun bookPut(a: org.json.JSONArray, w: W): org.json.JSONArray {
+        val id = w.field.removePrefix("b:"); val want = (w.value as? String).orEmpty()
+        val out = org.json.JSONArray(); var found = false
+        val n = if (want.isEmpty()) null else JSONObject(want)
+        for (i in 0 until a.length()) { val e = a.optJSONObject(i) ?: continue
+            if (e.opt("id")?.toString() != id) { out.put(e); continue }
+            found = true; if (n == null) continue
+            n.keys().forEach { k -> e.put(k, n.get(k)) }; out.put(e) }
+        if (!found && n != null) { val r = org.json.JSONArray().put(n); for (i in 0 until out.length()) r.put(out.get(i)); return r }
+        return out
+    }
+    private fun bookSame(a: org.json.JSONArray, w: W): Boolean {
+        val id = w.field.removePrefix("b:"); val want = (w.value as? String).orEmpty()
+        val e = libFind(a, id)
+        if (want.isEmpty()) return e == null
+        val n = try { JSONObject(want) } catch (ex: Exception) { return true }
+        if (e == null || listOf("title", "author", "dateCompleted", "notes").any { e.optString(it) != n.optString(it) } || e.optDouble("rating", 0.0) != n.optDouble("rating", 0.0)) return false
+        val x = e.optJSONArray("readingNotes") ?: org.json.JSONArray(); val y = n.optJSONArray("readingNotes") ?: org.json.JSONArray()
+        if (x.length() != y.length()) return false
+        for (i in 0 until x.length()) { val p = x.optJSONObject(i) ?: return false; val q = y.optJSONObject(i) ?: return false
+            if ((NOTE_KEYS + "isoDate").any { p.optString(it) != q.optString(it) }) return false }
+        return true
+    }
+
     /** Page copy of habits2_state vs a waiting habit change: true when the page already holds it. */
     private fun habitSame(o: JSONObject, w: W): Boolean {
         val id = w.field.removePrefix("h:"); val e = o.optJSONObject("logs")?.optJSONObject(w.date)?.optJSONObject(id)
@@ -256,6 +350,14 @@ object LifeWrite {
             if (done) persist(ctx)
             return if (changed) arr.toString() else v
         }
+        if (k == "library_books") {
+            val mine = waiting.values.filter { it.field.startsWith("b:") }; if (mine.isEmpty()) return v
+            var arr = try { org.json.JSONArray(v) } catch (e: Exception) { return v }
+            var changed = false; var done = false
+            mine.forEach { w -> if (bookSame(arr, w)) { waiting.remove(keyOf(w.date, w.field)); done = true; bump(ctx, "inStep") } else { arr = bookPut(arr, w); changed = true } }
+            if (done) persist(ctx)
+            return if (changed) arr.toString() else v
+        }
         if (isReviewKey(k)) {
             val mine = waiting.values.filter { it.date == k }; if (mine.isEmpty()) return v
             val o = try { JSONObject(v) } catch (e: Exception) { return v }
@@ -266,7 +368,7 @@ object LifeWrite {
             return if (changed) o.toString() else v
         }
         if (!k.startsWith("planner_")) return v
-        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") && !it.field.startsWith("e:") }; if (mine.isEmpty()) return v
+        val date = k.removePrefix("planner_"); val mine = waiting.values.filter { it.date == date && !it.field.startsWith("h:") && !it.field.startsWith("e:") && !it.field.startsWith("b:") }; if (mine.isEmpty()) return v
         val o = try { JSONObject(v) } catch (e: Exception) { return v }
         var changed = false; var done = false
         mine.forEach { w ->
@@ -289,7 +391,7 @@ object LifeWrite {
     fun lastSave(ctx: Context) = p(ctx).getLong("last_saves", 0L)
     fun info(ctx: Context): String { val sp = p(ctx); val isToday = sp.getString("day", "") == today()
         val n = if (isToday) sp.getInt("saves", 0) else 0; val w = waitingCount(ctx)
-        return "Daily, Wellness, Meditation, Habits, Calendar & Reviews saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
+        return "Daily, Wellness, Meditation, Habits, Calendar, Reviews & Library saved by BeyondStride · " + (if (n > 0) "$n today" else "none yet today") +
             if (w == 0) " · Command Center in step" else " · $w waiting for the Command Center" }
     /** Something has waited more than an hour without the Command Center taking it. */
     fun stuck(ctx: Context): Boolean { val o = oldestWaiting(ctx); return waitingCount(ctx) > 0 && o > 0 && System.currentTimeMillis() - o > 3600_000L }

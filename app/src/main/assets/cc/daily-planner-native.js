@@ -390,6 +390,11 @@
       if(!Array.isArray(books[i].readingNotes))books[i].readingNotes=[];idx=Number(idx);if(idx>=0&&idx<books[i].readingNotes.length)books[i].readingNotes[idx]=note;else books[i].readingNotes.unshift(note);
       saveBooks(books);return libDone();},
     bookNoteDelete:function(id,idx){var books=getBooks(),i=bookIdx(books,id);if(i<0||!Array.isArray(books[i].readingNotes))return false;books[i].readingNotes.splice(Number(idx),1);saveBooks(books);return libDone();},
+    // ✍️ Dec 25 2026 (LifeWrite Step 2f): BeyondStride saves a book in its own copy first, then sends the whole book here.
+    // Both set (never toggle), so sending again is safe; an unknown id adds the book at the top like bookSave.
+    bookPut:function(json){var n;try{n=JSON.parse(json);}catch(e){return false;}if(!n||n.id==null||!String(n.title||'').trim())return false;
+      var books=getBooks(),i=bookIdx(books,n.id);if(i>=0)books[i]=Object.assign({},books[i],n);else books.unshift(n);saveBooks(books);return libDone();},
+    bookDel:function(id){var books=getBooks(),i=bookIdx(books,id);if(i>=0){books.splice(i,1);saveBooks(books);}return libDone();},
     bookOpen:function(id){try{var b=document.getElementById('hm-library');if(b)b.click();bookCollapsed.delete(Number(id));bookCollapsed.delete(id);renderLibrary();setTimeout(function(){var e=document.getElementById('bookBody_'+id);if(e)e.scrollIntoView({block:'center'});},120);}catch(e){return false;}return true;},
     planCreate:function(title,author,h,m,start,finish){title=String(title||'').trim();author=String(author||'').trim();h=Math.max(0,parseInt(h,10)||0);m=Math.max(0,parseInt(m,10)||0);
       if(!title)return 'Enter the audiobook name first.';if(!author)return 'Enter the audiobook author.';if(m>59)return 'Additional minutes must be between 0 and 59.';

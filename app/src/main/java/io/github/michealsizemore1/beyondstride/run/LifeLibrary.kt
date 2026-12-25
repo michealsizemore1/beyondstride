@@ -47,18 +47,24 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
     private val pMins = LifeUi.field(act, "Minutes").apply { inputType = android.text.InputType.TYPE_CLASS_NUMBER }
     private val pStart = LifeUi.field(act, "Start date (yyyy-mm-dd)"); private val pEnd = LifeUi.field(act, "Finish by (yyyy-mm-dd)")
 
-    private fun listen(id: String, v: String) = web.evaluateJavascript("window.ccNative&&ccNative.setListen(${JSONObject.quote(id)},${JSONObject.quote(v)})", null)
+    private fun listen(id: String, v: String) = LifeWrite.listen(act, web, id, v)
     private fun card() = RunUi.card(act).apply { layoutParams = LifeUi.lp(d(12)) }
     private fun label(t: String) = RunUi.text(act, t, BLUE, 12f, true).apply { setPadding(0, d(8), 0, d(3)) }
 
     fun load(fresh: Boolean = false) {
         if (fresh) web.evaluateJavascript("window.ccNative&&ccNative.bookCoversReset&&ccNative.bookCoversReset()", null)
-        web.evaluateJavascript("window.ccNative&&ccNative.libraryPage?ccNative.libraryPage(${JSONObject.quote(sort)}):null") { r ->
-            data = LifeUi.obj(r) ?: return@evaluateJavascript
-            data?.let { LifeLibraryData.check(act, sort, it) }
-            if (listOf(what, time, pBook, pAuthor, pHours, pMins, pStart, pEnd).any { it.hasFocus() }) return@evaluateJavascript   // don't pull the field out from under the keyboard
-            draw(); loadCovers(3)
-            if (fresh) checkCovers()
+        val so = sort
+        web.evaluateJavascript(LifeRead.wrap("window.ccNative&&ccNative.libraryPage?ccNative.libraryPage(${JSONObject.quote(so)}):null")) { r ->
+            val (hooked, raw) = LifeRead.unwrap(r)
+            val cj = try { raw?.let { JSONObject(it) } } catch (e: Exception) { null } ?: return@evaluateJavascript
+            LifeLibraryData.check(act, so, JSONObject(cj.toString()))
+            // Dec 25 2026: the values come from BeyondStride's copy (layout, week chart and plan from the page).
+            LifeRead.read(act, LifeRead.use(act, LifeRead.Area.LIBRARY, hooked), { c -> JSONObject(cj.toString()).also { LifeRead.mergeLibrary(it, LifeLibraryData.page(c, so)) } }) { mj ->
+                data = mj ?: cj
+                if (listOf(what, time, pBook, pAuthor, pHours, pMins, pStart, pEnd).any { it.hasFocus() }) return@read   // don't pull the field out from under the keyboard
+                draw(); loadCovers(3)
+                if (fresh) checkCovers()
+            }
         }
     }
     /** 🖼️ A short line under the book list: covers saved on this phone and whether they match your books (to track down missing covers). */
@@ -111,7 +117,7 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
         view.addView(card().apply {
             st = j.optString("state"); LifeUi.paintBox(box, st)
             box.setOnClickListener { st = LifeUi.CYCLE[(LifeUi.CYCLE.indexOf(st) + 1) % LifeUi.CYCLE.size]; LifeUi.paintBox(box, st)
-                web.evaluateJavascript("window.ccNative&&ccNative.setCheck('gaAudiobook',${JSONObject.quote(st)})", null) }
+                LifeWrite.check(act, web, null, "gaAudiobook", st) }
             (box.parent as? android.view.ViewGroup)?.removeView(box)
             addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                 addView(box, LinearLayout.LayoutParams(d(28), d(28)))
@@ -219,7 +225,7 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
             b("🖼️ Cover", 0xFF4F46E5.toInt(), Color.WHITE) { coverDialog(b) }
             b("✏️ Edit", 0xFF26302C.toInt(), Color.WHITE) { bookDialog(b) }
             b("✕ Delete", 0xFF3A1F22.toInt(), 0xFFF87171.toInt()) {
-                AlertDialog.Builder(act).setMessage("Remove this book from your library?").setPositiveButton("Remove") { _, _ -> web.evaluateJavascript("window.ccNative&&ccNative.bookDelete(${JSONObject.quote(id)})") { load() } }.setNegativeButton("Keep", null).show() } })
+                AlertDialog.Builder(act).setMessage("Remove this book from your library?").setPositiveButton("Remove") { _, _ -> LifeWrite.bookDelete(act, web, id) { load() } }.setNegativeButton("Keep", null).show() } })
         if (b.optString("notes").isNotBlank()) c.addView(RunUi.text(act, b.optString("notes"), 0xFFD1D5DB.toInt(), 13f).apply {
             background = RunUi.rounded(0xFF232B28.toInt(), d(8).toFloat()); setPadding(d(10), d(8), d(10), d(8)) }, LifeUi.lp(d(6)))
         val notes = b.optJSONArray("readingNotes") ?: JSONArray(); val nOpen = id in notesOpen
@@ -233,7 +239,7 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
                     addView(RunUi.text(act, n.optString("date") + (n.optString("chapter").takeIf { it.isNotBlank() }?.let { " — $it" } ?: ""), RunUi.MUTED, 11f, true), LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                     addView(RunUi.text(act, "✏️", BLUE, 13f).apply { setPadding(d(6), 0, d(8), 0); setOnClickListener { noteDialog(id, i, n) } })
                     addView(RunUi.text(act, "✕", RunUi.DIM, 13f).apply { setOnClickListener {
-                        AlertDialog.Builder(act).setMessage("Delete this note?").setPositiveButton("Delete") { _, _ -> web.evaluateJavascript("window.ccNative&&ccNative.bookNoteDelete(${JSONObject.quote(id)},$i)") { load() } }.setNegativeButton("Keep", null).show() } }) })
+                        AlertDialog.Builder(act).setMessage("Delete this note?").setPositiveButton("Delete") { _, _ -> LifeWrite.bookNoteDelete(act, web, id, i) { load() } }.setNegativeButton("Keep", null).show() } }) })
                 n.optString("quote").takeIf { it.isNotBlank() }?.let { addView(RunUi.text(act, "“$it”", 0xFFC7D2FE.toInt(), 13f).apply { setTypeface(typeface, Typeface.ITALIC); setPadding(0, d(4), 0, 0) }) }
                 listOf("summary" to "Summary", "insights" to "💡 Key Insights", "application" to "🎯 Application", "questions" to "❓ Questions").forEach { (k, l) ->
                     n.optString(k).takeIf { it.isNotBlank() }?.let { addView(RunUi.text(act, l, BLUE, 11f, true).apply { setPadding(0, d(6), 0, 0) }); addView(RunUi.text(act, it, Color.WHITE, 13f)) } }
@@ -332,7 +338,7 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
         AlertDialog.Builder(act).setTitle(if (b == null) "Add Book" else "✏️ Editing: ${b.optString("title")}").setView(sv)
             .setPositiveButton(if (b == null) "Save Book" else "Save Changes") { _, _ ->
                 if (t.text.isBlank()) return@setPositiveButton
-                web.evaluateJavascript("window.ccNative&&ccNative.bookSave(${JSONObject.quote(b?.optString("id") ?: "")},${JSONObject.quote(t.text.toString())},${JSONObject.quote(a.text.toString())},${JSONObject.quote(dt.text.toString())},${stars.rating.toInt()},${JSONObject.quote(nt.text.toString())})") { load() } }
+                LifeWrite.book(act, web, b?.optString("id") ?: "", t.text.toString(), a.text.toString(), dt.text.toString(), stars.rating.toInt(), nt.text.toString()) { load() } }
             .setNegativeButton("Cancel", null).show()
     }
     private fun noteDialog(bookId: String, idx: Int, n: JSONObject?) {
@@ -343,8 +349,8 @@ class LifeLibrary(private val act: Activity, private val web: WebView, private v
         AlertDialog.Builder(act).setTitle(if (idx < 0) "📝 Add Reading Note" else "📝 Edit Reading Note").setView(android.widget.ScrollView(act).apply { addView(box) })
             .setPositiveButton("Save Note") { _, _ ->
                 val o = JSONObject(); fields.forEach { (k, e) -> o.put(k, e.text.toString()) }
-                web.evaluateJavascript("window.ccNative&&ccNative.bookNote(${JSONObject.quote(bookId)},$idx,${JSONObject.quote(o.toString())})") { r ->
-                    if (r != "true") AlertDialog.Builder(act).setMessage("Please fill in at least one field.").setPositiveButton("OK", null).show()
+                LifeWrite.bookNote(act, web, bookId, idx, o) { ok ->
+                    if (!ok) AlertDialog.Builder(act).setMessage("Please fill in at least one field.").setPositiveButton("OK", null).show()
                     notesOpen.add(bookId); load() } }
             .setNegativeButton("Cancel", null).show()
     }
