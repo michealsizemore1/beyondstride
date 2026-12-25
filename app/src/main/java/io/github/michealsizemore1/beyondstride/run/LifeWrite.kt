@@ -94,7 +94,13 @@ object LifeWrite {
         if (st == null || h == null) { web?.evaluateJavascript("window.ccNative&&$legacy", null); return }   // copy not ready: as before
         val target = h.optDouble("target", 1.0).takeIf { !it.isNaN() && it > 0 } ?: 1.0
         val old = st.optJSONObject("logs")?.optJSONObject(date)?.optJSONObject(id)
-        val oldStatus = old?.optString("status").orEmpty(); val oldValue = old?.optDouble("value", 0.0)?.takeIf { !it.isNaN() } ?: 0.0
+        // A tap still waiting to reach the copy is the newest state (audit Dec 20 2026: two quick taps read the same old copy,
+        // so + + saved 1 and a second tap on a check habit didn't clear it).
+        load(app)
+        val pend = waiting[keyOf(date, "h:$id")]?.value as? String
+        val pj = pend?.takeIf { it.isNotEmpty() }?.let { try { JSONObject(it) } catch (e: Exception) { null } }
+        val oldStatus = when { pj != null -> pj.optString("s"); pend != null && pend.isEmpty() -> ""; else -> old?.optString("status").orEmpty() }
+        val oldValue = (when { pj != null -> pj.optDouble("v", 0.0); pend != null && pend.isEmpty() -> 0.0; else -> old?.optDouble("value", 0.0) })?.takeIf { !it.isNaN() } ?: 0.0
         var newStatus: String; var newValue: Double; var clear = false
         if (status != null) { newStatus = status
             if (status.isNotEmpty() && oldStatus == status && h.optString("type") == "check") clear = true
