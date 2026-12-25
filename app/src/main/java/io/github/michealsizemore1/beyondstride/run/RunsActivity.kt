@@ -125,7 +125,7 @@ open class RunsActivity : Activity() {
             } catch (e: Exception) { "Couldn't read the plan: ${e.message}" }
             runOnUiThread {
                 Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                startActivity(Intent(this, ActivitiesActivity::class.java))
+                startActivity(Intent(this, ActivitiesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
             }
         }.start()
     }
@@ -365,7 +365,7 @@ open class RunsActivity : Activity() {
                             avg?.let { "7-day average ${f1(it)} lb" }).joinToString(" · ").takeIf { it.isNotEmpty() }
                             ?.let { addView(RunUi.text(ctx, it, RunUi.MUTED, 12f)) }
                     } else addView(RunUi.text(ctx, "⚖️ No wake-up weight yet — step on the scale or add it ▸", RunUi.MUTED, 13f))
-                    setOnClickListener { startActivity(Intent(ctx, NutritionActivity::class.java)) }
+                    setOnClickListener { startActivity(Intent(ctx, NutritionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
                 })
             } catch (e: Exception) { }
             // 😴 Last night: time asleep, BeyondStride's Sleep Score, stages and bed / wake times.
@@ -397,7 +397,7 @@ open class RunsActivity : Activity() {
                 addView(RunUi.text(ctx, todayW?.optString("name") ?: "No workout planned", Color.WHITE, 17f, true))
                 Insights.adherence(ctx, R.today())?.let { a -> if (a.planned > 0 || a.done > 0) addView(RunUi.text(ctx, a.status, a.color, 12f, true)) }
                 PlanAdjust.suggestions(ctx).size.takeIf { it > 0 }?.let { n -> addView(RunUi.text(ctx, "🔧 $n plan adjustment${if (n == 1) "" else "s"} suggested — review in Activities ▸", 0xFFC4B5FD.toInt(), 12f, true).apply {
-                    setPadding(0, dp(4), 0, 0); setOnClickListener { startActivity(Intent(ctx, ActivitiesActivity::class.java)) } }) }
+                    setPadding(0, dp(4), 0, 0); setOnClickListener { startActivity(Intent(ctx, ActivitiesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } }) }
                 todayW?.let { w ->
                     addView(RunUi.text(ctx, io.github.michealsizemore1.beyondstride.Workouts.outline(w, hrMax, hrRest, RunSettings.cp(ctx)).take(4).joinToString("\n"), RunUi.MUTED, 12f))
                     // Just the name and outline here; the full notes are on the Plan tab and the Activities workout card.
@@ -406,7 +406,7 @@ open class RunsActivity : Activity() {
                     addView(RunUi.text(ctx, "Trail: ${t.name} · " + String.format(Locale.US, "%.1f mi", t.lengthM / 1609.344 * (if (oab) 2 else 1)) +
                         (if (oab) " out & back" else ""), 0xFF46C46E.toInt(), 13f, true).apply { setPadding(0, dp(6), 0, 0) })
                 }
-                setOnClickListener { startActivity(Intent(ctx, ActivitiesActivity::class.java)) }
+                setOnClickListener { startActivity(Intent(ctx, ActivitiesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
             })
             // Fuel: today's eating (tap for the Nutrition screen).
             addView(divider())
@@ -414,7 +414,7 @@ open class RunsActivity : Activity() {
                 orientation = LinearLayout.VERTICAL
                 addView(RunUi.text(ctx, "FUEL", RunUi.ACCENT, 11f, true))
                 NutritionUi.glance(this@RunsActivity, this)
-                setOnClickListener { startActivity(Intent(ctx, NutritionActivity::class.java)) }
+                setOnClickListener { startActivity(Intent(ctx, NutritionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
             })
         })
 
@@ -492,7 +492,7 @@ open class RunsActivity : Activity() {
                     "  ·  ${ld.acute} stress, last 7 days", ld.color, 13f, true).apply { setPadding(0, dp(8), 0, 0) })
                 if (ld.ratio != null && ld.ratio > 1.3) addView(RunUi.text(ctx, ld.advice, RunUi.MUTED, 12f))
             }
-            setOnClickListener { startActivity(Intent(ctx, FitnessActivity::class.java)) }
+            setOnClickListener { startActivity(Intent(ctx, FitnessActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
         })
 
         }

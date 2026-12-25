@@ -114,7 +114,7 @@ object Reminders {
     private fun notify(ctx: Context, id: Int, title: String, text: String, open: Class<*>) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel("reminders", "Reminders", NotificationManager.IMPORTANCE_DEFAULT))
-        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, open).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, open).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         try {
             nm.notify(id, android.app.Notification.Builder(ctx, "reminders").setSmallIcon(R.drawable.ic_stat_run).setContentTitle(title)
                 .setContentText(text).setStyle(android.app.Notification.BigTextStyle().bigText(text)).setContentIntent(pi).setAutoCancel(true).build())

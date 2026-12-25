@@ -104,7 +104,7 @@ object CalendarReminders {
     private fun post(ctx: Context, id: Int, title: String?, text: String?) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel("ccevents", "Calendar reminders", NotificationManager.IMPORTANCE_HIGH))
-        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        val pi = PendingIntent.getActivity(ctx, id, Intent(ctx, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         try {
             nm.notify(id, android.app.Notification.Builder(ctx, "ccevents").setSmallIcon(R.drawable.ic_stat_run)

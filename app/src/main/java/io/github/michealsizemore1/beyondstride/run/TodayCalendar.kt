@@ -35,7 +35,7 @@ object TodayCalendar {
         val closed = TodayMarkets.collapsed(ctx, "calendar")
         val head = TodayMarkets.header(ctx, "📅 Calendar", closed) { TodayMarkets.setCollapsed(ctx, "calendar", !closed); fill(act, card) }
         card.addView(head)
-        card.setOnClickListener { try { act.startActivity(Intent(act, LifeActivity::class.java)) } catch (e: Exception) { } }
+        card.setOnClickListener { try { act.startActivity(Intent(act, LifeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) } catch (e: Exception) { } }
         val j = try { JSONObject(p(ctx).getString("json", null) ?: "") } catch (e: Exception) { null }
         if (j == null) { card.addView(RunUi.text(ctx, "Open the Life tab once and your calendar shows here.", RunUi.MUTED, 12f).apply { setPadding(0, d(6), 0, 0) }); return }
         val today = LocalDate.now(); val until = today.plusDays(7)
