@@ -202,3 +202,15 @@ Read this before you change anything. These are the owner's standing decisions.
 ## 🎙 Thirty-One Miles podcast feed (Dec 24 2026, owner chose "BeyondStride sends it")
 - `PodcastWeek.kt`: Saturday from 8 PM (caught up Sun/Mon, from `SysHealth.hourly`) a TRAINING-ONLY summary of the Sun–Sat week (DailySummary lines minus micronutrients/food quality/weight lines; weight only as `weightChangeLb`; next week's plan; race date; load/phase/long run) is PUT to `<db>/nutrition/<pod31 + 24 random>/latest.json` and `/weeks/<Saturday>.json` (the LiveTrack rules' nutrition/$id ≥16 chars node; its own id, not the nutrition key). Off by default; Settings → 🎙 Thirty-One Miles podcast: on/off, send now, copy code (`PodcastWeek.code` = db + path) for the CC repo's weekly "Thirty-One Miles weekly episode" task. Never add blood pressure, Health Records, photos or keys to it. Listed in 🕒 Automatic updates.
 
+
+## Audit fixes (Dec 25 2026, from audits/2026-12-20.md; list with commits in audits/2026-12-25-fixes.md)
+- Wellness ‹ ›: `shift` clears focus (saving the typing to its own day) before changing the day.
+- Today cards (Fuel/weight, workout, Activities, Fitness), TodayCalendar, calendar-reminder and Reminders notifications open tabs with `FLAG_ACTIVITY_REORDER_TO_FRONT` (no stacked copies; a second Life screen would take the shared Command Center page). New tab openings must do the same (or use `RunUi.go`).
+- 🔒 `PhoneRuns.lock(start)` / `PhoneRuns.update(ctx, start) { run -> changed }`: anything that reads a run, waits (network), then saves must use `update`; RunTrim (trim/undo, Fix distance/undo) holds the lock. `RunWeather.fill`/`addWind` merge only what they looked up onto a fresh read.
+- Activities: cards use `PhoneRuns.lightReady` (memory only); missing light copies and missing rain/wind are done by `kickBackground()` (one background pass, 6 lookups at a time, one redraw each phase).
+- Deleted runs: `PhoneRuns.delete` keeps `del_<start>` (runflags); the run listener ignores a `/run/` for a start deleted in the last 60 days and re-sends `/deleted/<start>` (`tellWatchDeleted`), so the watch's resend can't bring it back.
+- Wind backfill remembers checked run files (prefs runweather `extrasChecked`).
+- Habits: a tap starts from the waiting `h:<id>` change when there is one.
+- Ask AI Life mode: saved studies read like `bibleStudyDayText` (study.focus_label/theme/key_verse, answers s/o/a/p); one line per book; no `appMatches` (no run/food data). Running mode: recorded detail (`watchMetrics`) only for the newest 150 runs; context capped at 150k characters.
+- Automatic updates: `fullreview` is marked when yesterday's review is already full (`LifeReviewUpgrade.check`); "📈 MSIZ market hours loop" added to FEEDS (CC starts 13:20, 14:00, 16:30, 19:05 UTC weekdays); the one-time cleanup and the finished Chronicle voice 2 entries removed (its schedule is off in the CC repo).
+- System health: the 🩺 watch crash line has "✓ Got it — clear this line". The second-Today hand-over passes `intent.data`, so a plan link works when Today is open.
