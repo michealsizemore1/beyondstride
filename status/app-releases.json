@@ -64,11 +64,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ebay-app-5/MCS-Treasures.apk"
   },
   "encore-app-": {
-   "n": 7,
+   "n": 8,
    "name": "Encore",
-   "size": 1046735,
-   "tag": "encore-app-7",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/encore-app-7/Encore.apk"
+   "size": 1046851,
+   "tag": "encore-app-8",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/encore-app-8/Encore.apk"
   },
   "frostbite-app-": {
    "n": 4,
@@ -162,11 +162,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/pets-app-4/Pet-Care.apk"
   },
   "premiere-app-": {
-   "n": 6,
+   "n": 7,
    "name": "Premiere",
-   "size": 66061,
-   "tag": "premiere-app-6",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/premiere-app-6/Premiere.apk"
+   "size": 66177,
+   "tag": "premiere-app-7",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/premiere-app-7/Premiere.apk"
   },
   "racer-app-": {
    "n": 9,
@@ -302,5 +302,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-26T18:58:40Z"
+ "updated": "2026-12-26T20:26:53Z"
 }
