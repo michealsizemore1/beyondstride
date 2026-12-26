@@ -1,0 +1,306 @@
+{
+ "apps": {
+  "ace-app-": {
+   "n": 5,
+   "name": "Pacific Ace",
+   "size": 75006,
+   "tag": "ace-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ace-app-5/Pacific-Ace.apk"
+  },
+  "benefits-app-": {
+   "n": 6,
+   "name": "Family Hub",
+   "size": 76613,
+   "tag": "benefits-app-6",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/benefits-app-6/Family-Benefits-Hub.apk"
+  },
+  "bibletrivia-app-": {
+   "n": 1,
+   "name": "Bible Trivia Wheel",
+   "size": 89015,
+   "tag": "bibletrivia-app-1",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bibletrivia-app-1/BibleTriviaWheel.apk"
+  },
+  "books-app-": {
+   "n": 5,
+   "name": "Cindy's Books",
+   "size": 68147,
+   "tag": "books-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/books-app-5/Cindys-Books.apk"
+  },
+  "bookshelf-app-": {
+   "n": 46,
+   "name": "Bookshelf",
+   "size": 1697800,
+   "tag": "bookshelf-app-46",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-app-46/Bookshelf.apk"
+  },
+  "chronicle-app-": {
+   "n": 9,
+   "name": "Chronicle",
+   "size": 1507091,
+   "tag": "chronicle-app-9",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/chronicle-app-9/Chronicle.apk"
+  },
+  "cookbook-app-": {
+   "n": 8,
+   "name": "Cindy's Cookbook",
+   "size": 122499,
+   "tag": "cookbook-app-8",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/cookbook-app-8/Cindys-Cookbook.apk"
+  },
+  "drone-app-": {
+   "n": 3,
+   "name": "Drone Academy",
+   "size": 205322,
+   "tag": "drone-app-3",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/drone-app-3/Drone-Academy.apk"
+  },
+  "ebay-app-": {
+   "n": 5,
+   "name": "MCS Treasures",
+   "size": 166256,
+   "tag": "ebay-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ebay-app-5/MCS-Treasures.apk"
+  },
+  "encore-app-": {
+   "n": 7,
+   "name": "Encore",
+   "size": 1046735,
+   "tag": "encore-app-7",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/encore-app-7/Encore.apk"
+  },
+  "frostbite-app-": {
+   "n": 4,
+   "name": "Frostbite Rally",
+   "size": 95026,
+   "tag": "frostbite-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/frostbite-app-4/Frostbite-Rally.apk"
+  },
+  "guitar-app-": {
+   "n": 1,
+   "name": "Six Strings",
+   "size": 105281,
+   "tag": "guitar-app-1",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/guitar-app-1/Six-Strings.apk"
+  },
+  "health-app-": {
+   "n": 5,
+   "name": "Health Records",
+   "size": 69821,
+   "tag": "health-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/health-app-5/Health-Records.apk"
+  },
+  "hiddenword-app-": {
+   "n": 3,
+   "name": "Hidden Word",
+   "size": 80916,
+   "tag": "hiddenword-app-3",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/hiddenword-app-3/Hidden-Word.apk"
+  },
+  "hopper-app-": {
+   "n": 5,
+   "name": "Highway Hopper",
+   "size": 66882,
+   "tag": "hopper-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/hopper-app-5/Highway-Hopper.apk"
+  },
+  "minigolf-app-": {
+   "n": 4,
+   "name": "Mini Golf",
+   "size": 87331,
+   "tag": "minigolf-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/minigolf-app-4/Mini-Golf.apk"
+  },
+  "money-app-": {
+   "n": 60,
+   "name": "M&C Money",
+   "size": 6443251,
+   "tag": "money-app-60",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/money-app-60/MC-Money.apk"
+  },
+  "moto-app-": {
+   "n": 4,
+   "name": "Throttle Ridge",
+   "size": 67718,
+   "tag": "moto-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/moto-app-4/Throttle-Ridge.apk"
+  },
+  "msiz-app-": {
+   "n": 10,
+   "name": "MSIZ Terminal",
+   "size": 315024,
+   "tag": "msiz-app-10",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/msiz-app-10/MSIZ-Terminal.apk"
+  },
+  "ncaatf-app-": {
+   "n": 7,
+   "name": "NCAA Track & Field",
+   "size": 54783,
+   "tag": "ncaatf-app-7",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ncaatf-app-7/NCAA-Track-Field.apk"
+  },
+  "nfl-app-": {
+   "n": 4,
+   "name": "NFL Gameday",
+   "size": 64991,
+   "tag": "nfl-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/nfl-app-4/NFL-Gameday.apk"
+  },
+  "nhl-app-": {
+   "n": 4,
+   "name": "NHL Faceoff",
+   "size": 61607,
+   "tag": "nhl-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/nhl-app-4/NHL-Faceoff.apk"
+  },
+  "pets-app-": {
+   "n": 4,
+   "name": "Pet Care",
+   "size": 69381,
+   "tag": "pets-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/pets-app-4/Pet-Care.apk"
+  },
+  "premiere-app-": {
+   "n": 6,
+   "name": "Premiere",
+   "size": 66061,
+   "tag": "premiere-app-6",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/premiere-app-6/Premiere.apk"
+  },
+  "racer-app-": {
+   "n": 9,
+   "name": "Road Racer",
+   "size": 98362,
+   "tag": "racer-app-9",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/racer-app-9/Road-Racer.apk"
+  },
+  "range-app-": {
+   "n": 5,
+   "name": "Range Log",
+   "size": 76957,
+   "tag": "range-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/range-app-5/Range-Log.apk"
+  },
+  "records-app-": {
+   "n": 5,
+   "name": "Cindy's Records",
+   "size": 60967,
+   "tag": "records-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/records-app-5/Cindys-Records.apk"
+  },
+  "retirement-app-": {
+   "n": 21,
+   "name": "Retirement Planner",
+   "size": 842338,
+   "tag": "retirement-app-21",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/retirement-app-21/Retirement-Planner.apk"
+  },
+  "runstudio-app-": {
+   "n": 17,
+   "name": "Run Studio",
+   "size": 3217558,
+   "tag": "runstudio-app-17",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/runstudio-app-17/Run-Studio.apk"
+  },
+  "skypacer-app-": {
+   "n": 5,
+   "name": "Sky Pacer",
+   "size": 70874,
+   "tag": "skypacer-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/skypacer-app-5/Sky-Pacer.apk"
+  },
+  "spanish-app-": {
+   "n": 5,
+   "name": "Luma Spanish",
+   "size": 84258,
+   "tag": "spanish-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/spanish-app-5/Luma-Spanish.apk"
+  },
+  "stickschool-app-": {
+   "n": 9,
+   "name": "Stick School",
+   "size": 244659,
+   "tag": "stickschool-app-9",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/stickschool-app-9/Stick-School.apk"
+  },
+  "strength-app-": {
+   "n": 3,
+   "name": "Stride Strength",
+   "size": 74303,
+   "tag": "strength-app-3",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/strength-app-3/Stride-Strength.apk"
+  },
+  "strike-app-": {
+   "n": 4,
+   "name": "Silent Strike",
+   "size": 65954,
+   "tag": "strike-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/strike-app-4/Silent-Strike.apk"
+  },
+  "thew-app-": {
+   "n": 4,
+   "name": "The W",
+   "size": 63511,
+   "tag": "thew-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/thew-app-4/The-W.apk"
+  },
+  "top25-app-": {
+   "n": 4,
+   "name": "Saturday Top 25",
+   "size": 70403,
+   "tag": "top25-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/top25-app-4/Saturday-Top-25.apk"
+  },
+  "trackfield-app-": {
+   "n": 5,
+   "name": "Track & Field",
+   "size": 81040,
+   "tag": "trackfield-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/trackfield-app-5/Track-Field.apk"
+  },
+  "trivia-app-": {
+   "n": 6,
+   "name": "Trivia Wheel",
+   "size": 103387,
+   "tag": "trivia-app-6",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/trivia-app-6/TriviaWheel.apk"
+  },
+  "upkeep-app-": {
+   "n": 5,
+   "name": "Vehicle Upkeep",
+   "size": 66761,
+   "tag": "upkeep-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/upkeep-app-5/Vehicle-Upkeep.apk"
+  },
+  "whodunit-app-": {
+   "n": 7,
+   "name": "Whodunit",
+   "size": 84949,
+   "tag": "whodunit-app-7",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/whodunit-app-7/Whodunit.apk"
+  },
+  "words-app-": {
+   "n": 4,
+   "name": "Word Puzzles",
+   "size": 80671,
+   "tag": "words-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/words-app-4/Word-Puzzles.apk"
+  },
+  "xc-app-": {
+   "n": 7,
+   "name": "Cross Country",
+   "size": 59165,
+   "tag": "xc-app-7",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/xc-app-7/Cross-Country.apk"
+  },
+  "yahtzee-app-": {
+   "n": 5,
+   "name": "Yahtzee",
+   "size": 63935,
+   "tag": "yahtzee-app-5",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
+  }
+ },
+ "updated": "2026-12-26T18:58:40Z"
+}
