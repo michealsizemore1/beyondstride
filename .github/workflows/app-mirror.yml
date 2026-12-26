@@ -1,0 +1,34 @@
+name: Copy app updates
+
+# Copies each companion app's newest APK into a release of this repo and writes status/app-releases.json,
+# which BeyondStride's Apps tab → ⬆️ App updates reads (Dec 26 2026, owner: update all apps from BeyondStride,
+# with the phone tied only to BeyondStride). Copies are made as releases with make_latest=false, so they never
+# become BeyondStride's own "latest" build; the copy an update replaces is deleted.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-mirror
+  cancel-in-progress: false
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy new APKs
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/app_mirror.py
+      - name: Save the list
+        run: |
+          git add status/app-releases.json 2>/dev/null || exit 0
+          git diff --cached --quiet && exit 0
+          git -c user.email=noreply@anthropic.com -c user.name="App update copier" commit -m "App updates list"
+          for i in 1 2 3 4 5; do git pull --rebase -q && git push -q && break; sleep 10; done

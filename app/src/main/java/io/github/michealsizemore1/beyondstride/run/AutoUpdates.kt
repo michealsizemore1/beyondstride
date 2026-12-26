@@ -108,6 +108,7 @@ object AutoUpdates {
             Job("🍝", "Pre-fueling reminder", Sched("5–9 PM the evening before a hard or long workout (only then)"), sh(ctx, "prefuel")),
             Job("🌱", "Copy of your Life data", Sched("While the Life tab is open: every 10 minutes"), LifeStore.lastOk(ctx)),
             Job("🎧", "Chronicle → Bible Audio check", Sched("Each time the Life tab starts"), sh(ctx, "chronicle")),
+            Job("⬆️", "App updates check (Apps tab; new versions are copied into BeyondStride's repo hourly by its \"Copy app updates\" workflow)", Sched("When you tap Check on the Apps tab"), sh(ctx, "appupdates")),
             Job("🌤", "Weather for Today", Sched("About hourly while you use Today"), sp("todayweather").getLong("at", 0L)),
         ).onEach { if (it.last <= 0L) it.sched.since = first }
     }
