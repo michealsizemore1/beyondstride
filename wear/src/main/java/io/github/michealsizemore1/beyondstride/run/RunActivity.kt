@@ -728,11 +728,34 @@ class RunActivity : Activity() {
             }
             col.addView(box)
         }
-        // 📚 Bookshelf watch app: a shortcut when it's installed (Dec 25 2026: BeyondStride no longer installs it).
-        if (io.github.michealsizemore1.beyondstride.Updater.bookshelfInstalled(this)) {
+        // 📚 🎵 Companion watch apps (Dec 26 2026): install from BeyondStride's own copies (no Wear Installer), open once installed.
+        for (wa in io.github.michealsizemore1.beyondstride.Updater.WATCH_APPS) {
+            val U = io.github.michealsizemore1.beyondstride.Updater
             val box = card2()
-            box.addView(label("📚 Bookshelf", Color.WHITE, 12f, true)); box.addView(label("Open your books · it updates itself", C.MUTED, 10f))
-            box.setOnClickListener { try { startActivity(packageManager.getLaunchIntentForPackage(io.github.michealsizemore1.beyondstride.Updater.BOOKSHELF_PKG)) } catch (e: Exception) { } }
+            val has = U.installed(this, wa.pkg)
+            val up = getSharedPreferences("updater", 0)
+            val st = label(if (has) "Open · it updates itself" else "${wa.what} · downloads and installs it", C.MUTED, 10f)
+            box.addView(label(if (has) "${wa.icon} ${wa.name}" else "${wa.icon} Install ${wa.name}", Color.WHITE, 12f, true)); box.addView(st)
+            box.setOnClickListener {
+                if (U.installed(this, wa.pkg)) { try { startActivity(packageManager.getLaunchIntentForPackage(wa.pkg)) } catch (e: Exception) { }; return@setOnClickListener }
+                if (!U.canInstall(this)) { st.text = "Turn on \"Allow from this source\", then tap again"; try { startActivity(U.permissionIntent(this)) } catch (e: Exception) { }; return@setOnClickListener }
+                st.text = "Downloading…"
+                Thread { val err = U.installWatchApp(applicationContext, wa) { pct -> runOnUiThread { st.text = "Downloading… $pct%" } }
+                    runOnUiThread { st.text = err ?: "Installing… confirm on the screen that opens"
+                        if (err == null) {
+                            val start = System.currentTimeMillis(); up.edit().remove("err_" + wa.pkg).apply()
+                            val h = android.os.Handler(mainLooper)
+                            val poll = object : Runnable { override fun run() {
+                                val e = up.getString("err_" + wa.pkg, null)
+                                when {
+                                    up.getLong("at_" + wa.pkg, 0L) > start || U.installed(this@RunActivity, wa.pkg) -> st.text = "Installed ✓ — find ${wa.name} in the watch's apps"
+                                    e != null -> st.text = "Didn't install: $e"
+                                    System.currentTimeMillis() - start > 90_000 -> st.text = "No answer from the installer — tap to try again"
+                                    else -> h.postDelayed(this, 1000)
+                                } } }
+                            h.postDelayed(poll, 1000)
+                        } } }.start()
+            }
             col.addView(box)
         }
         // ⌚ BeyondStride watch face (a separate small app).

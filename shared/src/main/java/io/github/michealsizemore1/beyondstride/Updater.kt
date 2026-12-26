@@ -103,6 +103,24 @@ object Updater {
     const val BOOKSHELF_PKG = "com.sizemore.bookshelf"
     fun bookshelfInstalled(ctx: Context) = try { ctx.packageManager.getPackageInfo(BOOKSHELF_PKG, 0); true } catch (e: Exception) { false }
 
+    // ⌚ Companion watch apps installed from BeyondStride's watch Settings (Dec 26 2026, owner: no Wear Installer, like
+    // Bookshelf before). Downloads only from THIS repo: the "Copy app updates" workflow copies the newest
+    // bookshelf-watch-N / encore-watch-N APKs here and lists them in status/app-releases.json. After installing, each
+    // watch app updates itself. Android asks to confirm the install once.
+    data class WatchApp(val pkg: String, val icon: String, val name: String, val what: String, val key: String)
+    val WATCH_APPS = listOf(
+        WatchApp(BOOKSHELF_PKG, "📚", "Bookshelf", "Your books, audio only", "bookshelf-watch-"),
+        WatchApp("com.sizemore.encore", "🎵", "Encore", "Your music and podcasts", "encore-watch-"))
+    fun installed(ctx: Context, pkg: String) = try { ctx.packageManager.getPackageInfo(pkg, 0); true } catch (e: Exception) { false }
+    fun installWatchApp(ctx: Context, a: WatchApp, progress: (Int) -> Unit = {}): String? {
+        val url = try {
+            val c = (URL("https://raw.githubusercontent.com/michealsizemore1/beyondstride/main/status/app-releases.json?t=" + System.currentTimeMillis() / 60_000)
+                .openConnection() as HttpURLConnection).apply { connectTimeout = 12_000; readTimeout = 15_000; useCaches = false; setRequestProperty("User-Agent", "BeyondStride-app") }
+            org.json.JSONObject(c.inputStream.bufferedReader().readText()).optJSONObject("apps")?.optJSONObject(a.key)?.optString("url")?.takeIf { it.isNotEmpty() }
+        } catch (e: Exception) { null } ?: return "Couldn't find the ${a.name} download — check the watch is online."
+        return install(ctx, Release(0, url, ""), progress, a.pkg, 100_000)
+    }
+
     /** Forget the last check so the next [check] asks GitHub right away. */
     fun forceNext(ctx: Context) = p(ctx).edit().putLong("checked", 0).apply()
     fun lastChecked(ctx: Context) = p(ctx).getLong("checked", 0)
@@ -182,6 +200,10 @@ class UpdateReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 // The app itself restarts on update; the watch face doesn't, so say it's done.
+                Updater.WATCH_APPS.firstOrNull { it.pkg == intent.getStringExtra("pkg") }?.let { a ->
+                    ctx.getSharedPreferences("updater", 0).edit().putLong("at_" + a.pkg, System.currentTimeMillis()).apply()
+                    android.widget.Toast.makeText(ctx, "${a.icon} ${a.name} installed ✓", android.widget.Toast.LENGTH_LONG).show()
+                }
                 if (intent.getStringExtra("pkg") == Updater.FACE_PKG) {
                     ctx.getSharedPreferences("updater", 0).edit().putLong("faceAt", System.currentTimeMillis()).apply()
                     android.widget.Toast.makeText(ctx, "⌚ Watch face installed ✓ — switch to another face and back to see the new version", android.widget.Toast.LENGTH_LONG).show()
@@ -190,6 +212,7 @@ class UpdateReceiver : BroadcastReceiver() {
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "Install didn't finish"
                 if (intent.getStringExtra("pkg") == Updater.FACE_PKG) ctx.getSharedPreferences("updater", 0).edit().putString("faceErr", msg).apply()
+                Updater.WATCH_APPS.firstOrNull { it.pkg == intent.getStringExtra("pkg") }?.let { ctx.getSharedPreferences("updater", 0).edit().putString("err_" + it.pkg, msg).apply() }
                 android.widget.Toast.makeText(ctx, "Update: $msg", android.widget.Toast.LENGTH_LONG).show()
             }
         }

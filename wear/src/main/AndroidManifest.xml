@@ -29,6 +29,7 @@
     <!-- 📚 lets the watch settings see whether the Bookshelf watch app is installed (Dec 24 2026) -->
     <queries>
         <package android:name="com.sizemore.bookshelf" />
+        <package android:name="com.sizemore.encore" />
         <package android:name="io.github.michealsizemore1.beyondstride.watchface" />
     </queries>
 

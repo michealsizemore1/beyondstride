@@ -31,6 +31,8 @@ def api(url, method="GET", data=None, ctype="application/json", raw=False, accep
 
 apps = re.findall(r'Rel\("([^"]+)",\s*"([^"]+)",\s*"([^"]+)",\s*"([^"]+)"\)', open(KT).read())
 want = {prefix: (name, asset) for _, name, prefix, asset in apps}
+# watch apps installed from BeyondStride's watch Settings (Updater.WATCH_APPS)
+want.update({"bookshelf-watch-": ("Bookshelf watch", "Bookshelf-Watch.apk"), "encore-watch-": ("Encore watch", "Encore-Watch.apk")})
 print(len(want), "apps in AppUpdates.kt")
 
 # newest public release with the APK for every prefix in the apps repo
