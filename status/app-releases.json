@@ -35,6 +35,13 @@
    "tag": "bookshelf-app-46",
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-app-46/Bookshelf.apk"
   },
+  "bookshelf-watch-": {
+   "n": 3,
+   "name": "Bookshelf watch",
+   "size": 2109270,
+   "tag": "bookshelf-watch-3",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-watch-3/Bookshelf-Watch.apk"
+  },
   "chronicle-app-": {
    "n": 9,
    "name": "Chronicle",
@@ -69,6 +76,13 @@
    "size": 1046851,
    "tag": "encore-app-8",
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/encore-app-8/Encore.apk"
+  },
+  "encore-watch-": {
+   "n": 2,
+   "name": "Encore watch",
+   "size": 2116990,
+   "tag": "encore-watch-2",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/encore-watch-2/Encore-Watch.apk"
   },
   "frostbite-app-": {
    "n": 4,
@@ -302,5 +316,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-26T20:26:53Z"
+ "updated": "2026-12-26T20:37:19Z"
 }
