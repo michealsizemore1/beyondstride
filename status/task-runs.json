@@ -15,6 +15,11 @@
       "at": "2026-12-25T12:12:55Z",
       "ok": true,
       "note": "skipped: episode 1 is from 2026-12-25"
+    },
+    "cf": {
+      "at": "2026-12-26T13:20:37Z",
+      "ok": true,
+      "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
     }
   }
 }
