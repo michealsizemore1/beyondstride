@@ -134,6 +134,7 @@ object AutoUpdates {
         Triple("albums", "🎸 Album singing-voice refresh", Sched("1st of each month", listOf(t(13, 23)), monthDay = 1, graceMin = 360, since = LocalDate.parse("2026-12-25").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("tyo", "🎙 Ten Years Out weekly episode", Sched("Fridays", listOf(t(5, 12)), setOf(DayOfWeek.FRIDAY), graceMin = 300, since = LocalDate.parse("2026-12-26").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("cf", "🕵️ The Calloway Files weekly episode (Premiere)", Sched("Saturdays", listOf(t(6, 19)), setOf(DayOfWeek.SATURDAY), graceMin = 360, since = LocalDate.parse("2026-12-27").atStartOfDay(DENVER).toInstant().toEpochMilli())),
+        Triple("sf", "🎬 Weekly short film (Premiere)", Sched("Tuesdays", listOf(t(3, 37)), setOf(DayOfWeek.TUESDAY), graceMin = 480, since = LocalDate.parse("2026-12-30").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("ccc", "☕ Cold Case Coffee weekly episode", Sched("Wednesdays", listOf(t(5, 33)), setOf(DayOfWeek.WEDNESDAY), graceMin = 300, since = LocalDate.parse("2026-12-26").atStartOfDay(DENVER).toInstant().toEpochMilli())),
         Triple("tom", "🏃 Thirty-One Miles weekly episode", Sched("Sundays", listOf(t(5, 47)), setOf(DayOfWeek.SUNDAY), graceMin = 300, since = LocalDate.parse("2026-12-26").atStartOfDay(DENVER).toInstant().toEpochMilli())),
     )
