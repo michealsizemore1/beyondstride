@@ -23,7 +23,7 @@ object Backup {
         // Nutrition (recent days, food photos & favorites), Activities, training plans, reminders — the Anthropic key is never included.
         "nutrition", "foodlib", "activities", "plans", "reminders", "foodlog", "activitiesUi", "standalone", "nutritionEngine", "hcimport", "nutHistory", "planadjust", "hcweight", "mynotes", "evening", "coach")
     /** Folders and files in the app's storage. */
-    private val DIRS = listOf("runs", "courses")
+    private val DIRS = listOf("runs", "courses", "life_archive")   // life_archive: old Life meal logs moved out of the page (LifeTrim)
     private val FILES = listOf("workout_library.json", "workout_plan.json", "nutrition_history.json")
 
     private fun meta(ctx: Context) = ctx.getSharedPreferences("backup", 0)
@@ -88,7 +88,7 @@ object Backup {
             fun put(name: String, bytes: ByteArray) { z.putNextEntry(ZipEntry(name)); z.write(bytes); z.closeEntry() }
             if (dirs) DIRS.forEach { d ->
                 File(ctx.filesDir, d).listFiles()?.filter { it.isFile }?.forEach { f ->
-                    put("$d/${f.name}", f.readBytes()); if (d == "runs") runs++ else courses++
+                    put("$d/${f.name}", f.readBytes()); if (d == "runs") runs++ else if (d == "courses") courses++
                 }
             }
             FILES.forEach { n -> File(ctx.filesDir, n).takeIf { it.exists() }?.let { put(n, it.readBytes()) } }

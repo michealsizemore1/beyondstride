@@ -347,6 +347,7 @@ object CcEngine {
         web?.evaluateJavascript("window.ccNative&&ccNative.storage?ccNative.storage():''") { r ->
             val o = LifeUi.obj(r) ?: return@evaluateJavascript
             val pct = o.optInt("pct"); lp(app).edit().putInt("pct", pct).apply()
+            LifeTrim.maybe(app, pct)   // 💾 moves old days' big meal logs into the archive when the page is 70%+ full
             val today = java.time.LocalDate.now().toString()
             if (pct >= 80 && lp(app).getString("warned", "") != today) {
                 lp(app).edit().putString("warned", today).apply()
