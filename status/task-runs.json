@@ -1,5 +1,5 @@
 {
-  "note": "Last run of each Claude scheduled task, shown in BeyondStride → Settings → Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
+  "note": "Last run of each Claude scheduled task, shown in BeyondStride \u2192 Settings \u2192 Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
   "tasks": {
     "audit": {
       "at": "2026-12-21T07:01:05Z",
@@ -20,6 +20,11 @@
       "at": "2026-12-26T13:20:37Z",
       "ok": true,
       "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
+    },
+    "tom": {
+      "at": "2026-12-27T12:49:38Z",
+      "ok": true,
+      "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
     }
   }
 }
