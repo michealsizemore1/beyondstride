@@ -29,11 +29,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/books-app-5/Cindys-Books.apk"
   },
   "bookshelf-app-": {
-   "n": 47,
+   "n": 48,
    "name": "Bookshelf",
-   "size": 1698860,
-   "tag": "bookshelf-app-47",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-app-47/Bookshelf.apk"
+   "size": 1698936,
+   "tag": "bookshelf-app-48",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-app-48/Bookshelf.apk"
   },
   "bookshelf-watch-": {
    "n": 3,
@@ -316,5 +316,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-26T20:58:22Z"
+ "updated": "2026-12-27T20:03:22Z"
 }
