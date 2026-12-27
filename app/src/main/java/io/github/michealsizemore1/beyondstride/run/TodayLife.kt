@@ -112,7 +112,7 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
                             val dn = l.count { it.optString("state") == "green" }; val all = dn == l.size
                             addView(LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
                                 background = RunUi.rounded(if (all) 0xFF14532D.toInt() else 0xFF26302C.toInt(), d(10).toFloat()); setPadding(d(10), d(8), d(10), d(8))
-                                addView(RunUi.text(act, icon(g) + " " + g.replace(Regex("^Daily\\s+"), ""), Color.WHITE, 13f, true).apply { isSingleLine = true }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+                                addView(RunUi.text(act, icon(g) + " " + label(g), Color.WHITE, 13f, true).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
                                 addView(RunUi.text(act, "$dn/${l.size}", if (all) 0xFF4ADE80.toInt() else RunUi.MUTED, 13f, true))
                                 setOnClickListener { openLife(sectionFor(g)) } }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f).apply { if (i == 0) marginEnd = d(6) })
                         }
@@ -123,5 +123,7 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
     }
     /** Which Life area a check group opens: Bible → Bible, Meditation → Meditate, Listening → Library, Wellness → Wellness. */
     private fun sectionFor(g: String): String? = when { g.contains("Bible") -> "bible"; g.contains("Meditation") -> "meditate"; g.contains("Listening") -> "library"; g.contains("Wellness") -> "wellness"; else -> null }
+    /** The group's name without its own leading emoji (the icon is added once) and without "Daily"/"Today's" (Dec 27 2026: "🎧 🎧 Today's List…"). */
+    private fun label(g: String) = g.replace(Regex("^[^\\p{L}\\p{N}]+"), "").replace(Regex("^(Daily|Today's)\\s+"), "").trim().replaceFirstChar { it.uppercase() }
     private fun icon(g: String) = when { g.contains("Bible") -> "📖"; g.contains("Meditation") -> "🧘"; g.contains("Listening") -> "🎧"; g.contains("Wellness") -> "❤️"; g.contains("Movement") || g.contains("Exercise") -> "🏃"; else -> "•" }
 }
