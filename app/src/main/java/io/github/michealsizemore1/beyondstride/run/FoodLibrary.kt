@@ -121,7 +121,9 @@ object FoodLibrary {
         if (f.image.isNotEmpty()) return f.image
         ph.optString("n:" + f.name.lowercase().trim()).takeIf { it.isNotEmpty() }?.let { return it }
         val raw = p(ctx).getString("lib", "") ?: ""
-        val map = picCache?.takeIf { it.first.length == raw.length }?.second ?: run {
+        // Audit Dec 28 2026: keyed by length + hash (an edit keeping the same length showed an old picture). The prefs hand
+        // back the same String object until the library changes, so its hash is worked out once, not per food row.
+        val map = picCache?.takeIf { it.first.length == raw.length && it.first.hashCode() == raw.hashCode() }?.second ?: run {
             val m = HashMap<String, String>()
             (healthy(ctx) + favorites(ctx) + meals(ctx).flatMap { it.items }).forEach { if (it.image.isNotEmpty()) m[it.name.lowercase().trim()] = it.image }
             picCache = raw to m; m
