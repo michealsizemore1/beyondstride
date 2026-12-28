@@ -103,6 +103,7 @@ object CcEngine {
                     @JavascriptInterface fun lsBigPart(s: String) { LifeStore.bigPart(s) }
                     @JavascriptInterface fun lsBigEnd(h: String) { LifeStore.bigEnd(context.applicationContext, h) }
                     @JavascriptInterface fun lsIdbManifest(json: String) { LifeStore.idbManifest(context.applicationContext, json) }
+                    @JavascriptInterface fun lsIdbGone(db: String, store: String, keyJson: String) { LifeStore.idbGone(context.applicationContext, db, store, keyJson) }
                 }, "BSNative")
             }.also { web = it }
         }

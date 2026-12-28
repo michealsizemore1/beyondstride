@@ -43,6 +43,13 @@
   // read completely, so BeyondStride only drops missing records from those (a store that timed out is left alone).
   var IDBS=['my_life_command_center_large_storage','BookCoversDB','BookDocumentsDB','BibleImagesDB','OtherUploadsDB','JournalArchiveDB'];
   var IDBP='\u0001idb|';
+  // Real deletions in these stores (a file, cover or archive record removed on purpose) are told to BeyondStride, so it
+  // doesn't put back the last record of a store as "lost". A key range or clear() counts for the whole store.
+  if(typeof IDBObjectStore!=='undefined'&&BSNative.lsIdbGone){(function(){var OS=IDBObjectStore.prototype,odel=OS['delete'],ocl=OS.clear;
+    function gone(st,key,all){try{var db=st.transaction.db.name;if(IDBS.indexOf(db)<0)return;BSNative.lsIdbGone(db,st.name,all?'':JSON.stringify(key));}catch(e){}}
+    OS['delete']=function(key){var r=odel.apply(this,arguments),st=this,all=(typeof IDBKeyRange!=='undefined'&&key instanceof IDBKeyRange);
+      try{r.addEventListener('success',function(){gone(st,key,all);});}catch(e){}return r;};
+    OS.clear=function(){var r=ocl.apply(this,arguments),st=this;try{r.addEventListener('success',function(){gone(st,null,true);});}catch(e){}return r;};})();}
   function isBlob(x){return typeof Blob!=='undefined'&&x instanceof Blob;}
   function blob2(b){return new Promise(function(res){try{var fr=new FileReader();fr.onload=function(){res({__blob:b.type||'',data:fr.result});};fr.onerror=function(){res(null);};fr.readAsDataURL(b);}catch(e){res(null);}});}
   async function plain(v){

@@ -157,6 +157,17 @@ object LifeStore {
     fun lastOk(ctx: Context) = p(ctx).getLong("ok", 0L)
     fun lastInfo(ctx: Context) = listOf(p(ctx).getString("info", "") ?: "", p(ctx).getString("idbinfo", "") ?: "").filter { it.isNotBlank() }.joinToString(" · ")
 
+    // ── Real deletions in the picture/file/journal stores (life-mirror.js → BSNative.lsIdbGone): record name → when, or
+    // "<db>|<store>|*" for a clear / key range. Kept 3 days, so [idbManifest] lets those records go instead of putting them back. ──
+    private fun goneMap(ctx: Context): JSONObject = try { JSONObject(p(ctx).getString("idbGone", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+    fun idbGone(ctx: Context, db: String, store: String, keyJson: String) = ex.execute {
+        try { if (db.isEmpty() || store.isEmpty() || db.contains('|') || store.contains('|')) return@execute
+            val o = goneMap(ctx); val now = System.currentTimeMillis()
+            o.put("$IDB$db|$store|" + (if (keyJson.isEmpty()) "*" else keyJson), now)
+            val old = ArrayList<String>(); o.keys().forEach { k -> if (now - o.optLong(k) > 3 * 86_400_000L) old += k }
+            old.forEach { o.remove(it) }
+            p(ctx).edit().putString("idbGone", o.toString()).apply() } catch (e: Exception) { } }
+
     /** The page's list of IndexedDB records (key → length:hash): drop what's gone, ask for what's new or changed. */
     fun idbManifest(ctx: Context, json: String) = ex.execute {
         val o = try { JSONObject(json) } catch (e: Exception) { p(ctx).edit().putString("idbinfo", "files: " + json.take(80)).apply(); return@execute }
@@ -181,7 +192,11 @@ object LifeStore {
         // still has others were deleted in the page on purpose, so they go.
         val pageN = HashMap<String, Int>(); m.keys().forEach { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); if (pp.size == 3) { val ds = pp[0] + "|" + pp[1]; pageN[ds] = (pageN[ds] ?: 0) + 1 } }
         val missing = have.keys.filter { it.startsWith(IDB) && !m.has(it) && droppable(it) }
-        val (back, gone) = missing.partition { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); dbs != null && (pageN[pp[0] + "|" + pp[1]] ?: 0) == 0 }
+        // A record the page deleted on purpose (recorded by the mirror) goes even when it was the store's last one.
+        val goneRec = goneMap(ctx)
+        fun deleted(k: String): Boolean { if (goneRec.has(k)) return true
+            val pp = k.removePrefix(IDB).split('|', limit = 3); return pp.size == 3 && goneRec.has("$IDB${pp[0]}|${pp[1]}|*") }
+        val (back, gone) = missing.partition { k -> val pp = k.removePrefix(IDB).split('|', limit = 3); dbs != null && (pageN[pp[0] + "|" + pp[1]] ?: 0) == 0 && !deleted(k) }
         gone.forEach { write(ctx, it, null) }; if (gone.isNotEmpty()) saveIdx(ctx)
         if (back.isNotEmpty()) idbBack(ctx, back)
         p(ctx).edit().putLong("idbOk", System.currentTimeMillis()).putBoolean("idbInStep", need.length() + gone.size == 0).putString("idbinfo", "${m.length()} journal/picture/file records" +
