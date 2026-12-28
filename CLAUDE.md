@@ -261,3 +261,8 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## 📅 Posting change (Dec 27 2026, owner: "Yes" to Ten Years Out weekly, Calloway every two weeks)
 - Revised same night (owner: "Ten Years Out on Friday the 1st and the Calloway episode on January 15th"): Ten Years Out posted every FRIDAY 12:00 PM from Jan 1 2027, each made the Friday before (task from Jan 1). The Calloway Files posted every other Friday 1:00 PM from Jan 15 (Jan 15, 29 …), made every other Saturday from Jan 23. status/show-schedule.json (`every`/`anchor`/`from`) and the AutoUpdates labels match; the tasks still wake weekly and skip the off weeks.
+
+## 🔐 Audit fixes (Dec 28 2026, owner: "Fix them all"; list in audits/2026-12-28-fixes.md)
+- BSNative token: the Life pages' sensitive bridge calls (aiStart, lsPut, lsBig*, lsIdbManifest, lsIdbGone) take a per-page-load random token as their first argument (`CcEngine.tokJs/tokOk`, LifeReviewUpgrade has its own); it is given only to the main frame. New bridge methods that spend the key or write Life data must check it too, and JS callers pass `window.__bsTok`.
+- LifeStore sync lets an item go only after the page confirmed a put-back, never an item BeyondStride changed itself, and never while the page is 95%+ full. Real IndexedDB deletions are reported by life-mirror.js (`lsIdbGone`, kept 3 days), so the last record of a store isn't put back.
+- My Schedule renames (`bs_schedule_names[id]`) are a history list [{label,detail,from}] (old single object still read).
