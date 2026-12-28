@@ -187,7 +187,7 @@ class RunSettingsActivity : Activity() {
             if (mh == null || rh == null || c == null || k == null || mh <= rh || k !in 0.8..1.2) {
                 Toast.makeText(ctx, "Check the numbers (calibration is usually 0.95–1.05)", Toast.LENGTH_LONG).show(); return@button
             }
-            RunSettings.save(ctx, mh, rh, c, k, RunSettings.ccUrl(ctx))
+            RunSettings.save(ctx, mh, rh, c, k)
             Toast.makeText(ctx, "Saved — sent to your watch", Toast.LENGTH_SHORT).show()
         }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(16) } })
         // What your sleep and runs suggest for resting HR and CP (moved here from Readiness, audit item 17).

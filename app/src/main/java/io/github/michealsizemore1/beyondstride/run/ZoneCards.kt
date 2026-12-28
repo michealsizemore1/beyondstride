@@ -38,7 +38,7 @@ object ZoneCards {
                 }, RunUi.MUTED, 12f))
                 if (kotlin.math.abs(d) >= 1) addView(RunUi.button(ctx, "Use ${f(mr.first)} bpm for zones", if (kotlin.math.abs(d) >= 3) RunUi.ACCENT else RunUi.CARD,
                     if (kotlin.math.abs(d) >= 3) Color.BLACK else Color.WHITE) {
-                    RunSettings.save(ctx, RunSettings.hrMax(ctx), mr.first, RunSettings.cp(ctx), RunSettings.cal(ctx), RunSettings.ccUrl(ctx))
+                    RunSettings.save(ctx, RunSettings.hrMax(ctx), mr.first, RunSettings.cp(ctx), RunSettings.cal(ctx))
                     Toast.makeText(ctx, "Resting HR set to ${f(mr.first)} — on the watch too", Toast.LENGTH_SHORT).show(); redraw()
                 }.apply { layoutParams = LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(8) } })
             }

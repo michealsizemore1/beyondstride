@@ -147,8 +147,6 @@ object RunSettings {
     fun hrRest(ctx: Context) = p(ctx).getFloat("hrRest", 43.5f).toDouble()
     fun cp(ctx: Context) = p(ctx).getInt("cp", 333)
     fun cal(ctx: Context) = p(ctx).getFloat("cal", 1f).toDouble()
-    fun ccUrl(ctx: Context) = p(ctx).getString("ccUrl", null)
-        ?: "https://michealsizemore1.github.io/ChatGPT-The-Master-App/daily-planner.html"
 
     /** Watch data screens (layout + metric in each spot). */
     fun screens(ctx: Context): org.json.JSONArray = try {
@@ -158,9 +156,9 @@ object RunSettings {
         p(ctx).edit().putString("screens", a.toString()).putLong("settingsAt", System.currentTimeMillis()).apply(); pushToWatch(ctx)
     }
 
-    fun save(ctx: Context, hrMax: Double, hrRest: Double, cp: Int, cal: Double, ccUrl: String) {
+    fun save(ctx: Context, hrMax: Double, hrRest: Double, cp: Int, cal: Double) {
         p(ctx).edit().putFloat("hrMax", hrMax.toFloat()).putFloat("hrRest", hrRest.toFloat())
-            .putInt("cp", cp).putFloat("cal", cal.toFloat()).putString("ccUrl", ccUrl)
+            .putInt("cp", cp).putFloat("cal", cal.toFloat())
             .putLong("settingsAt", System.currentTimeMillis()).apply()
         pushToWatch(ctx)
         // One set of zones — Activities / Fitness and the plan's TRAINING ZONES follow these numbers.
