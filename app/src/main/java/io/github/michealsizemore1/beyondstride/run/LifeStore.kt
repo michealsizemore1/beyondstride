@@ -70,19 +70,36 @@ object LifeStore {
     /** Puts a backup's saved items into the copy (as BeyondStride's own, so they win over the page). On the copy's thread. */
     fun restoreLocal(ctx: Context, ls: JSONObject) = ex.execute {
         try { ls.keys().forEach { k -> val v = ls.optString(k, null) ?: return@forEach; if (!k.startsWith(IDB) && safeName(k) && safeValue(v)) write(ctx, k, v, fromPage = false) }; saveIdx(ctx) } catch (e: Exception) { } }
-    /** Sends [keys]' values from the copy into the page's storage (big ones in parts), then lets the page re-read. */
-    private fun pushToPage(ctx: Context, web: WebView, keys: List<String>) {
+    /** When the page was last reloaded after a big put-back (at most once an hour, so a full page can't reload-loop). */
+    @Volatile private var reloadAt = 0L
+    /** Sends [keys]' values from the copy into the page's storage (big ones in parts), then lets the page re-read.
+     *  [done] (main thread) gets the keys the page really holds afterwards (a full page's setItem fails quietly). */
+    private fun pushToPage(ctx: Context, web: WebView, keys: List<String>, done: ((Set<String>) -> Unit)? = null) {
         if (keys.isEmpty()) return
-        val calls = ArrayList<String>()
+        val calls = ArrayList<String>(); calls += "window.__bsOk=[]"
         keys.forEach { k -> val v = get(ctx, k) ?: return@forEach
-            if (v.length <= 300_000) calls += "try{localStorage.setItem(${JSONObject.quote(k)},${JSONObject.quote(v)})}catch(e){}"
+            val kq = JSONObject.quote(k)
+            val ok = "var __g=localStorage.getItem($kq);if(__g!==null&&__g.length===${v.length})window.__bsOk.push($kq)"
+            if (v.length <= 300_000) calls += "try{localStorage.setItem($kq,${JSONObject.quote(v)});$ok}catch(e){}"
             else { calls += "window.__bsPB=''"
                 var i = 0; while (i < v.length) { var e = minOf(v.length, i + 300_000); if (e < v.length && Character.isHighSurrogate(v[e - 1])) e--
                     calls += "window.__bsPB+=${JSONObject.quote(v.substring(i, e))}"; i = e }
-                calls += "try{localStorage.setItem(${JSONObject.quote(k)},window.__bsPB)}catch(e){}window.__bsPB=null" } }
-        // Many items (an emptied page): reload it so everything it holds in memory starts from the restored data.
-        calls += if (keys.size > 30) "setTimeout(function(){location.reload()},500)" else "try{if(typeof load==='function')load()}catch(e){}"
-        CcEngine.ui.post { calls.forEach { c -> try { web.evaluateJavascript(c, null) } catch (e: Exception) { } } }
+                calls += "try{localStorage.setItem($kq,window.__bsPB);$ok}catch(e){}window.__bsPB=null" } }
+        val many = keys.size > 30
+        CcEngine.ui.post {
+            calls.forEach { c -> try { web.evaluateJavascript(c, null) } catch (e: Exception) { } }
+            try { web.evaluateJavascript("JSON.stringify(window.__bsOk||[])") { r ->
+                val ok = HashSet<String>()
+                try { val a = JSONArray(LifeUi.str(r)); for (i in 0 until a.length()) ok += a.getString(i) } catch (e: Exception) { }
+                // Many items (an emptied page): reload it so everything it holds in memory starts from the restored data —
+                // only when something really went in, and at most once an hour.
+                val now = System.currentTimeMillis()
+                val reload = many && ok.isNotEmpty() && now - reloadAt > 60 * 60_000L
+                if (reload) reloadAt = now
+                try { web.evaluateJavascript(if (reload) "setTimeout(function(){location.reload()},500)" else "try{if(typeof load==='function')load()}catch(e){}", null) } catch (e: Exception) { }
+                try { done?.invoke(ok) } catch (e: Exception) { }
+            } } catch (e: Exception) { }
+        }
     }
     /** After saves already handed to the copy's thread, sends [k]'s value into the open page (if any) so its screens see it now. */
     fun pushSoon(ctx: Context, web: WebView?, k: String, after: String? = null, done: (() -> Unit)? = null) = ex.execute {
@@ -218,17 +235,24 @@ object LifeStore {
                     val need = JSONArray(); val push = ArrayList<String>()
                     m.keys().forEach { k -> val mine = have[k]
                         if (mine == null) need.put(k) else if (mine != m.getString(k)) { if (lm.containsKey(k)) push += k else need.put(k) } }
-                    // Items the page doesn't have: put back into the page — once. If the page drops it again on its own
-                    // (one of its tidy-ups before the listener was on), the copy lets it go the second time.
+                    // Items the page doesn't have: put back into the page. Only once the page CONFIRMED it stored one
+                    // (gonePushed) and then drops it again on its own (one of its tidy-ups before the listener was on) does
+                    // the copy let it go. Never an item BeyondStride changed itself that the page hasn't saved back, and
+                    // never while the page's storage is nearly full (its saves fail there).
                     val pr = p(app); val again = (pr.getStringSet("gonePushed", emptySet()) ?: emptySet()).toMutableSet()
-                    val drop = ArrayList<String>()
-                    have.keys.filter { !it.startsWith(IDB) && !m.has(it) }.forEach { k -> if (k in again) drop += k else { push += k; again += k } }
+                    val full = CcEngine.storagePct(app) >= 95
+                    val drop = ArrayList<String>(); val missing = ArrayList<String>()
+                    have.keys.filter { !it.startsWith(IDB) && !m.has(it) }.forEach { k ->
+                        if (k in again && !lm.containsKey(k) && !full) drop += k else { push += k; missing += k } }
                     again.removeAll { m.has(it) || it in drop }
                     drop.forEach { write(app, it, null) }; if (drop.isNotEmpty()) saveIdx(app)
                     val info = "${have.keys.count { !it.startsWith(IDB) }} items" + (if (need.length() + push.size + drop.size == 0) " · page in step" else " · from the page ${need.length()}, put back into the page ${push.size}" + (if (drop.isNotEmpty()) ", let go ${drop.size}" else ""))
                     pr.edit().putLong("ok", System.currentTimeMillis()).putString("info", info).putStringSet("gonePushed", again)
                         .putBoolean("inStep", true).putInt("pageItems", m.length()).apply()
-                    pushToPage(app, web, push)
+                    pushToPage(app, web, push) { ok -> val conf = missing.filter { it in ok }
+                        // Only put-backs the page confirmed count; the rest are simply put back again next time.
+                        if (conf.isNotEmpty()) ex.execute { try { val s = (p(app).getStringSet("gonePushed", emptySet()) ?: emptySet()).toMutableSet()
+                            s.addAll(conf); p(app).edit().putStringSet("gonePushed", s).apply() } catch (e: Exception) { } } }
                     if (need.length() > 0) CcEngine.ui.post { web.evaluateJavascript("window.__bsmSend?__bsmSend(${JSONObject.quote(need.toString())}):''", null) }
                     CcEngine.ui.post { done(info) }
                     // Then the picture/file and journal stores (heavier: at most every 30 minutes).
