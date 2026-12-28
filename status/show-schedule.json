@@ -3,13 +3,61 @@
  "note": "When each new show is ready (and when to post on YouTube). BeyondStride's ShowCalendar puts the next 8 weeks into the Life calendar. Times are America/Denver. Edit this file when a scheduled task's day or time changes.",
  "weeks": 8,
  "items": [
-  {"key": "sf",   "title": "🎬 New short film ready (Premiere)", "dow": 2, "time": "12:00", "note": "Weekly short film. The Tuesday task starts 3:37 AM; the Blender render takes most of the day, so it may arrive later."},
-  {"key": "ccc",  "title": "☕ Cold Case Coffee ready (Encore)", "dow": 3, "time": "07:00", "note": "New episode of Cold Case Coffee. Open the .podcast file with Encore."},
-  {"key": "tlr",  "title": "🏃 The Long Run ready (Encore)", "dow": 4, "time": "06:30", "note": "New episode of The Long Run (audio podcast). Open the .podcast file with Encore."},
-  {"key": "cfyt", "title": "📺 Post The Calloway Files on YouTube", "dow": 5, "time": "13:00", "reminder": 30, "from": "2027-01-01", "note": "Upload the episode made last Saturday. Title, description, chapters, ad breaks and thumbnail came with it."},
-  {"key": "cf",   "title": "🕵️ The Calloway Files ready (Premiere)", "dow": 6, "time": "20:00", "note": "New episode of The Calloway Files (for Premiere now, YouTube next Friday). The Saturday task starts 6:19 AM; the Blender render takes most of the day."},
-  {"key": "tom",  "title": "🏃 Thirty-One Miles ready (Encore)", "dow": 7, "time": "07:00", "note": "New episode of Thirty-One Miles from this week's training. Open the .podcast file with Encore."},
-  {"key": "tyo",  "title": "🤖 Ten Years Out ready (Premiere + YouTube files)", "dow": 5, "time": "18:00", "every": 2, "anchor": "2027-01-22", "note": "New Ten Years Out video, made the Friday before it posts. Comes with the YouTube MP4, thumbnail, captions and description."},
-  {"key": "tyoyt","title": "📺 Post Ten Years Out on YouTube", "dow": 2, "time": "12:00", "every": 2, "anchor": "2027-01-12", "reminder": 30, "note": "Upload the Ten Years Out video (if it's going on YouTube). Title, description, chapters and thumbnail came with it."}
+  {
+   "key": "ccc",
+   "title": "☕ Cold Case Coffee ready (Encore)",
+   "dow": 3,
+   "time": "07:00",
+   "note": "New episode of Cold Case Coffee. Open the .podcast file with Encore."
+  },
+  {
+   "key": "tlr",
+   "title": "🏃 The Long Run ready (Encore)",
+   "dow": 4,
+   "time": "06:30",
+   "note": "New episode of The Long Run (audio podcast). Open the .podcast file with Encore."
+  },
+  {
+   "key": "cfyt",
+   "title": "📺 Post The Calloway Files on YouTube",
+   "dow": 5,
+   "time": "13:00",
+   "reminder": 30,
+   "from": "2027-01-01",
+   "note": "Upload the episode made last Saturday. Title, description, chapters, ad breaks and thumbnail came with it."
+  },
+  {
+   "key": "cf",
+   "title": "🕵️ The Calloway Files ready (Premiere)",
+   "dow": 6,
+   "time": "20:00",
+   "note": "New episode of The Calloway Files (for Premiere now, YouTube next Friday). The Saturday task starts 6:19 AM; the Blender render takes most of the day."
+  },
+  {
+   "key": "tom",
+   "title": "🏃 Thirty-One Miles ready (Encore)",
+   "dow": 7,
+   "time": "07:00",
+   "note": "New episode of Thirty-One Miles from this week's training. Open the .podcast file with Encore."
+  },
+  {
+   "key": "tyo",
+   "title": "🤖 Ten Years Out ready (Premiere + YouTube files)",
+   "dow": 5,
+   "time": "18:00",
+   "every": 2,
+   "anchor": "2027-01-22",
+   "note": "New Ten Years Out video, made the Friday before it posts. Comes with the YouTube MP4, thumbnail, captions and description."
+  },
+  {
+   "key": "tyoyt",
+   "title": "📺 Post Ten Years Out on YouTube",
+   "dow": 2,
+   "time": "12:00",
+   "every": 2,
+   "anchor": "2027-01-12",
+   "reminder": 30,
+   "note": "Upload the Ten Years Out video (if it's going on YouTube). Title, description, chapters and thumbnail came with it."
+  }
  ]
 }
