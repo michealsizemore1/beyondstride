@@ -10,7 +10,8 @@ import org.json.JSONObject
  *  - sleep, weight, morning HR, steps, BP, pulse and sleep score fill their boxes unless you typed something different
  *    yourself (remembered per day in bsAutoWellness_<date>, shared with the page); steps only go up;
  *  - BP taken → BP check green; weight / sleep there → their checks green; a meditation session today → 🧘 green;
- *    10,000 steps → the steps check green. A box you marked yourself is never changed.
+ *    10,000 steps → the steps check green. A box you marked yourself is never changed, and each check is ticked at most
+ *    once a day (`_checks` in bsAutoWellness_<date>), so clearing one by hand sticks.
  * Saved into BeyondStride's copy first through [LifeWrite.field] / [LifeWrite.check], which also tell the page if it's open.
  */
 object LifeAutoWellness {
@@ -42,6 +43,12 @@ object LifeAutoWellness {
         if (blank("spMeditation")) { val ms = try { JSONArray(LifeStore.get(app, "medit_sessions") ?: "[]") } catch (e: Exception) { JSONArray() }
             if ((0 until ms.length()).any { ms.optJSONObject(it)?.let { o -> o.optString("date") == date && o.optDouble("dur", 0.0) > 0 } == true }) checks += "spMeditation" }
         if (blank("exStepsCheck") && w.optDouble("steps", 0.0) >= 10000) checks += "exStepsCheck"
+        // Audit Dec 28 2026: a box ticked here once and then cleared by hand stayed blank only until the next fill
+        // (blank can't tell "cleared" from "never touched"). Each check is ticked at most once per day ("_checks").
+        val done = prev.optJSONArray("_checks") ?: JSONArray()
+        val doneSet = (0 until done.length()).map { done.optString(it) }.toSet()
+        checks.removeAll { it in doneSet }
+        checks.forEach { done.put(it) }; prev.put("_checks", done)
         val prevS = prev.toString()
         CcEngine.ui.post {
             val web = CcEngine.web
