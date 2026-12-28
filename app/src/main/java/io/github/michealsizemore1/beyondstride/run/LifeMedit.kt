@@ -25,8 +25,8 @@ object LifeMedit {
     fun log(ctx: Context, web: WebView?, mins: Int, notes: String, done: (() -> Unit)? = null) {
         val app = ctx.applicationContext; if (mins <= 0) { done?.invoke(); return }
         val d = today()
-        val verse = LifeStore.get(app, "medit_scripture").orEmpty()
         LifeStore.edit(app, KEY) { cur -> val a = arr(cur)
+            val verse = LifeStore.get(app, "medit_scripture").orEmpty()   // read here, on the copy's thread (not the main thread)
             val list = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.toMutableList()
             val i = list.indexOfFirst { it.optString("date") == d }
             if (i >= 0) { val o = list[i]; o.put("dur", o.optInt("dur") + mins).put("notes", notes).put("verse", verse).put("ts", System.currentTimeMillis()) }

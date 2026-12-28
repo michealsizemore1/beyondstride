@@ -295,8 +295,12 @@ class LifeMore(private val act: Activity, private val web: WebView, private val 
     }
     fun pause() { if (running) stopTimer() }
     private fun loadMeditation() {
+        // 🧘 from BeyondStride's copy (Dec 25 2026), read on the copy's thread (after the saves handed over), not the main thread
+        LifeStore.after { val list = LifeMedit.sessions(act)
+            act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) showMeditation(JSONArray(list)) } }
+    }
+    private fun showMeditation(arr: JSONArray) {
         run {
-            val arr = JSONArray(LifeMedit.sessions(act))   // 🧘 from BeyondStride's copy (Dec 25 2026)
             medLog.removeAllViews()
             if (arr.length() == 0) medLog.addView(RunUi.text(act, "No sessions yet.", RunUi.MUTED, 12f))
             for (i in 0 until minOf(arr.length(), 7)) { val o = arr.getJSONObject(i)

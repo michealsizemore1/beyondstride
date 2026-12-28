@@ -133,7 +133,9 @@ class LifeHabits(private val act: Activity, private val web: WebView, private va
             val lp = { LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { marginStart = d(6) } }
             addView(b("▲", idx > 0) { LifeHabitSetup.move(act, web, h.optString("id"), -1) { load(); changed() } }, lp())
             addView(b("▼", idx < n - 1) { LifeHabitSetup.move(act, web, h.optString("id"), 1) { load(); changed() } }, lp())
-            addView(b("✎", true) { habitDialog(LifeHabitSetup.get(act, h.optString("id"))) }, lp())
+            addView(b("✎", true) { val hid = h.optString("id")   // the habit is read on the copy's thread, not the main thread
+                LifeStore.after { val hh = LifeHabitSetup.get(act, hid)
+                    act.runOnUiThread { if (!act.isFinishing && !act.isDestroyed) habitDialog(hh) } } }, lp())
             addView(b("🗑", true) { AlertDialog.Builder(act).setMessage("Delete \"${h.optString("name")}\" and its tracked history?").setPositiveButton("Delete") { _, _ -> LifeHabitSetup.delete(act, web, h.optString("id")) { load(); changed() } }.setNegativeButton("Keep", null).show() }, lp()) })
         // Controls
         when (h.optString("kind")) {
