@@ -31,7 +31,8 @@
   P.removeItem=function(k){ri.call(this,k);try{if(this===window.localStorage)mark(String(k),null);}catch(e){}};
   P.clear=function(){var ks=[];try{if(this===window.localStorage)for(var i=0;i<this.length;i++)ks.push(this.key(i));}catch(e){}cl.call(this);ks.forEach(function(k){mark(k,null);});};
   // For the check: every key with its length and hash; BeyondStride asks again for any that differ.
-  window.__bsmManifest=function(){var m={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(safe(k)){var v=localStorage.getItem(k)||'';if(okV(v))m[k]=hc(v);}}return JSON.stringify(m);};
+  // Queued saves (700 ms) go first, so a removal made just before the check isn't seen as "the page lost it".
+  window.__bsmManifest=function(){if(t){clearTimeout(t);flush();}var m={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(safe(k)){var v=localStorage.getItem(k)||'';if(okV(v))m[k]=hc(v);}}return JSON.stringify(m);};
   window.__bsmSend=function(keys){var o={};JSON.parse(keys).forEach(function(k){if(safe(k)){var v=localStorage.getItem(k);o[k]=okV(v)?v:null;}});send(o);return 'ok';};
   // ── Stage 1b: the picture/file and journal stores (IndexedDB). Read only: a store that doesn't exist yet is never created. ──
   // Each record becomes one item "\u0001idb|<db>|<store>|<key as JSON>" whose value is JSON [key, value]; pictures kept as
