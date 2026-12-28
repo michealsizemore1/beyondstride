@@ -27,7 +27,14 @@ object LifeBackupNative {
      * Writes [out] from the copy, on the copy's thread (so it includes every save handed over before it). Returns
      * "N items · M pictures/files" or null when it couldn't. Call off the main thread.
      */
-    fun write(ctx: Context, out: File): String? = LifeStore.onCopy(120_000L) {
+    fun write(ctx: Context, out: File): String? {
+        // Set when the caller stopped waiting (timeout): the queued write then never replaces the file later on.
+        val cancelled = java.util.concurrent.atomic.AtomicBoolean(false)
+        val r = writeOnCopy(ctx, out, cancelled)
+        if (r == null) cancelled.set(true)
+        return r
+    }
+    private fun writeOnCopy(ctx: Context, out: File, cancelled: java.util.concurrent.atomic.AtomicBoolean): String? = LifeStore.onCopy(120_000L) {
         val app = ctx.applicationContext
         val tmp = File(out.parentFile, out.name + ".native.tmp")
         var items = 0; var files = 0
@@ -73,6 +80,9 @@ object LifeBackupNative {
             }
             // The whole file must be valid JSON before it replaces the last good one.
             if (items == 0 || !tmp.bufferedReader().use { r -> r.read() == '{'.code }) throw IllegalStateException("empty")
+            // The caller timed out, or a restore put its file in place meanwhile (CcEngine "pending"): keep that file.
+            if (cancelled.get()) throw IllegalStateException("took too long")
+            if (app.getSharedPreferences("lifebackup", 0).getBoolean("pending", false)) throw IllegalStateException("a restore is waiting")
             if (!tmp.renameTo(out)) { out.delete(); if (!tmp.renameTo(out)) throw IllegalStateException("couldn't save the file") }
             val info = "$items items · $files pictures/files"
             p(app).edit().putLong("at", System.currentTimeMillis()).putString("info", info).putString("err", "").apply()
