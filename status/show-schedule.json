@@ -23,20 +23,16 @@
    "dow": 5,
    "time": "13:00",
    "reminder": 30,
-   "from": "2027-01-15",
-   "note": "Every other Friday (Jan 15, 29 …): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it.",
-   "every": 2,
-   "anchor": "2027-01-15"
+   "from": "2027-01-08",
+   "note": "Every Friday from Jan 8 (52 in 2027): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it."
   },
   {
    "key": "cf",
    "title": "🕵️ The Calloway Files ready (Premiere)",
    "dow": 6,
-   "time": "20:00",
-   "note": "New episode of The Calloway Files (every other week; Premiere now, YouTube the next Friday). The Saturday task starts 6:19 AM; the Blender render takes most of the day.",
-   "every": 2,
-   "anchor": "2027-01-23",
-   "from": "2027-01-23"
+   "time": "14:00",
+   "note": "New episode of The Calloway Files (weekly; Premiere now, YouTube the next Friday). The Saturday task starts 6:19 AM; the 2D cartoon renders in under an hour.",
+   "from": "2027-01-09"
   },
   {
    "key": "tom",
