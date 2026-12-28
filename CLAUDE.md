@@ -258,3 +258,6 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## 📺 Show calendar (Dec 27 2026, owner: "Add to my BeyondStride calendar when all new shows will be ready")
 - `ShowCalendar.kt` (once a day from `SysHealth.hourly` and 15 s after the app starts, marks `showcal`; listed in 🕒 Automatic updates) reads `status/show-schedule.json` in this repo and keeps the next 8 weeks of items in the Life calendar through `LifeWrite.event` (ids `show-<key>-<date>`; changed only when the schedule changes; future show events dropped from the schedule are deleted; past and the owner's own events never touched; `reminder` minutes per item, else no reminder). Items: dow 1=Mon…7=Sun, time HH:MM (Denver), optional every/anchor (every other week), from/until. **When a scheduled task's day/time changes or a show starts/stops, edit status/show-schedule.json** (no app update needed).
+
+## 📅 Posting change (Dec 27 2026, owner: "Yes" to Ten Years Out weekly, Calloway every two weeks)
+- Ten Years Out: made every Friday from Jan 15 2027, posted every Tuesday noon from Jan 12. The Calloway Files: made every other Saturday (Jan 9, 23 …), posted every other Friday 1 PM (Jan 1, 15, 29 …). status/show-schedule.json (`every`/`anchor`/`from`) and the AutoUpdates labels match; the tasks still wake weekly and skip the off weeks.
