@@ -625,7 +625,7 @@ async function runJournalDiagnostics(){
     var used=estimate&&Number(estimate.usage),quota=estimate&&Number(estimate.quota);add('Browser storage',true,Number.isFinite(used)&&Number.isFinite(quota)?(used/1048576).toFixed(1)+' MB used of '+(quota/1048576).toFixed(0)+' MB reported':'Local storage available');
   }catch(e){add('Browser storage',false,'Could not estimate available space');}
   add('Local storage',true,'Local-only mode active');
-  add('AI tools',!!journalAIKey(),journalAIKey()?'Anthropic key saved on this device':'Add your Anthropic key in Settings');
+  add('AI tools',!!journalAIKey(),bsNativeAi()?'Life AI uses BeyondStride\'s key':journalAIKey()?'Anthropic key saved on this device':'Add your Anthropic key in Settings');
   var aq=null;try{aq=JSON.parse(localStorage.getItem('meridian_airnow_cache')||'null');}catch(ignore4){}var aqAge=aq&&aq.savedAt?Math.round((Date.now()-Number(aq.savedAt))/3600000):null;add('AirNow AQI',!!(aq&&aq.data),aq&&aq.data?'Last reading '+aqAge+' hour'+(aqAge===1?'':'s')+' ago':'No cached reading yet');
   var backup=localStorage.getItem('journal_last_automatic_backup')||localStorage.getItem('last_backup_ts');add('Recovery backup',!!backup,backup?journalStatusTime(backup):'No backup recorded');
   out.innerHTML=checks.map(function(c){return'<div style="display:grid;grid-template-columns:18px minmax(110px,.7fr) 1fr;gap:6px;padding:5px 0;border-bottom:1px solid #eef2f6;"><span style="color:'+(c.ok?'#15803d':'#b91c1c')+';font-weight:900;">'+(c.ok?'&#x2713;':'!')+'</span><strong>'+escHtml(c.name)+'</strong><span>'+escHtml(c.detail)+'</span></div>';}).join('');
@@ -636,7 +636,7 @@ function loadJournalSettings(){
   document.querySelectorAll('[data-home-pref]').forEach(function(cb){cb.checked=p.homeCards.indexOf(cb.dataset.homePref)>=0;});
   var ai=document.getElementById('settingAIContext');if(ai)ai.checked=p.aiContext!==false;
   var days=document.getElementById('settingBackupDays');if(days)days.value=String(p.backupDays||7);
-  var keyInput=document.getElementById('journalAnthropicKey');if(keyInput)keyInput.value=journalAIKey();
+  var keyInput=document.getElementById('journalAnthropicKey');if(keyInput){keyInput.value=journalStoredAIKey();journalKeyRowNative(keyInput);}
   journalStorageHealth();
   renderJournalRecentUpdates();
 }
@@ -645,9 +645,21 @@ function saveJournalSettings(){
   var ai=document.getElementById('settingAIContext'),days=document.getElementById('settingBackupDays');
   localStorage.setItem('journal_ui_prefs',JSON.stringify({homeCards:cards,aiContext:!ai||ai.checked,backupDays:parseInt(days&&days.value||'7',10)}));
   var keyInput=document.getElementById('journalAnthropicKey'),key=keyInput?keyInput.value.trim():'';
-  if(key)localStorage.setItem('ai_key',key);else localStorage.removeItem('ai_key');
+  if(key==='beyondstride')key='';
+  // Inside BeyondStride (its key does the AI) the hidden key box is left alone; only a stored stand-in is cleaned up.
+  if(bsNativeAi()){if(localStorage.getItem('ai_key')==='beyondstride')localStorage.removeItem('ai_key');}
+  else if(key)localStorage.setItem('ai_key',key);else localStorage.removeItem('ai_key');
   renderJournalHome();closeSettings();v26Toast('Settings saved');
 }
+// Inside BeyondStride the key row is hidden and a note says the Life AI uses BeyondStride's key.
+function journalKeyRowNative(keyInput){try{
+  var grp=keyInput.closest('.journal-settings-group');if(!grp)return;var on=bsNativeAi();
+  Array.prototype.forEach.call(grp.children,function(el){if(el.tagName!=='H3'&&el.id!=='journalBsKeyNote')el.style.display=on?'none':'';});
+  var note=document.getElementById('journalBsKeyNote');
+  if(on&&!note){note=document.createElement('p');note.id='journalBsKeyNote';note.style.cssText='font-size:.8rem;margin:0;color:#667085;line-height:1.5;';
+    note.textContent='Life AI uses BeyondStride\'s key (set in BeyondStride → Settings → AI key). No key is needed here.';grp.appendChild(note);}
+  if(note)note.style.display=on?'':'none';
+}catch(e){}}
 function toggleJournalAIKeyVisibility(){
   var input=document.getElementById('journalAnthropicKey');if(!input)return;
   input.type=input.type==='password'?'text':'password';

@@ -47,7 +47,12 @@ function journalCloudWithTimeout(promise,ms,message){
 function journalAIAvailable(){return !!journalAIKey();}
 function journalAIKey(){
   if(bsNativeAi())return 'beyondstride';
-  try{return String(localStorage.getItem('ai_key')||'').trim();}catch(e){return'';}
+  return journalStoredAIKey();
+}
+// The page's own saved key only. 'beyondstride' is journalAIKey()'s stand-in for "BeyondStride sends it", never a real
+// key: a stored copy of it (saved by the old settings dialog) counts as no key.
+function journalStoredAIKey(){
+  try{var k=String(localStorage.getItem('ai_key')||'').trim();return k==='beyondstride'?'':k;}catch(e){return'';}
 }
 
 // ── AI Daily Goals: scan the last 7 days for shortcomings, suggest 3 goals ──
