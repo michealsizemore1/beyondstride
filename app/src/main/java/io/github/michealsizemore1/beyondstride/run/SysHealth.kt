@@ -129,6 +129,7 @@ object SysHealth {
         try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
         try { RunWeather.backfillWind(ctx) } catch (e: Exception) { }   // 🌬️ wind along the route for older runs (25 a day)
         try { PodcastWeek.weekly(ctx) } catch (e: Exception) { }   // 🎙 Thirty-One Miles: the week's training summary for the podcast
+        try { ShowCalendar.daily(ctx) } catch (e: Exception) { }   // 📺 when each new show is ready → Life calendar (once a day)
         if (!warnOn(ctx)) return
         val bad = problems(ctx); if (bad.isEmpty()) return
         val today = java.time.LocalDate.now().toString(); if (p(ctx).getString("notified", "") == today) return
