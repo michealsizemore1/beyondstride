@@ -22,6 +22,8 @@ object SelfCheck {
     data class Finding(val icon: String, val text: String, val fix: String, val keys: List<String> = listOf(text))
     private fun p(ctx: Context) = ctx.getSharedPreferences("selfcheck", 0)
     fun lastAt(ctx: Context) = p(ctx).getLong("at", 0L)
+    /** Last AUTOMATIC weekly run (audit Dec 28 2026: a manual mid-week run no longer makes Sunday's automatic one skip). */
+    fun autoAt(ctx: Context) = p(ctx).getLong("autoAt", lastAt(ctx))
     fun notifyOn(ctx: Context) = p(ctx).getBoolean("notify", true)
     fun setNotify(ctx: Context, on: Boolean) = p(ctx).edit().putBoolean("notify", on).apply()
     fun last(ctx: Context): List<Finding> = try {
@@ -72,10 +74,11 @@ object SelfCheck {
 
     /** From the hourly job: once a week (Sunday daytime, or after 8 days whatever the day), with a notification if anything turned up. */
     fun weekly(ctx: Context) {
-        val now = java.time.LocalDateTime.now(); val since = System.currentTimeMillis() - lastAt(ctx)
+        val now = java.time.LocalDateTime.now(); val since = System.currentTimeMillis() - autoAt(ctx)
         val due = (since > 6 * 86_400_000L && now.dayOfWeek == java.time.DayOfWeek.SUNDAY) || since > 8 * 86_400_000L
-        if (!due || now.hour !in 9..19) return
+        if (!due || now.hour !in 9 until 19) return   // 9 AM – 7 PM, as the screen says (was until 7:59 PM)
         val found = run(ctx)
+        p(ctx).edit().putLong("autoAt", System.currentTimeMillis()).apply()
         if (found.isEmpty() || !notifyOn(ctx)) return
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannel(NotificationChannel("syshealth", "System health", NotificationManager.IMPORTANCE_LOW))
