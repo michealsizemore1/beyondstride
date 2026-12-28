@@ -976,7 +976,9 @@ class ActivitiesActivity : Activity() {
                     // dated days): a chatty opening before the plan's own first line is removed, and an answer that loses dated
                     // days of the original plan is never saved without asking.
                     val first = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
-                    val t = t0.indexOf(first).takeIf { first.length >= 6 && it > 0 && PlanEngine.WEEK_HEAD.find(t0.substring(0, it)) == null }?.let { t0.substring(it) } ?: t0
+                    // Audit Dec 28 2026: only where a LINE starts with the plan's first line (indexOf could cut mid-sentence).
+                    val at = if (first.length < 6) -1 else Regex("(?m)^[ \\t]*" + Regex.escape(first)).find(t0)?.range?.first ?: -1
+                    val t = at.takeIf { it > 0 && PlanEngine.WEEK_HEAD.find(t0.substring(0, it)) == null }?.let { t0.substring(it) } ?: t0
                     fun dated(x: String): Set<String> = try { PlanEngine.buildSchedule(x, plan.optString("startDate").ifEmpty { java.time.LocalDate.now().toString() }, plan.optInt("weeks")).let { (m, mode) -> if (mode == "dated") m.keys else emptySet() } } catch (e: Exception) { emptySet() }
                     val lost = (dated(text) - dated(t)).sorted()
                     val save = { planDo(JSONObject().put("action", "setText").put("which", which).put("text", t).put("adjusted", instruction != null).put("rebuild", instruction == null),
