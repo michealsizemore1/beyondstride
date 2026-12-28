@@ -1,30 +1,30 @@
 {
-  "note": "Last run of each Claude scheduled task, shown in BeyondStride \u2192 Settings \u2192 Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
-  "tasks": {
-    "audit": {
-      "at": "2026-12-21T07:01:05Z",
-      "ok": true,
-      "note": "4 to fix now, 10 should fix, 15 nice to have"
-    },
-    "athletics": {
-      "at": "2026-12-24T12:49:06Z",
-      "ok": true,
-      "note": "Entries checked (Tokyo field not out yet), IAU records same; World Athletics and ITRA tables unreadable"
-    },
-    "tyo": {
-      "at": "2026-12-25T12:12:55Z",
-      "ok": true,
-      "note": "skipped: episode 1 is from 2026-12-25"
-    },
-    "cf": {
-      "at": "2026-12-26T13:20:37Z",
-      "ok": true,
-      "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
-    },
-    "tom": {
-      "at": "2026-12-27T12:49:38Z",
-      "ok": true,
-      "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
-    }
+ "note": "Last run of each Claude scheduled task, shown in BeyondStride → Settings → Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
+ "tasks": {
+  "audit": {
+   "at": "2026-12-28T07:07:39Z",
+   "ok": true,
+   "note": "1 to fix now, 5 should fix, 13 nice to have"
+  },
+  "athletics": {
+   "at": "2026-12-24T12:49:06Z",
+   "ok": true,
+   "note": "Entries checked (Tokyo field not out yet), IAU records same; World Athletics and ITRA tables unreadable"
+  },
+  "tyo": {
+   "at": "2026-12-25T12:12:55Z",
+   "ok": true,
+   "note": "skipped: episode 1 is from 2026-12-25"
+  },
+  "cf": {
+   "at": "2026-12-26T13:20:37Z",
+   "ok": true,
+   "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
+  },
+  "tom": {
+   "at": "2026-12-27T12:49:38Z",
+   "ok": true,
+   "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
   }
+ }
 }
