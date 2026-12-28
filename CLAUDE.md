@@ -266,3 +266,6 @@ Read this before you change anything. These are the owner's standing decisions.
 - BSNative token: the Life pages' sensitive bridge calls (aiStart, lsPut, lsBig*, lsIdbManifest, lsIdbGone) take a per-page-load random token as their first argument (`CcEngine.tokJs/tokOk`, LifeReviewUpgrade has its own); it is given only to the main frame. New bridge methods that spend the key or write Life data must check it too, and JS callers pass `window.__bsTok`.
 - LifeStore sync lets an item go only after the page confirmed a put-back, never an item BeyondStride changed itself, and never while the page is 95%+ full. Real IndexedDB deletions are reported by life-mirror.js (`lsIdbGone`, kept 3 days), so the last record of a store isn't put back.
 - My Schedule renames (`bs_schedule_names[id]`) are a history list [{label,detail,from}] (old single object still read).
+
+## 📅 Calloway weekly (Dec 28 2026, owner: 52 episodes in 2027)
+- The Calloway Files posts every Friday 1:00 PM from Jan 8 2027 (52), made each Saturday before (first run Jan 2, ready by 2 PM). status/show-schedule.json `cfyt`/`cf` no longer have `every`/`anchor`; the AutoUpdates label says weekly.
