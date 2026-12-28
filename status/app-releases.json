@@ -176,11 +176,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/pets-app-4/Pet-Care.apk"
   },
   "premiere-app-": {
-   "n": 7,
+   "n": 8,
    "name": "Premiere",
-   "size": 66177,
-   "tag": "premiere-app-7",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/premiere-app-7/Premiere.apk"
+   "size": 66333,
+   "tag": "premiere-app-8",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/premiere-app-8/Premiere.apk"
   },
   "racer-app-": {
    "n": 9,
@@ -316,5 +316,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-27T21:35:22Z"
+ "updated": "2026-12-28T01:41:35Z"
 }
