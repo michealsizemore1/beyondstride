@@ -132,7 +132,7 @@ object CpUpdate {
     fun estimate(ctx: Context) = CriticalPower.estimate(PhoneRuns.list(ctx).take(200).mapNotNull { PhoneRuns.read(it) }, currentCp = RunSettings.cp(ctx))
 
     fun apply(ctx: Context, cp: Int) {
-        RunSettings.save(ctx, RunSettings.hrMax(ctx), RunSettings.hrRest(ctx), cp, RunSettings.cal(ctx), RunSettings.ccUrl(ctx))
+        RunSettings.save(ctx, RunSettings.hrMax(ctx), RunSettings.hrRest(ctx), cp, RunSettings.cal(ctx))
     }
 
     /** 🏁 Set CP from a race or time trial: confirm, then save (watch too). */

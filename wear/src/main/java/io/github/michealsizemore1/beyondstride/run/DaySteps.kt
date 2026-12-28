@@ -73,9 +73,15 @@ object DaySteps {
     private fun counter(ctx: Context, c: Long) {
         val pr = p(ctx); val today = LocalDate.now().toString()
         val last = pr.getLong("scLast", -1); var base = pr.getLong("scBase", 0); var carry = pr.getLong("scCarry", 0)
-        if (pr.getString("scDate", "") != today) { base = if (last in 0..c) last else if (last < 0) c else 0; carry = 0 }
+        if (pr.getString("scDate", "") != today) {
+            // Audit Dec 28 2026: the last reading is a fair midnight base only if it was taken in the 30 min before midnight;
+            // an older one (e.g. 8 PM) would put that evening's steps on the new day, so then today starts from this reading.
+            val midnight = LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+            val fresh = pr.getLong("scLastAt", 0L) >= midnight - 30 * 60_000L
+            base = if (last < 0 || !fresh) c else if (last <= c) last else 0; carry = 0
+        }
         else if (c < last) { carry += last - base; base = 0 }   // the watch restarted: its counter began again at 0
-        pr.edit().putString("scDate", today).putLong("scBase", base).putLong("scCarry", carry).putLong("scLast", c).apply()
+        pr.edit().putString("scDate", today).putLong("scBase", base).putLong("scCarry", carry).putLong("scLast", c).putLong("scLastAt", System.currentTimeMillis()).apply()
         val n = carry + c - base
         if (n > today(ctx)) save(ctx, n)
     }

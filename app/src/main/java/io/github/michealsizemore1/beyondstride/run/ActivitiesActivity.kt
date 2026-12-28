@@ -37,7 +37,9 @@ class ActivitiesActivity : Activity() {
 
     override fun onResume() {
         io.github.michealsizemore1.beyondstride.Theme.load(this, "runsettings")
-        super.onResume(); if (shownOnce) RunUi.resumeRender(this) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
+        super.onResume(); onScreen = true
+        if (bgDirty && shownOnce) { bgDirty = false; render() }   // background work finished while another tab was shown
+        else if (shownOnce) RunUi.resumeRender(this) { render() } else { shownOnce = true; render(); RunUi.drawn(this) }
         Thread { val a = S.refresh(this); val b = PlanStore.refresh(this); PlanStore.syncWatchIfNeeded(applicationContext); if (a || b) runOnUiThread { if (!isFinishing) render() } }.start()
     }
 
@@ -47,17 +49,22 @@ class ActivitiesActivity : Activity() {
     // fetches missing extras a few at a time (one more redraw).
     private val liteWant = LinkedHashSet<Long>(); private val liteTried = HashSet<String>(); private val extrasWant = LinkedHashSet<Long>()
     @Volatile private var bgBusy = false
+    // Audit Dec 28 2026: tabs stay alive behind each other, so background batches waited for this screen to be shown
+    // instead of rebuilding it (on the main thread) while another tab is up.
+    private var onScreen = false; private var bgDirty = false
+    override fun onPause() { super.onPause(); onScreen = false }
+    private fun bgRender() { if (isFinishing) return; if (onScreen) render() else bgDirty = true }
     private fun kickBackground() {
-        if (bgBusy || (liteWant.isEmpty() && extrasWant.isEmpty())) return
+        if (!onScreen || bgBusy || (liteWant.isEmpty() && extrasWant.isEmpty())) return
         bgBusy = true
         val lites = liteWant.toList(); liteWant.clear(); val ex = extrasWant.take(6); extrasWant.removeAll(ex.toSet())
         val app = applicationContext
         Thread {
             lites.forEach { st -> try { PhoneRuns.light(app, PhoneRuns.file(app, st)) } catch (e: Exception) { } }
-            if (lites.isNotEmpty()) runOnUiThread { if (!isFinishing) render() }   // bgBusy still set: this redraw only queues
+            if (lites.isNotEmpty()) runOnUiThread { bgRender() }   // bgBusy still set: this redraw only queues
             var got = 0
             ex.forEach { st -> try { if (RunWeather.addWind(app, st)) { PhoneRuns.light(app, PhoneRuns.file(app, st)); got++ } } catch (e: Exception) { } }
-            runOnUiThread { bgBusy = false; if (!isFinishing && (got > 0 || liteWant.isNotEmpty() || extrasWant.isNotEmpty())) render() }
+            runOnUiThread { bgBusy = false; if (got > 0 || liteWant.isNotEmpty() || extrasWant.isNotEmpty()) bgRender() }
         }.start()
     }
     private fun dp(v: Int) = RunUi.dp(this, v)
@@ -969,7 +976,9 @@ class ActivitiesActivity : Activity() {
                     // dated days): a chatty opening before the plan's own first line is removed, and an answer that loses dated
                     // days of the original plan is never saved without asking.
                     val first = text.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() }.orEmpty()
-                    val t = t0.indexOf(first).takeIf { first.length >= 6 && it > 0 && PlanEngine.WEEK_HEAD.find(t0.substring(0, it)) == null }?.let { t0.substring(it) } ?: t0
+                    // Audit Dec 28 2026: only where a LINE starts with the plan's first line (indexOf could cut mid-sentence).
+                    val at = if (first.length < 6) -1 else Regex("(?m)^[ \\t]*" + Regex.escape(first)).find(t0)?.range?.first ?: -1
+                    val t = at.takeIf { it > 0 && PlanEngine.WEEK_HEAD.find(t0.substring(0, it)) == null }?.let { t0.substring(it) } ?: t0
                     fun dated(x: String): Set<String> = try { PlanEngine.buildSchedule(x, plan.optString("startDate").ifEmpty { java.time.LocalDate.now().toString() }, plan.optInt("weeks")).let { (m, mode) -> if (mode == "dated") m.keys else emptySet() } } catch (e: Exception) { emptySet() }
                     val lost = (dated(text) - dated(t)).sorted()
                     val save = { planDo(JSONObject().put("action", "setText").put("which", which).put("text", t).put("adjusted", instruction != null).put("rebuild", instruction == null),

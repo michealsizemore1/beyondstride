@@ -1248,8 +1248,11 @@ class LifeActivity : Activity() {
         /** Dec 15 2026 (owner): the Dog Walk row takes the name you gave "Walk Buddy" in My Schedule (✏️ Rename). */
         private var dogLabel: TextView? = null
         private fun dogName(): String = try {
-            val n = JSONObject(LifeStore.get(this@LifeActivity, "bs_schedule_names") ?: "{}").optJSONObject("schedule-walk-buddy")
-            n?.takeIf { java.time.LocalDate.now().toString() >= it.optString("from") }?.optString("label")?.trim()?.takeIf { it.isNotEmpty() }
+            // A rename is a history list [{label,detail,from}] since Dec 28 2026 (older copies: one object); empty label = original.
+            val raw = JSONObject(LifeStore.get(this@LifeActivity, "bs_schedule_names") ?: "{}").opt("schedule-walk-buddy")
+            val list = when (raw) { is org.json.JSONArray -> (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }; is JSONObject -> listOf(raw); else -> emptyList() }
+            val today = java.time.LocalDate.now().toString()
+            list.filter { today >= it.optString("from") }.maxByOrNull { it.optString("from") }?.optString("label")?.trim()?.takeIf { it.isNotEmpty() }
         } catch (e: Exception) { null } ?: "Dog Walk"
         private val charts = LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL }
         private var built = false

@@ -50,11 +50,26 @@ object ShowCalendar {
                 d = d.plusDays(1)
             }
         }
+        // Audit Dec 28 2026: remember what was last written for each id (prefs "written"), so a show event you deleted
+        // or edited by hand is left alone; an event is (re)written only when the schedule's own values for it change.
+        // The reminder is part of the comparison now (it was ignored, so a changed reminder never reached the calendar).
+        val written = try { JSONObject(p(ctx).getString("written", "{}") ?: "{}") } catch (e: Exception) { JSONObject() }
+        fun wantSig(w: JSONObject): String { val time = w.optString("time"); val rem = if (time.isEmpty()) -1 else w.optInt("rem", -1)
+            return listOf(w.optString("date"), w.optString("title").trim(), time, w.optString("note").trim(), rem.toString()).joinToString("\u0001") }
+        fun haveSig(h: JSONObject): String { val rem = if (h.optBoolean("noReminder") || h.optString("time").isEmpty()) -1 else h.optInt("reminderMinutes", -1)
+            return listOf(h.optString("date"), h.optString("title").trim(), h.optString("time"), h.optString("note").trim(), rem.toString()).joinToString("\u0001") }
         var changed = 0
         for ((id, w) in want) {
-            val h = have[id]
-            if (h != null && h.optString("title") == w.optString("title") && h.optString("time") == w.optString("time") && h.optString("note") == w.optString("note")) continue
-            LifeWrite.event(ctx, CcEngine.web, id, w.optString("date"), w.optString("title"), w.optString("time"), w.optString("note"), w.optInt("rem", -1)); changed++
+            val h = have[id]; val ws = wantSig(w); val last = written.optString(id, "")
+            val write = when {
+                last.isEmpty() -> h == null || haveSig(h) != ws   // never written by this version: as before
+                last == ws -> false                               // schedule unchanged (deleted or edited by hand: leave it)
+                h == null -> false                                // schedule changed, but you deleted it: keep it deleted
+                haveSig(h) != last -> false                       // you edited it by hand: your version stays
+                else -> true                                      // schedule changed and the event is as we left it
+            }
+            if (write) { LifeWrite.event(ctx, CcEngine.web, id, w.optString("date"), w.optString("title"), w.optString("time"), w.optString("note"), w.optInt("rem", -1)); changed++ }
+            if (write || last.isEmpty()) written.put(id, ws)
         }
         for ((id, h) in have) {   // future show events that left the schedule
             if (id in want) continue
@@ -62,8 +77,13 @@ object ShowCalendar {
             if (d.isBefore(today)) continue
             LifeWrite.eventDelete(ctx, CcEngine.web, id); changed++
         }
+        run {   // keep "written" small: ids for dates from two weeks ago on
+            val cut = today.minusDays(14).toString()
+            val old = written.keys().asSequence().filter { id -> id.takeLast(10).let { it.length == 10 && it < cut } }.toList()
+            old.forEach { written.remove(it) }
+        }
         if (changed > 0) try { CalendarReminders.refresh(ctx) } catch (e: Exception) { }
-        p(ctx).edit().putString("day", today.toString()).putInt("changed", changed).apply()
+        p(ctx).edit().putString("day", today.toString()).putInt("changed", changed).putString("written", written.toString()).apply()
         SysHealth.mark(ctx, "showcal")
     }
 }

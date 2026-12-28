@@ -34,7 +34,7 @@ object ZonesCard {
             if (v <= 0) return
             S.saveSettings(ctx, JSONObject().put(key, v))
             RunSettings.save(ctx, if (key == "maxHr") v else RunSettings.hrMax(ctx), if (key == "restHr") v else RunSettings.hrRest(ctx),
-                if (key == "cp") v.toInt() else RunSettings.cp(ctx), RunSettings.cal(ctx), RunSettings.ccUrl(ctx))
+                if (key == "cp") v.toInt() else RunSettings.cp(ctx), RunSettings.cal(ctx))
             redraw()
         }
         col.addView(RunUi.card(ctx).apply {

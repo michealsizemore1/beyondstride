@@ -3,14 +3,12 @@ package io.github.michealsizemore1.beyondstride.run
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 import org.json.JSONObject
 
 /**
@@ -59,14 +57,6 @@ class TodayLife(private val act: Activity) : CcEngine.Listener {
             status.visibility = View.GONE; CcEngine.ready(act); fill(j)
             CcEngine.storagePct(act).let { p -> storageWarn.text = "💾 Life storage is $p% full — tap to see what's taking the room"; storageWarn.visibility = if (p >= 80) View.VISIBLE else View.GONE }
         }
-    }
-    private fun js(call: String) = CcEngine.get(act).evaluateJavascript("window.ccNative&&$call", null)
-
-    private fun dot(st: String, partial: Boolean) = TextView(act).apply { gravity = Gravity.CENTER; textSize = 13f; setTypeface(typeface, android.graphics.Typeface.BOLD); paintDot(this, st, partial) }
-    private fun paintDot(b: TextView, st: String, partial: Boolean) {
-        val c = when { st == "green" -> 0xFF22C55E; st == "red" -> 0xFFEF4444; partial -> 0xFFA855F7; else -> 0 }.toInt()
-        b.background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(c); setStroke(d(2), if (c == 0) RunUi.MUTED else c) }
-        b.text = when { st == "green" -> "✓"; st == "red" -> "✕"; partial -> "–"; else -> "" }; b.setTextColor(Color.WHITE)
     }
     private fun sub(t: String, c: Int) = RunUi.text(act, t, c, 13f, true).apply { setPadding(0, d(14), 0, d(4)) }
 

@@ -37,9 +37,9 @@ object RunCards {
         if (x.has("ha") && (temp ?: 0.0) >= 60) out += "Heat accl. ${x.optInt("ha")}%" to null
         w?.optJSONObject("sky")?.takeIf { !it.has("none") }?.let { s ->
             val fell = listOfNotNull(s.optDouble("snowIn").takeIf { it >= 0.05 }?.let { "snow" }, s.optDouble("rainIn").takeIf { it >= 0.01 }?.let { "rain" })
-            var t = s.optString("label").replaceFirstChar { it.uppercase() }
+            var t = if (s.optInt("code", -1) >= 0) s.optString("label").replaceFirstChar { it.uppercase() } else fell.joinToString(", ").replaceFirstChar { it.uppercase() }
             if (fell.isNotEmpty() && !fell.any { t.lowercase().contains(it) }) t += " (" + fell.joinToString(", ") + ")"
-            if (s.optDouble("rainBeforeIn") >= 0.02 || s.optDouble("snowBeforeIn") >= 0.1) t += ", wet/slick"
+            if (s.optDouble("rainBeforeIn") >= 0.02 || s.optDouble("snowBeforeIn") >= 0.1) t = if (t.isEmpty()) "Wet/slick" else "$t, wet/slick"
             if (t.isNotBlank()) out += t to null
         }
         w?.optJSONObject("windRun")?.takeIf { !it.has("none") }?.let { r -> out += "Into the wind ${r.optInt("pctHead")}%" to null }

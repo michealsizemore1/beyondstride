@@ -245,7 +245,10 @@ ${lifeContext(ctx)}"""
         sb.append("Runner: 53-year-old male distance runner (Boise / Meridian, Idaho, ~2,600 ft). Runs with a Galaxy Watch Ultra 2 and a Polar H10 chest strap; power in watts from the watch.")
         listOf("maxHr" to "max HR", "restHr" to "resting HR", "lthr" to "lactate threshold HR", "ftp" to "threshold power").forEach { (k, l) -> st.optDouble(k, 0.0).takeIf { it > 0 }?.let { sb.append(" $l ${Math.round(it)}.") } }
         sb.append("\n")
-        if ("all" in sc) try { sb.append(allRuns(ctx)) } catch (e: Exception) { }
+        // Audit Dec 28 2026: the All-runs list (oldest first) is inserted here at the end with whatever room is left,
+        // dropping its OLDEST lines, so the 150k cap never cuts the newest runs, plan, sleep or food.
+        val allAt = sb.length
+        val allText = if ("all" in sc) (try { allRuns(ctx) } catch (e: Exception) { "" }) else ""
         if ("runs" in sc) {
             val all = runs(ctx); val ids = runIds(ctx)
             val chosen = (if (ids.isEmpty()) all.take(2) else all.filter { id(it) in ids }).ifEmpty { all.take(2) }
@@ -327,6 +330,29 @@ ${lifeContext(ctx)}"""
             sb.append("\n## Weather now (${w.optString("place")})\n${w.optString("temp")}°F, feels ${w.optString("feels")}°, dew point ${w.optString("dew")}°, ${w.optString("cond")}, wind ${w.optString("wind")} mph, high ${w.optString("hi")}° low ${w.optString("lo")}°, rain ${w.optInt("rain")}%\n")
             w.optJSONArray("next")?.let { a -> sb.append("Next hours: " + (0 until a.length()).joinToString(", ") { val h = a.getJSONObject(it); "${h.optString("h")} ${h.optString("t")}°" } + "\n") }
         }
+        if (allText.isNotEmpty()) sb.insert(allAt, fitAllRuns(allText, CONTEXT_MAX - sb.length))
+        return sb.toString()
+    }
+
+    private const val CONTEXT_MAX = 148_000
+
+    /** The All-runs section cut to [budget] characters by leaving out its oldest lines (the list is oldest first). */
+    private fun fitAllRuns(text: String, budget: Int): String {
+        if (text.length <= budget) return text
+        val lines = text.split("\n")
+        val head = lines.take(2)   // "" + the "## All runs" heading
+        val body = lines.drop(2).filter { it.isNotEmpty() }
+        val headLen = head.sumOf { it.length + 1 } + 60
+        var used = 0; var keepFrom = body.size
+        for (i in body.indices.reversed()) {
+            val l = body[i].length + 1
+            if (headLen + used + l > budget) break
+            used += l; keepFrom = i
+        }
+        if (keepFrom >= body.size) return ""
+        val sb = StringBuilder(head.joinToString("\n")).append("\n")
+        if (keepFrom > 0) sb.append("[$keepFrom older runs left out to fit]\n")
+        body.drop(keepFrom).forEach { sb.append(it).append("\n") }
         return sb.toString()
     }
 
