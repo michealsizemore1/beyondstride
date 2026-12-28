@@ -107,8 +107,11 @@ object Live {
             if (pts.size < 3) return false
             val track = org.json.JSONArray()
             pts.forEach { p -> track.put(org.json.JSONArray(listOf(p.optDouble(0), p.optDouble(1), p.optDouble(2)))) }
-            PhoneRuns.save(ctx, run.put("track", track).put("trackFrom", "livetrack"))
-            true
+            // Audit Dec 28 2026: save onto a fresh copy under the run's lock (the network wait above could overlap other edits).
+            PhoneRuns.update(ctx, start) { cur ->
+                if ((cur.optJSONArray("track")?.length() ?: 0) > 5) false
+                else { cur.put("track", track).put("trackFrom", "livetrack"); true }
+            }
         } catch (e: Exception) { false }
     }
 
