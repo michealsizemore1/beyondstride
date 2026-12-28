@@ -6,7 +6,9 @@ name: Copy app updates
 # become BeyondStride's own "latest" build; the copy an update replaces is deleted.
 on:
   schedule:
+    # Two starts an hour at odd minutes (Dec 28 2026 audit fix: GitHub ran the hourly start only every 4–8 h).
     - cron: "41 * * * *"
+    - cron: "13 * * * *"
   workflow_dispatch:
 
 permissions:
