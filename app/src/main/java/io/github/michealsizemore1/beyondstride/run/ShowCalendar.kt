@@ -19,7 +19,7 @@ object ShowCalendar {
     private const val URL_ = "https://raw.githubusercontent.com/michealsizemore1/beyondstride/main/status/show-schedule.json"
     private fun p(ctx: Context) = ctx.getSharedPreferences("showcal", 0)
 
-    fun daily(ctx: Context, force: Boolean = false) {
+    @Synchronized fun daily(ctx: Context, force: Boolean = false) {
         val today = LocalDate.now()
         if (!force && p(ctx).getString("day", "") == today.toString()) return
         val cur = LifeStore.get(ctx, "journal_calendar_events") ?: return      // the Life copy isn't ready yet: try next hour
@@ -54,13 +54,13 @@ object ShowCalendar {
         for ((id, w) in want) {
             val h = have[id]
             if (h != null && h.optString("title") == w.optString("title") && h.optString("time") == w.optString("time") && h.optString("note") == w.optString("note")) continue
-            LifeWrite.event(ctx, null, id, w.optString("date"), w.optString("title"), w.optString("time"), w.optString("note"), w.optInt("rem", -1)); changed++
+            LifeWrite.event(ctx, CcEngine.web, id, w.optString("date"), w.optString("title"), w.optString("time"), w.optString("note"), w.optInt("rem", -1)); changed++
         }
         for ((id, h) in have) {   // future show events that left the schedule
             if (id in want) continue
             val d = try { LocalDate.parse(h.optString("date")) } catch (e: Exception) { continue }
             if (d.isBefore(today)) continue
-            LifeWrite.eventDelete(ctx, null, id); changed++
+            LifeWrite.eventDelete(ctx, CcEngine.web, id); changed++
         }
         if (changed > 0) try { CalendarReminders.refresh(ctx) } catch (e: Exception) { }
         p(ctx).edit().putString("day", today.toString()).putInt("changed", changed).apply()
