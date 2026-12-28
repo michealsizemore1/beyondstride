@@ -23,7 +23,25 @@ object TabSpeed {
     private var app: Context? = null
 
     /** A tab (or the Fitness | Activities switch) was tapped. */
-    fun tap(cls: Class<*>) { tapAt = SystemClock.uptimeMillis(); tapTo = name(cls.simpleName) }
+    fun tap(cls: Class<*>) { tapAt = SystemClock.uptimeMillis(); tapTo = name(cls.simpleName); watch() }
+
+    // Audit Dec 28 2026: the main-thread message logging used to stay on all the time (Android builds a log string for every
+    // message while it is set). Now it is on only for a few seconds after a tab tap / a screen coming up, when freezes matter.
+    private val main = android.os.Handler(Looper.getMainLooper())
+    @Volatile private var start = 0L
+    @Volatile private var logging = false
+    private val printer = android.util.Printer { s ->
+        if (s.startsWith(">")) start = SystemClock.uptimeMillis()
+        else if (start > 0L) { val ms = SystemClock.uptimeMillis() - start; start = 0L
+            if (ms >= 150L) app?.let { add(it, "freeze", front, ms) } }
+    }
+    private val stop = Runnable { try { Looper.getMainLooper().setMessageLogging(null) } catch (e: Exception) { }; logging = false; start = 0L }
+    private fun watch(ms: Long = 6_000L) {
+        main.post {
+            try { if (!logging) { start = 0L; Looper.getMainLooper().setMessageLogging(printer); logging = true } } catch (e: Exception) { }
+            main.removeCallbacks(stop); main.postDelayed(stop, ms)
+        }
+    }
 
     private fun name(s: String) = when (s) {
         "RunsActivity" -> "Today"; "LifeActivity" -> "Life"; "FitnessActivity" -> "Fitness"; "ActivitiesActivity" -> "Activities"
@@ -34,7 +52,7 @@ object TabSpeed {
         app = a.applicationContext
         a.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityResumed(act: Activity) {
-                front = name(act.javaClass.simpleName)
+                front = name(act.javaClass.simpleName); watch()
                 val t0 = tapAt; if (t0 == 0L || SystemClock.uptimeMillis() - t0 > 5_000L) return
                 tapAt = 0L; val to = front
                 // Two frames later the first frame of the new screen has been drawn.
@@ -48,13 +66,7 @@ object TabSpeed {
             override fun onActivitySaveInstanceState(act: Activity, b: Bundle) {}
             override fun onActivityDestroyed(act: Activity) {}
         })
-        // Freezes: how long each piece of main-thread work took (Android calls this before and after each one).
-        var start = 0L
-        try { Looper.getMainLooper().setMessageLogging { s ->
-            if (s.startsWith(">")) start = SystemClock.uptimeMillis()
-            else if (start > 0L) { val ms = SystemClock.uptimeMillis() - start; start = 0L
-                if (ms >= 150L) app?.let { add(it, "freeze", front, ms) } }
-        } } catch (e: Exception) { }
+        // Freezes: measured only for a few seconds after a tap or a screen coming up (watch()).
     }
 
     /**
