@@ -268,10 +268,12 @@ object RunWeather {
             val c = s.optInt("code"); val icon = when (c) { in 71..77, 85, 86 -> "🌨️"; in 51..67, in 80..82 -> "🌧️"; in 95..99 -> "⛈️"; 45, 48 -> "🌫️"; 0, 1 -> "☀️"; else -> "☁️" }
             val parts = ArrayList<String>()
             val fell = listOfNotNull(s.optDouble("snowIn").takeIf { it >= 0.05 }?.let { "$it in snow" }, s.optDouble("rainIn").takeIf { it >= 0.01 }?.let { "$it in rain" })
-            parts += s.optString("label").replaceFirstChar { it.uppercase() } + (if (fell.isNotEmpty()) " during the run (" + fell.joinToString(", ") + ")" else "")
+            // Audit Dec 28 2026: no hourly weather code known (code < 0) → leave the sky label out instead of "Unknown".
+            if (c >= 0) parts += s.optString("label").replaceFirstChar { it.uppercase() } + (if (fell.isNotEmpty()) " during the run (" + fell.joinToString(", ") + ")" else "")
+            else if (fell.isNotEmpty()) parts += "During the run: " + fell.joinToString(", ")
             if (s.optDouble("rainBeforeIn") >= 0.02 || s.optDouble("snowBeforeIn") >= 0.1) parts += "wet/slick from earlier"
             s.optDouble("snowDepthIn", 0.0).takeIf { it >= 0.5 }?.let { parts += "${it} in on the ground" }
-            out += "$icon " + parts.joinToString(" · ")
+            if (parts.isNotEmpty()) out += "$icon " + parts.joinToString(" · ")
         }
         w.optJSONObject("windRun")?.takeIf { !it.has("none") }?.let { r ->
             out += "🌬️ Into the wind ${r.optInt("pctHead")}% · with it ${r.optInt("pctTail")}% · across ${r.optInt("pctCross")}%" + (if (r.optInt("pctCalm") > 0) " · calm ${r.optInt("pctCalm")}%" else "")
@@ -290,10 +292,12 @@ object RunWeather {
         val s = w.optJSONObject("sky")?.takeIf { !it.has("none") } ?: return null
         val parts = ArrayList<String>()
         val falling = listOfNotNull(s.optDouble("rainIn").takeIf { it >= 0.01 }?.let { "$it in rain" }, s.optDouble("snowIn").takeIf { it >= 0.05 }?.let { "$it in snow" })
-        parts += "conditions during the run: ${s.optString("label")}" + (if (falling.isNotEmpty()) " (" + falling.joinToString(", ") + " fell during the run)" else if (s.optInt("code") >= 51) " (very light)" else ", nothing falling")
+        if (s.optInt("code", -1) >= 0) parts += "conditions during the run: ${s.optString("label")}" + (if (falling.isNotEmpty()) " (" + falling.joinToString(", ") + " fell during the run)" else if (s.optInt("code") >= 51) " (very light)" else ", nothing falling")
+        else if (falling.isNotEmpty()) parts += falling.joinToString(", ") + " fell during the run"
         val before = listOfNotNull(s.optDouble("rainBeforeIn").takeIf { it >= 0.02 }?.let { "$it in rain" }, s.optDouble("snowBeforeIn").takeIf { it >= 0.1 }?.let { "$it in snow" })
         if (before.isNotEmpty()) parts += "in the 12 hours before: " + before.joinToString(", ") + " (ground likely wet/slick)"
         s.optDouble("snowDepthIn", 0.0).takeIf { it >= 0.5 }?.let { parts += "about $it in of snow on the ground" }
+        if (parts.isEmpty()) return null
         return parts.joinToString("; ") + " [weather-model estimate for the run's place and time, not a measurement]"
     }
 
