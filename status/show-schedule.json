@@ -23,10 +23,10 @@
    "dow": 5,
    "time": "13:00",
    "reminder": 30,
-   "from": "2027-01-01",
-   "note": "Every other Friday: upload the episode made the Saturday before last. Title, description, chapters, ad breaks and thumbnail came with it.",
+   "from": "2027-01-15",
+   "note": "Every other Friday (Jan 15, 29 …): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it.",
    "every": 2,
-   "anchor": "2027-01-01"
+   "anchor": "2027-01-15"
   },
   {
    "key": "cf",
@@ -35,8 +35,8 @@
    "time": "20:00",
    "note": "New episode of The Calloway Files (every other week; Premiere now, YouTube the next Friday). The Saturday task starts 6:19 AM; the Blender render takes most of the day.",
    "every": 2,
-   "anchor": "2027-01-09",
-   "from": "2027-01-09"
+   "anchor": "2027-01-23",
+   "from": "2027-01-23"
   },
   {
    "key": "tom",
@@ -50,17 +50,17 @@
    "title": "🤖 Ten Years Out ready (Premiere + YouTube files)",
    "dow": 5,
    "time": "18:00",
-   "note": "New Ten Years Out video every Friday, for the coming Tuesday. Comes with the YouTube MP4, thumbnail, captions and description.",
-   "from": "2027-01-15"
+   "note": "New Ten Years Out video, made every Friday for the NEXT Friday. Comes with the YouTube MP4, thumbnail, captions and description.",
+   "from": "2027-01-01"
   },
   {
    "key": "tyoyt",
    "title": "📺 Post Ten Years Out on YouTube",
-   "dow": 2,
+   "dow": 5,
    "time": "12:00",
    "reminder": 30,
-   "note": "Every Tuesday: upload the Ten Years Out video. Title, description, chapters and thumbnail came with it.",
-   "from": "2027-01-12"
+   "note": "Every Friday: upload the Ten Years Out video (made the Friday before). Title, description, chapters and thumbnail came with it.",
+   "from": "2027-01-01"
   }
  ]
 }
