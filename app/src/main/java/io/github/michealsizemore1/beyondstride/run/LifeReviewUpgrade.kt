@@ -46,6 +46,8 @@ object LifeReviewUpgrade {
         if (running) { done("busy"); return }
         running = true
         val ui = Handler(Looper.getMainLooper())
+        // 🔐 This hidden page's own BSNative token, given only to its main frame (see CcEngine.tokJs).
+        val tok = CcEngine.newToken(); val tokJs = "window.__bsTok='$tok';"
         val w = WebView(app).apply {
             settings.javaScriptEnabled = true; settings.domStorageEnabled = true
             @Suppress("DEPRECATION") settings.databaseEnabled = true
@@ -56,7 +58,7 @@ object LifeReviewUpgrade {
             // Marks this as the app's copy, so the page doesn't sync with the website.
             addJavascriptInterface(object { @JavascriptInterface fun changed() {}
                 @JavascriptInterface fun hasAiKey(): Boolean = LifeAiBridge.has(context)
-                @JavascriptInterface fun aiStart(id: String, body: String) { LifeAiBridge.start(context, this@apply, id, body) }
+                @JavascriptInterface fun aiStart(t: String?, id: String, body: String) { if (t != tok) return; LifeAiBridge.start(context, this@apply, id, body) }
                 @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) } }, "BSNative")
         }
         fun finish(msg: String) {
@@ -73,13 +75,14 @@ object LifeReviewUpgrade {
             // Its renderer crashed (audit fix #14): end this try instead of letting the whole app close.
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean { if (running) finish("page crashed"); return true }
             override fun onPageFinished(view: WebView, url: String) {
+                try { view.evaluateJavascript(tokJs, null) } catch (e: Exception) { }
                 if (started) return; started = true
                 // Give the page a few seconds to set itself up, then write the review and wait (up to 3 minutes).
                 // The page may still be starting on a slow phone: wait for it (up to ~25 s more) instead of failing at once.
                 var waits = 0
                 lateinit var go: Runnable
                 go = Runnable {
-                    w.evaluateJavascript("(window.ccNative&&ccNative.upgradeReview)?ccNative.upgradeReview('$day'):'nopage'") { r0 ->
+                    w.evaluateJavascript(tokJs + "(window.ccNative&&ccNative.upgradeReview)?ccNative.upgradeReview('$day'):'nopage'") { r0 ->
                         if (r0?.contains("nopage") == true && ++waits < 12) { ui.postDelayed(go, 2000); return@evaluateJavascript }
                         if (r0?.contains("running") != true) { finish(r0?.trim('"')?.replace("nopage", "the Life page didn't start") ?: "error"); return@evaluateJavascript }
                         var n = 0

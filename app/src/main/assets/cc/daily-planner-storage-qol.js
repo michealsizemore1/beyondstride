@@ -11,7 +11,9 @@ function bsNativeAi(){try{return !!(window.BSNative&&BSNative.aiStart&&BSNative.
 journalOriginalFetch=function(url,opts){
   if(typeof url==='string'&&url.indexOf('https://api.anthropic.com/v1/messages')===0&&bsNativeAi()){
     return new Promise(function(res){var id='a'+(++__bsAi.n)+'_'+Date.now();__bsAi.w[id]=res;
-      try{BSNative.aiStart(id,String(opts&&opts.body||'{}'));}catch(e){delete __bsAi.w[id];res(new Response(JSON.stringify({error:{message:'The AI is not available right now.'}}),{status:500,headers:{'Content-Type':'application/json'}}));}});
+      // No token from BeyondStride yet (page still starting): BeyondStride would ignore the call, so answer at once.
+      if(!window.__bsTok){delete __bsAi.w[id];res(new Response(JSON.stringify({error:{message:'The AI is not available right now. Please try again in a moment.'}}),{status:503,headers:{'Content-Type':'application/json'}}));return;}
+      try{BSNative.aiStart(String(window.__bsTok||''),id,String(opts&&opts.body||'{}'));}catch(e){delete __bsAi.w[id];res(new Response(JSON.stringify({error:{message:'The AI is not available right now.'}}),{status:500,headers:{'Content-Type':'application/json'}}));}});
   }
   return journalRealFetch(url,opts);
 };

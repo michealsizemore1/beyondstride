@@ -35,6 +35,15 @@ object CcEngine {
     /** The Life tab's file picker for the page's own upload buttons. */
     var fileChooser: ((ValueCallback<Array<Uri>>, WebChromeClient.FileChooserParams) -> Boolean)? = null
 
+    // ── 🔐 BSNative token (audit fix): addJavascriptInterface reaches every frame of the page, the meditation's YouTube
+    // iframe too. The sensitive calls (AI, writes into BeyondStride's Life copy) need this random token, made fresh for each
+    // page load and given only to the main frame (evaluateJavascript), so another frame can't use them. ──
+    fun newToken(): String { val b = ByteArray(18); java.security.SecureRandom().nextBytes(b); return b.joinToString("") { "%02x".format(it) } }
+    @Volatile private var tok = newToken()
+    /** JS that hands this page load's token to the main frame (put in front of anything that calls the sensitive methods). */
+    fun tokJs() = "window.__bsTok='$tok';"
+    fun tokOk(t: String?) = t != null && java.security.MessageDigest.isEqual(t.toByteArray(), tok.toByteArray())
+
     fun add(l: Listener) { listeners += l }
     fun remove(l: Listener) { listeners -= l }
 
@@ -61,6 +70,9 @@ object CcEngine {
                     }
                     // The Command Center lives inside the app (assets/cc), served at the same web address so its saved data stays put.
                     override fun shouldInterceptRequest(view: WebView, req: WebResourceRequest): android.webkit.WebResourceResponse? = serve(view.context, req.url)
+                    // 🔐 A new page load gets a new token; the main frame gets it once loaded (and again at every [ready]).
+                    override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) { tok = newToken(); super.onPageStarted(view, url, favicon) }
+                    override fun onPageFinished(view: WebView, url: String?) { try { view.evaluateJavascript(tokJs(), null) } catch (e: Exception) { }; super.onPageFinished(view, url) }
                     // The page's renderer crashed or was killed for memory (audit fix #14). Without this the whole app closes.
                     // The dead page is thrown away; the next screen that needs it loads a fresh one, and an open Life screen
                     // is rebuilt around the new page (LifeActivity.onResume does the same for one further back).
@@ -96,14 +108,15 @@ object CcEngine {
                     @JavascriptInterface fun aiResult(ok: Boolean, msg: String) { AiCheck.note(context.applicationContext, "life", ok, msg) }
                     // 🔑 Life AI on BeyondStride's key (LifeAiBridge); the key never enters the page.
                     @JavascriptInterface fun hasAiKey(): Boolean = LifeAiBridge.has(context)
-                    @JavascriptInterface fun aiStart(id: String, body: String) { web?.let { LifeAiBridge.start(context, it, id, body) } }
+                    // 🔐 These need the page load's token as their first argument (wrong token = ignored).
+                    @JavascriptInterface fun aiStart(t: String?, id: String, body: String) { if (!tokOk(t)) return; web?.let { LifeAiBridge.start(context, it, id, body) } }
                     // 🌱 BeyondStride's own copy of the Life data (LifeStore, assets/life/life-mirror.js).
-                    @JavascriptInterface fun lsPut(json: String) { LifeStore.put(context.applicationContext, json) }
-                    @JavascriptInterface fun lsBigStart(k: String) { LifeStore.bigStart(k) }
-                    @JavascriptInterface fun lsBigPart(s: String) { LifeStore.bigPart(s) }
-                    @JavascriptInterface fun lsBigEnd(h: String) { LifeStore.bigEnd(context.applicationContext, h) }
-                    @JavascriptInterface fun lsIdbManifest(json: String) { LifeStore.idbManifest(context.applicationContext, json) }
-                    @JavascriptInterface fun lsIdbGone(db: String, store: String, keyJson: String) { LifeStore.idbGone(context.applicationContext, db, store, keyJson) }
+                    @JavascriptInterface fun lsPut(t: String?, json: String) { if (tokOk(t)) LifeStore.put(context.applicationContext, json) }
+                    @JavascriptInterface fun lsBigStart(t: String?, k: String) { if (tokOk(t)) LifeStore.bigStart(k) }
+                    @JavascriptInterface fun lsBigPart(t: String?, s: String) { if (tokOk(t)) LifeStore.bigPart(s) }
+                    @JavascriptInterface fun lsBigEnd(t: String?, h: String) { if (tokOk(t)) LifeStore.bigEnd(context.applicationContext, h) }
+                    @JavascriptInterface fun lsIdbManifest(t: String?, json: String) { if (tokOk(t)) LifeStore.idbManifest(context.applicationContext, json) }
+                    @JavascriptInterface fun lsIdbGone(t: String?, db: String, store: String, keyJson: String) { if (tokOk(t)) LifeStore.idbGone(context.applicationContext, db, store, keyJson) }
                 }, "BSNative")
             }.also { web = it }
         }
@@ -287,6 +300,7 @@ object CcEngine {
     }
 
     fun ready(act: Activity) {
+        web?.let { try { it.evaluateJavascript(tokJs(), null) } catch (e: Exception) { } }
         checkStorage(act)
         web?.let { LifeStore.hook(act, it); LifeStore.sync(act, it); LifeWrite.flush(act, it) }
         flushMeditation(act.applicationContext)

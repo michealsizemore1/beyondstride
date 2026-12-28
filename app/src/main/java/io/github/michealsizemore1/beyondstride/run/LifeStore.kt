@@ -231,7 +231,7 @@ object LifeStore {
     fun hook(act: Activity, web: WebView) {
         web.evaluateJavascript("window.__bsm?1:0") { r -> if (r?.contains("1") == true) return@evaluateJavascript
             val js = try { act.assets.open("life/life-mirror.js").bufferedReader().readText() } catch (e: Exception) { return@evaluateJavascript }
-            web.evaluateJavascript(js, null) }
+            web.evaluateJavascript(CcEngine.tokJs() + js, null) }
     }
     // ── Hooking up and checking ──
     private var syncAt = 0L
@@ -240,7 +240,8 @@ object LifeStore {
         val now = System.currentTimeMillis(); if (!force && now - syncAt < 10 * 60_000L) return; syncAt = now
         val app = act.applicationContext; webRef = java.lang.ref.WeakReference(web)
         val js = try { act.assets.open("life/life-mirror.js").bufferedReader().readText() } catch (e: Exception) { return }
-        web.evaluateJavascript(js) { r ->
+        // 🔐 The page load's BSNative token goes in first (the mirror reads it at each call).
+        web.evaluateJavascript(CcEngine.tokJs() + js) { r ->
             if (r?.contains("ok") != true && r?.contains("already") != true) { done("not ready"); return@evaluateJavascript }
             web.evaluateJavascript("window.__bsmManifest?__bsmManifest():''") { mr ->
                 val m = try { JSONObject(LifeUi.str(mr)) } catch (e: Exception) { null } ?: run { done("no answer"); return@evaluateJavascript }

@@ -6,6 +6,8 @@
   if(window.__bsm)return 'already';
   if(!window.BSNative||!BSNative.lsPut)return 'nobridge';
   window.__bsm=1;
+  // 🔐 The page load's token (given to the main frame only by BeyondStride), read at each call.
+  function T(){return String(window.__bsTok||'');}
   function safe(k){var l=String(k||'').toLowerCase();if(!l)return false;if(l==='ai_key'||l.indexOf('sb-')===0||l.indexOf('journal_cloud_')===0||l.indexOf('journal_google_')===0)return false;
     return !/api[_-]?key|apikey|secret|token|password|service_role/.test(l);}
   // An Anthropic key inside a value (e.g. a settings object) is never copied either (audit fix N14).
@@ -17,9 +19,9 @@
   function cutAt(v,i){var e=Math.min(v.length,i+MAX);if(e<v.length){var c=v.charCodeAt(e-1);if(c>=0xD800&&c<=0xDBFF)e--;}return e;}
   function send(o){
     var cur={},size=0,any=false;
-    function out(){if(any)BSNative.lsPut(JSON.stringify(cur));cur={};size=0;any=false;}
+    function out(){if(any)BSNative.lsPut(T(),JSON.stringify(cur));cur={};size=0;any=false;}
     Object.keys(o).forEach(function(k){var v=o[k];var n=(v?v.length:0)+k.length;
-      if(v&&n>MAX){out();BSNative.lsBigStart(k);for(var i=0,e;i<v.length;i=e){e=cutAt(v,i);BSNative.lsBigPart(v.substring(i,e));}BSNative.lsBigEnd(hc(v));return;}
+      if(v&&n>MAX){out();BSNative.lsBigStart(T(),k);for(var i=0,e;i<v.length;i=e){e=cutAt(v,i);BSNative.lsBigPart(T(),v.substring(i,e));}BSNative.lsBigEnd(T(),hc(v));return;}
       cur[k]=v;size+=n;any=true;if(size>MAX)out();});
     out();
   }
@@ -46,7 +48,7 @@
   // Real deletions in these stores (a file, cover or archive record removed on purpose) are told to BeyondStride, so it
   // doesn't put back the last record of a store as "lost". A key range or clear() counts for the whole store.
   if(typeof IDBObjectStore!=='undefined'&&BSNative.lsIdbGone){(function(){var OS=IDBObjectStore.prototype,odel=OS['delete'],ocl=OS.clear;
-    function gone(st,key,all){try{var db=st.transaction.db.name;if(IDBS.indexOf(db)<0)return;BSNative.lsIdbGone(db,st.name,all?'':JSON.stringify(key));}catch(e){}}
+    function gone(st,key,all){try{var db=st.transaction.db.name;if(IDBS.indexOf(db)<0)return;BSNative.lsIdbGone(T(),db,st.name,all?'':JSON.stringify(key));}catch(e){}}
     OS['delete']=function(key){var r=odel.apply(this,arguments),st=this,all=(typeof IDBKeyRange!=='undefined'&&key instanceof IDBKeyRange);
       try{r.addEventListener('success',function(){gone(st,key,all);});}catch(e){}return r;};
     OS.clear=function(){var r=ocl.apply(this,arguments),st=this;try{r.addEventListener('success',function(){gone(st,null,true);});}catch(e){}return r;};})();}
@@ -81,8 +83,8 @@
   window.__bsmIdb=function(){(async function(){try{
     var m={},dbs={};
     for(var j=0;j<IDBS.length;j++){var d=await listDb(IDBS[j],m);if(d)dbs[IDBS[j]]=d;}
-    BSNative.lsIdbManifest(JSON.stringify({v:2,m:m,dbs:dbs}));
-  }catch(e){try{BSNative.lsIdbManifest('error: '+e);}catch(x){}}})();return 'started';};
+    BSNative.lsIdbManifest(T(),JSON.stringify({v:2,m:m,dbs:dbs}));
+  }catch(e){try{BSNative.lsIdbManifest(T(),'error: '+e);}catch(x){}}})();return 'started';};
   // Sends the records BeyondStride asked for, read again now (a Blob is read only here), a few at a time.
   window.__bsmIdbSend=function(keys){(async function(){try{
     var want={},by={};JSON.parse(keys).forEach(function(k){if(String(k).indexOf(IDBP)!==0)return;var p=k.slice(IDBP.length).split('|');if(p.length<3)return;
