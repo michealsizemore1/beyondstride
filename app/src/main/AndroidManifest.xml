@@ -87,6 +87,7 @@
         <package android:name="com.sizemore.bibletrivia" />
         <package android:name="com.sizemore.trivia" />
         <package android:name="com.sizemore.runstudio" />
+        <package android:name="com.sizemore.resolutions" />
         <package android:name="com.sizemore.words" />
     </queries>
 
