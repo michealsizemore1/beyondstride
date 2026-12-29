@@ -204,11 +204,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/records-app-5/Cindys-Records.apk"
   },
   "resolutions-app-": {
-   "n": 2,
+   "n": 4,
    "name": "Resolutions",
-   "size": 16155,
-   "tag": "resolutions-app-2",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/resolutions-app-2/Resolutions.apk"
+   "size": 25211,
+   "tag": "resolutions-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/resolutions-app-4/Resolutions.apk"
   },
   "retirement-app-": {
    "n": 21,
@@ -323,5 +323,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-29T17:49:01Z"
+ "updated": "2026-12-29T17:59:18Z"
 }
