@@ -199,7 +199,8 @@ class AppsActivity : Activity() {
         "🙏 Spirituality" to listOf("com.sizemore.chronicle", "com.sizemore.hiddenword", "com.sizemore.bibletrivia"),
         "🎓 Training" to listOf("com.sizemore.spanish", "com.sizemore.droneacademy", "com.sizemore.stickschool", "com.sizemore.guitar", "com.sizemore.range"),
         "🏟️ Sports" to listOf("com.sizemore.top25", "com.sizemore.nfl", "com.sizemore.nhl", "com.sizemore.thew"),
-        "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"))
+        "🏃 Running & Athletics" to listOf("com.sizemore.trackfield", "com.sizemore.ncaatf", "com.sizemore.xc"),
+        "🎯 Goals" to listOf("com.sizemore.resolutions"))
     /** Your other apps (package, name, fallback icon). Listed in the manifest's <queries> so Android lets us open them. */
     private val MY_APPS = listOf(
         Triple("com.sizemore.mcmoney", "M&C Money", "💵"),
@@ -244,5 +245,6 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.bibletrivia", "Bible Trivia Wheel", "✝️"),
         Triple("com.sizemore.words", "Word Puzzles", "✏️"),
         Triple("com.sizemore.trivia", "Trivia Wheel", "🥧"),
-        Triple("com.sizemore.runstudio", "Run Studio", "🎥"))
+        Triple("com.sizemore.runstudio", "Run Studio", "🎥"),
+        Triple("com.sizemore.resolutions", "Resolutions", "🎯"))
 }
