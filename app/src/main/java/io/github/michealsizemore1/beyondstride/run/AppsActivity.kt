@@ -246,5 +246,5 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.words", "Word Puzzles", "✏️"),
         Triple("com.sizemore.trivia", "Trivia Wheel", "🥧"),
         Triple("com.sizemore.runstudio", "Run Studio", "🎥"),
-        Triple("com.sizemore.resolutions", "Resolutions", "🎯"))
+        Triple("com.sizemore.resolutions", "New Years Resolutions", "🎯"))
 }
