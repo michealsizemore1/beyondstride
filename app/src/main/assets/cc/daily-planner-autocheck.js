@@ -7,7 +7,6 @@
     ['wBP','wBPVal',function(v){return /\d{2,3}\s*\/\s*\d{2,3}/.test(v);}],
     ['wWght','wWghtVal',function(v){return parseFloat(v)>0;}],
     ['wSleep','wSleepVal',function(v){return /\d/.test(v);}],
-    ['exDogWalk','exDogWalkVal',function(v){return v.trim()!=='';}],
     ['exStepsCheck','exSteps',function(v){return Number(v)>=10000;}]
   ];
   function dayKey(){try{return typeof dk==='function'&&typeof today!=='undefined'?dk(today):'';}catch(e){return '';}}
