@@ -9,7 +9,7 @@ import android.net.Uri
 
 /**
  * 🎥 Recent activities for Run Studio (Nov 29 2026), so a filmed shoot can fill in its miles and time from that day's run.
- * Only Run Studio and Stride Strength may read it: the caller must be one of CALLERS AND be signed with the shared Sizemore key
+ * Only Run Studio, Stride Strength and New Years Resolutions may read it: the caller must be one of CALLERS AND be signed with the shared Sizemore key
  * (fixed certificate SHA-256, SizemoreSig.CERT). Shares only date, title, type, miles, time, pace,
  * elevation gain and the source — nothing else (no health data, no keys).
  */
@@ -85,6 +85,6 @@ class RunsProvider : ContentProvider() {
     companion object {
         const val CALLER = "com.sizemore.runstudio"
         /** Run Studio, and Stride Strength (Dec 4 2026: suggests strength days around hard runs, shows runs on its calendar). */
-        val CALLERS = setOf(CALLER, "com.sizemore.strength")
+        val CALLERS = setOf(CALLER, "com.sizemore.strength", "com.sizemore.resolutions")
     }
 }
