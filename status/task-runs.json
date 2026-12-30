@@ -1,30 +1,35 @@
 {
- "note": "Last run of each Claude scheduled task, shown in BeyondStride → Settings → Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
- "tasks": {
-  "audit": {
-   "at": "2026-12-28T07:07:39Z",
-   "ok": true,
-   "note": "1 to fix now, 5 should fix, 13 nice to have"
-  },
-  "athletics": {
-   "at": "2026-12-28T12:55:13Z",
-   "ok": true,
-   "note": "Calendar and entries updated (Madrid, Boston fields; Tokyo field not out); IAU records same; World Athletics and ITRA tables unreadable"
-  },
-  "tyo": {
-   "at": "2026-12-25T12:12:55Z",
-   "ok": true,
-   "note": "skipped: episode 1 is from 2026-12-25"
-  },
-  "cf": {
-   "at": "2026-12-26T13:20:37Z",
-   "ok": true,
-   "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
-  },
-  "tom": {
-   "at": "2026-12-27T12:49:38Z",
-   "ok": true,
-   "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
+  "note": "Last run of each Claude scheduled task, shown in BeyondStride → Settings → Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
+  "tasks": {
+    "audit": {
+      "at": "2026-12-28T07:07:39Z",
+      "ok": true,
+      "note": "1 to fix now, 5 should fix, 13 nice to have"
+    },
+    "athletics": {
+      "at": "2026-12-28T12:55:13Z",
+      "ok": true,
+      "note": "Calendar and entries updated (Madrid, Boston fields; Tokyo field not out); IAU records same; World Athletics and ITRA tables unreadable"
+    },
+    "tyo": {
+      "at": "2026-12-25T12:12:55Z",
+      "ok": true,
+      "note": "skipped: episode 1 is from 2026-12-25"
+    },
+    "cf": {
+      "at": "2026-12-26T13:20:37Z",
+      "ok": true,
+      "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
+    },
+    "tom": {
+      "at": "2026-12-27T12:49:38Z",
+      "ok": true,
+      "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
+    },
+    "ccc": {
+      "at": "2026-12-30T13:23:00Z",
+      "ok": true,
+      "note": "Ep 1 The Heron at Low Tide (13:27) sent; Lena 1-0"
+    }
   }
- }
 }
