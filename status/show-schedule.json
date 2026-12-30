@@ -23,8 +23,8 @@
    "dow": 5,
    "time": "13:00",
    "reminder": 30,
-   "from": "2027-01-08",
-   "note": "Every Friday from Jan 8 (52 in 2027): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it."
+   "from": "2027-01-01",
+   "note": "Every Friday from Jan 1 (52 in 2027): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it."
   },
   {
    "key": "cf",
