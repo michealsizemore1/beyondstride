@@ -30,7 +30,7 @@ class RunsProvider : ContentProvider() {
         val m = MatrixCursor(arrayOf("date", "title", "type", "miles", "duration", "pace", "elevGain", "source", "weather", "light", "start"))
         ActivityStore.list(ctx).asSequence()
             .filter { ActivityStore.str(it, "date").take(10) >= from && ActivityStore.str(it, "type") != "Rest Day" }
-            .sortedByDescending { ActivityStore.str(it, "date") }.take(60)
+            .sortedByDescending { ActivityStore.str(it, "date") }.take(200)
             .forEach { a ->
                 // Watch runs keep their start time as the id: the run file has the weather at its place and time.
                 val start = ActivityStore.str(a, "id").toDoubleOrNull()?.toLong()?.takeIf { it > 1_000_000_000_000L } ?: 0L
