@@ -21,7 +21,6 @@ object LifeWellnessData {
         Triple("wMeds", "Meds", listOf(Triple("wMedsVal", "Meds", "HCTZ, Rosuvastatin…"))),
         Triple("wWght", "Weight", listOf(Triple("wWghtVal", "Weight", "lbs"))),
         Triple("wSleep", "Sleep", listOf(Triple("wSleepVal", "Sleep", "hrs (7.5 or 6:30)"), Triple("wSleepScore", "Sleep score", "0-100"))),
-        Triple("exDogWalk", "Dog Walk", listOf(Triple("exDogWalkVal", "Dog walk", "duration / notes"))),
         Triple("exStepsCheck", "10,000 steps", listOf(Triple("exSteps", "Steps", "steps"))))
     private fun p(ctx: Context) = ctx.applicationContext.getSharedPreferences("lifewell", 0)
     private fun norm(s: String) = when (s) { "orange", "blue" -> "purple"; "green", "black", "purple", "red" -> s; else -> "" }

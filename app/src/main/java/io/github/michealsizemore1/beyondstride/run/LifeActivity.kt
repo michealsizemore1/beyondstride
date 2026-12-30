@@ -1245,15 +1245,6 @@ class LifeActivity : Activity() {
         private val dateText = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 12f)
         private val sleepDetail = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 12f)
         private val moveCount = RunUi.text(this@LifeActivity, "", RunUi.MUTED, 13f, true)
-        /** Dec 15 2026 (owner): the Dog Walk row takes the name you gave "Walk Buddy" in My Schedule (✏️ Rename). */
-        private var dogLabel: TextView? = null
-        private fun dogName(): String = try {
-            // A rename is a history list [{label,detail,from}] since Dec 28 2026 (older copies: one object); empty label = original.
-            val raw = JSONObject(LifeStore.get(this@LifeActivity, "bs_schedule_names") ?: "{}").opt("schedule-walk-buddy")
-            val list = when (raw) { is org.json.JSONArray -> (0 until raw.length()).mapNotNull { raw.optJSONObject(it) }; is JSONObject -> listOf(raw); else -> emptyList() }
-            val today = java.time.LocalDate.now().toString()
-            list.filter { today >= it.optString("from") }.maxByOrNull { it.optString("from") }?.optString("label")?.trim()?.takeIf { it.isNotEmpty() }
-        } catch (e: Exception) { null } ?: "Dog Walk"
         private val charts = LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.VERTICAL }
         private var built = false
         private var chartsAt = 0L
@@ -1332,7 +1323,7 @@ class LifeActivity : Activity() {
                         setOnClickListener { val n = CYCLE[(CYCLE.indexOf(states[key] ?: "") + 1) % CYCLE.size]; states[key] = n; paintBox(this, n); LifeWrite.check(this@LifeActivity, web, dayArg(), key, n) } }   // ✍️ step 2b: saved by BeyondStride first
                     boxes[key] = box; paintBox(box, ""); addView(box, LinearLayout.LayoutParams(d(28), d(28)).apply { marginEnd = d(10) })
                 }
-                addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0); if (key == "exDogWalk") dogLabel = this })
+                addView(RunUi.text(this@LifeActivity, label, labelColor, if (key == null) 14f else 15f, key != null).apply { setPadding(0, 0, d(8), 0) })
                 addView(field(id, hint, number), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)) })
         }
         private fun build() {
@@ -1355,9 +1346,8 @@ class LifeActivity : Activity() {
             card.addView(View(this@LifeActivity).apply { setBackgroundColor(0xFF2A3430.toInt()) }, LinearLayout.LayoutParams(MATCH_PARENT, d(1)).apply { topMargin = d(8); bottomMargin = d(8) })
             card.addView(LinearLayout(this@LifeActivity).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 addView(RunUi.text(this@LifeActivity, "🧘 Daily Movement", GREEN, 15f, true).apply { setPadding(0, 0, d(8), 0) }); addView(moveCount) })
-            row("exDogWalk", "Dog Walk:", Color.WHITE, "exDogWalkVal", "Duration/notes…")
             row("exStepsCheck", "Steps today:", Color.WHITE, "exSteps", "Goal 10,000", true)
-            card.addView(RunUi.text(this@LifeActivity, "Typing a value checks it off on its own (BP, weight, sleep, dog walk, 10,000+ steps). Meds stays manual: tap its box.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
+            card.addView(RunUi.text(this@LifeActivity, "Typing a value checks it off on its own (BP, weight, sleep, 10,000+ steps). Meds stays manual: tap its box.", RunUi.DIM, 10f).apply { setPadding(0, d(8), 0, 0) })
         }
         fun fill(j: JSONObject) {
             if (j.has("wellness")) lastJson = j
@@ -1376,8 +1366,7 @@ class LifeActivity : Activity() {
                 val f = r.getJSONArray("fields")
                 for (i in 0 until f.length()) { val o = f.getJSONObject(i); edits[o.optString("id")]?.let { if (!it.hasFocus() && it.text.toString() != o.optString("value")) it.setText(o.optString("value")) } }
             }
-            dogLabel?.text = dogName() + ":"
-            moveCount.text = "${listOf("exDogWalk", "exStepsCheck").count { states[it] == "green" }}/2"
+            moveCount.text = "${listOf("exStepsCheck").count { states[it] == "green" }}/1"
             fillSleepHr(); fillBpReadings()
             val sd = j.optString("sleepDetail"); sleepDetail.text = sd; sleepDetail.visibility = if (sd.isBlank()) View.GONE else View.VISIBLE
             if (System.currentTimeMillis() - chartsAt > 60_000) { chartsAt = System.currentTimeMillis(); loadCharts() }
