@@ -27,9 +27,11 @@ class RunsProvider : ContentProvider() {
         val ctx = context ?: return null
         if (!callerOk(ctx)) return null
         val from = java.time.LocalDate.now().minusDays(90).toString()
+        // ?rest=1 also lists Rest Day rows (New Years Resolutions counts them as cross-training); other callers never see them.
+        val withRest = uri.getQueryParameter("rest") == "1"
         val m = MatrixCursor(arrayOf("date", "title", "type", "miles", "duration", "pace", "elevGain", "source", "weather", "light", "start"))
         ActivityStore.list(ctx).asSequence()
-            .filter { ActivityStore.str(it, "date").take(10) >= from && ActivityStore.str(it, "type") != "Rest Day" }
+            .filter { ActivityStore.str(it, "date").take(10) >= from && (withRest || ActivityStore.str(it, "type") != "Rest Day") }
             .sortedByDescending { ActivityStore.str(it, "date") }.take(200)
             .forEach { a ->
                 // Watch runs keep their start time as the id: the run file has the weather at its place and time.
