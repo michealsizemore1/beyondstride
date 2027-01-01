@@ -1,5 +1,5 @@
 {
-  "note": "Last run of each Claude scheduled task, shown in BeyondStride → Settings → Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
+  "note": "Last run of each Claude scheduled task, shown in BeyondStride \u2192 Settings \u2192 Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
   "tasks": {
     "audit": {
       "at": "2026-12-28T07:07:39Z",
@@ -39,12 +39,17 @@
     "albums": {
       "at": "2027-01-01T20:25:06Z",
       "ok": true,
-      "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) — albums kept"
+      "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) \u2014 albums kept"
     },
     "drone": {
       "at": "2027-01-01T20:42:02Z",
       "ok": true,
       "note": "Part 108 cleared White House review (not in effect), PSI platform change, cert note; 4 lessons updated, drone-app-4 (second run confirmed, no more changes)"
+    },
+    "tyov": {
+      "at": "2027-01-01T20:59:19Z",
+      "ok": true,
+      "note": "Ep2 'Is AI Raising Your Electric Bill?' (11:51) sent for Fri Jan 8; Short Tue Jan 12; no Gemini"
     }
   }
 }
