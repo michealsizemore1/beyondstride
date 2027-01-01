@@ -57,11 +57,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/cookbook-app-8/Cindys-Cookbook.apk"
   },
   "drone-app-": {
-   "n": 3,
+   "n": 4,
    "name": "Drone Academy",
-   "size": 205322,
-   "tag": "drone-app-3",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/drone-app-3/Drone-Academy.apk"
+   "size": 205774,
+   "tag": "drone-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/drone-app-4/Drone-Academy.apk"
   },
   "ebay-app-": {
    "n": 7,
@@ -323,5 +323,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2026-12-31T02:36:23Z"
+ "updated": "2027-01-01T20:43:25Z"
 }
