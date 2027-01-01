@@ -40,6 +40,11 @@
       "at": "2027-01-01T20:25:06Z",
       "ok": true,
       "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) — albums kept"
+    },
+    "drone": {
+      "at": "2027-01-01T20:39:27Z",
+      "ok": true,
+      "note": "Part 108 cleared White House review (not in effect), PSI platform change, cert note; 4 lessons updated, drone-app-4"
     }
   }
 }
