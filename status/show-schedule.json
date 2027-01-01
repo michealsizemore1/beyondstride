@@ -24,7 +24,7 @@
    "time": "13:00",
    "reminder": 30,
    "from": "2027-01-01",
-   "note": "Every Friday from Jan 1 (52 in 2027): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it."
+   "note": "Every Friday from Jan 1 (53 Fridays in 2027): upload The Calloway Files. Title, description, chapters, ad breaks and thumbnail came with it."
   },
   {
    "key": "cf",
@@ -32,7 +32,7 @@
    "dow": 6,
    "time": "14:00",
    "note": "New episode of The Calloway Files (weekly; Premiere now, YouTube the next Friday). The Saturday task starts 6:19 AM; the 2D cartoon renders in under an hour.",
-   "from": "2027-01-09"
+   "from": "2027-01-02"
   },
   {
    "key": "tom",
