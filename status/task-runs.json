@@ -35,6 +35,11 @@
       "at": "2027-01-01T05:39:00Z",
       "ok": true,
       "note": "Ep 2 The Four Percent Rule (9:43) sent, made early on request"
+    },
+    "albums": {
+      "at": "2027-01-01T20:25:06Z",
+      "ok": true,
+      "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) — albums kept"
     }
   }
 }
