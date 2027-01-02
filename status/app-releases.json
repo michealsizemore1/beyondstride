@@ -239,11 +239,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/spanish-app-5/Luma-Spanish.apk"
   },
   "spin-app-": {
-   "n": 3,
+   "n": 4,
    "name": "Stride Spin",
-   "size": 61015,
-   "tag": "spin-app-3",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/spin-app-3/Stride-Spin.apk"
+   "size": 62471,
+   "tag": "spin-app-4",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/spin-app-4/Stride-Spin.apk"
   },
   "stickschool-app-": {
    "n": 9,
@@ -330,5 +330,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2027-01-02T02:58:15Z"
+ "updated": "2027-01-02T03:38:37Z"
 }
