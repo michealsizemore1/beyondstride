@@ -269,3 +269,7 @@ Read this before you change anything. These are the owner's standing decisions.
 
 ## 📅 Calloway weekly (Dec 28 2026, owner: 52 episodes in 2027)
 - The Calloway Files posts every Friday 1:00 PM from Jan 8 2027 (52), made each Saturday before (first run Jan 2, ready by 2 PM). status/show-schedule.json `cfyt`/`cf` no longer have `every`/`anchor`; the AutoUpdates label says weekly.
+
+## 🚴 Stride Spin (Jan 1 2027, owner: one day a week of bike cross-training for the 50K)
+- Stride Spin (com.sizemore.spin; CC repo android-app/spin, releases spin-app-N, Stride-Spin.apk) is listed under ❤️ Health & Fitness, in AppUpdates, AppsBackup and the manifest queries.
+- `SpinLink.kt` (Today resume and hourly) adds its finished rides to Activities as "Ride" (source stridespin, once each, by ride id). RunsProvider also answers it: recent activities, and `/plan` = next 14 days of the training plan + race date.

@@ -191,7 +191,7 @@ class AppsActivity : Activity() {
     /** 🗂 The Apps tab's categories (Nov 27 2026), in order. Every app in MY_APPS belongs to one. */
     private val APP_GROUPS = listOf(
         "💰 Money & Business" to listOf("com.sizemore.mcmoney", "com.sizemore.retirement", "com.sizemore.msiz", "com.sizemore.ebay"),
-        "❤️ Health & Fitness" to listOf("com.sizemore.health", "com.sizemore.strength"),
+        "❤️ Health & Fitness" to listOf("com.sizemore.health", "com.sizemore.strength", "com.sizemore.spin"),
         "🎬 Creator" to listOf("com.sizemore.runstudio"),
         "🎮 Games" to listOf("com.sizemore.whodunit", "com.sizemore.minigolf", "com.sizemore.racing", "com.sizemore.frostbite", "com.sizemore.skypacer", "com.sizemore.pacificace", "com.sizemore.throttle", "com.sizemore.hopper", "com.sizemore.strike", "com.sizemore.yahtzee", "com.sizemore.words", "com.sizemore.trivia"),
         "🏠 Home & Hobbies" to listOf("com.sizemore.upkeep", "com.sizemore.benefits", "com.sizemore.cookbook", "com.sizemore.books", "com.sizemore.records", "com.sizemore.pets"),
@@ -234,6 +234,7 @@ class AppsActivity : Activity() {
         Triple("com.sizemore.strike", "Silent Strike", "🔪"),
         Triple("com.sizemore.skypacer", "Sky Pacer", "🚁"),
         Triple("com.sizemore.strength", "Stride Strength", "🏋️"),
+        Triple("com.sizemore.spin", "Stride Spin", "🚴"),
         Triple("com.sizemore.droneacademy", "Drone Academy", "🚁"),
         Triple("com.sizemore.stickschool", "Stick School", "🕹️"),
         Triple("com.sizemore.guitar", "Six Strings", "🎸"),

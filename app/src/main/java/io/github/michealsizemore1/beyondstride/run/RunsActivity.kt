@@ -68,6 +68,9 @@ open class RunsActivity : Activity() {
         onScreen = true
         if (wrongDevice) return
         run { val app = applicationContext; Thread { try { Local.upkeep(app) } catch (e: Exception) { } }.start() }
+        // 🚴 New Stride Spin rides go into Activities.
+        run { val app = applicationContext; Thread { val n = try { SpinLink.sync(app) } catch (e: Exception) { 0 }
+            if (n > 0) runOnUiThread { Toast.makeText(app, "Added $n bike ride${if (n == 1) "" else "s"} to Activities", Toast.LENGTH_SHORT).show() } }.start() }
         // LiveTrack is on (e.g. restored from a backup) but this app may not text yet: ask once per launch.
         if (!askedSms && getSharedPreferences("runsettings", 0).getBoolean("liveOn", false) && Live.smsOn(this) && Live.contacts(this).isNotEmpty() &&
             checkSelfPermission(android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {

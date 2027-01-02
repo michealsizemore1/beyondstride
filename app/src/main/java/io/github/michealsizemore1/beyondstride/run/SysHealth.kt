@@ -126,6 +126,7 @@ object SysHealth {
     /** Hourly (from Reminders): one notification a day at most, when something important has stopped. */
     fun hourly(ctx: Context) {
         mark(ctx, "hourly"); watchCheck(ctx)
+        try { SpinLink.sync(ctx) } catch (e: Exception) { }   // 🚴 Stride Spin rides → Activities
         try { SelfCheck.weekly(ctx) } catch (e: Exception) { }   // 🔍 once a week
         try { RunWeather.backfillWind(ctx) } catch (e: Exception) { }   // 🌬️ wind along the route for older runs (25 a day)
         try { PodcastWeek.weekly(ctx) } catch (e: Exception) { }   // 🎙 Thirty-One Miles: the week's training summary for the podcast

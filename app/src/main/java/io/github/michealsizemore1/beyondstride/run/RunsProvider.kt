@@ -26,6 +26,8 @@ class RunsProvider : ContentProvider() {
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, args: Array<out String>?, sort: String?): Cursor? {
         val ctx = context ?: return null
         if (!callerOk(ctx)) return null
+        // /plan (Stride Spin): the next 14 days of the training plan and the race date.
+        if (uri.lastPathSegment == "plan") return plan(ctx)
         val from = java.time.LocalDate.now().minusDays(90).toString()
         // ?rest=1 also lists Rest Day rows (New Years Resolutions counts them as cross-training); other callers never see them.
         val withRest = uri.getQueryParameter("rest") == "1"
@@ -54,6 +56,17 @@ class RunsProvider : ContentProvider() {
                     ActivityStore.num(a, "distance"), ActivityStore.str(a, "duration"), ActivityStore.str(a, "pace"), ActivityStore.num(a, "elevGain"), ActivityStore.str(a, "source"),
                     parts.joinToString(", "), light, start))
             }
+        return m
+    }
+    private fun plan(ctx: Context): Cursor {
+        val m = MatrixCursor(arrayOf("date", "text", "race"))
+        PlanStore.data(ctx).optJSONObject("current")?.let { p ->
+            val race = p.optString("race")
+            for (i in 0L..13L) {
+                val d = java.time.LocalDate.now().plusDays(i).toString()
+                m.addRow(arrayOf(d, PlanStore.workoutFor(p, d).take(400), race))
+            }
+        }
         return m
     }
     /** Light for the shoot, from the sun's height at that time and place (no internet needed). */
@@ -87,6 +100,6 @@ class RunsProvider : ContentProvider() {
     companion object {
         const val CALLER = "com.sizemore.runstudio"
         /** Run Studio, and Stride Strength (Dec 4 2026: suggests strength days around hard runs, shows runs on its calendar). */
-        val CALLERS = setOf(CALLER, "com.sizemore.strength", "com.sizemore.resolutions")
+        val CALLERS = setOf(CALLER, "com.sizemore.strength", "com.sizemore.resolutions", "com.sizemore.spin")
     }
 }
