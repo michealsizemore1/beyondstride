@@ -64,11 +64,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/drone-app-4/Drone-Academy.apk"
   },
   "ebay-app-": {
-   "n": 7,
+   "n": 8,
    "name": "MCS Treasures",
-   "size": 166920,
-   "tag": "ebay-app-7",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ebay-app-7/MCS-Treasures.apk"
+   "size": 168716,
+   "tag": "ebay-app-8",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/ebay-app-8/MCS-Treasures.apk"
   },
   "encore-app-": {
    "n": 9,
@@ -330,5 +330,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2027-01-02T04:04:40Z"
+ "updated": "2027-01-02T04:51:51Z"
 }
