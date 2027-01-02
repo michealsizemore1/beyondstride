@@ -43,11 +43,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/bookshelf-watch-3/Bookshelf-Watch.apk"
   },
   "chronicle-app-": {
-   "n": 11,
+   "n": 12,
    "name": "Chronicle",
    "size": 1507347,
-   "tag": "chronicle-app-11",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/chronicle-app-11/Chronicle.apk"
+   "tag": "chronicle-app-12",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/chronicle-app-12/Chronicle.apk"
   },
   "cookbook-app-": {
    "n": 8,
@@ -211,11 +211,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/resolutions-app-25/New-Years-Resolutions.apk"
   },
   "retirement-app-": {
-   "n": 21,
+   "n": 22,
    "name": "Retirement Planner",
-   "size": 842338,
-   "tag": "retirement-app-21",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/retirement-app-21/Retirement-Planner.apk"
+   "size": 844522,
+   "tag": "retirement-app-22",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/retirement-app-22/Retirement-Planner.apk"
   },
   "runstudio-app-": {
    "n": 17,
@@ -330,5 +330,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2027-01-02T07:12:02Z"
+ "updated": "2027-01-02T07:47:50Z"
 }
