@@ -1,55 +1,55 @@
 {
-  "note": "Last run of each Claude scheduled task, shown in BeyondStride \u2192 Settings \u2192 Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
-  "tasks": {
-    "audit": {
-      "at": "2026-12-28T07:07:39Z",
-      "ok": true,
-      "note": "1 to fix now, 5 should fix, 13 nice to have"
-    },
-    "athletics": {
-      "at": "2026-12-28T12:55:13Z",
-      "ok": true,
-      "note": "Calendar and entries updated (Madrid, Boston fields; Tokyo field not out); IAU records same; World Athletics and ITRA tables unreadable"
-    },
-    "tyo": {
-      "at": "2026-12-25T12:12:55Z",
-      "ok": true,
-      "note": "skipped: episode 1 is from 2026-12-25"
-    },
-    "cf": {
-      "at": "2026-12-26T13:20:37Z",
-      "ok": true,
-      "note": "Skipped: Episode 1 (The Keeper's Last Light) is only 1 day old; next episode due Sat Jan 2"
-    },
-    "tom": {
-      "at": "2026-12-27T12:49:38Z",
-      "ok": true,
-      "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
-    },
-    "ccc": {
-      "at": "2026-12-30T13:23:00Z",
-      "ok": true,
-      "note": "Ep 1 The Heron at Low Tide (13:27) sent; Lena 1-0"
-    },
-    "tlr": {
-      "at": "2027-01-01T05:39:00Z",
-      "ok": true,
-      "note": "Ep 2 The Four Percent Rule (9:43) sent, made early on request"
-    },
-    "albums": {
-      "at": "2027-01-01T20:25:06Z",
-      "ok": true,
-      "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) \u2014 albums kept"
-    },
-    "drone": {
-      "at": "2027-01-01T20:42:02Z",
-      "ok": true,
-      "note": "Part 108 cleared White House review (not in effect), PSI platform change, cert note; 4 lessons updated, drone-app-4 (second run confirmed, no more changes)"
-    },
-    "tyov": {
-      "at": "2027-01-01T23:53:46Z",
-      "ok": true,
-      "note": "Ep2 fixes round 2: faint backgrounds on text cards, 6:50 skip, calmer 10:10; 11:55, posts Fri Jan 8 Re-rendered Jan 1 2027 with the approved moving background (motion 2)."
-    }
+ "note": "Last run of each Claude scheduled task, shown in BeyondStride \u2192 Settings \u2192 Automatic updates. Each task updates its own entry at the end of its run: at = UTC ISO time, ok = finished its job, note = one short line.",
+ "tasks": {
+  "audit": {
+   "at": "2026-12-28T07:07:39Z",
+   "ok": true,
+   "note": "1 to fix now, 5 should fix, 13 nice to have"
+  },
+  "athletics": {
+   "at": "2026-12-28T12:55:13Z",
+   "ok": true,
+   "note": "Calendar and entries updated (Madrid, Boston fields; Tokyo field not out); IAU records same; World Athletics and ITRA tables unreadable"
+  },
+  "tyo": {
+   "at": "2026-12-25T12:12:55Z",
+   "ok": true,
+   "note": "skipped: episode 1 is from 2026-12-25"
+  },
+  "cf": {
+   "at": "2027-01-02T14:06:19Z",
+   "ok": true,
+   "note": "Episode 2 \"The Widow's Clock\" made (13:59, 2D cartoon, ElevenLabs cast + sfx, reused saved harbour clip, no new Gemini); sent .show, YouTube MP4, SRT, 3 thumbnails, Short. Posts Fri Jan 15 2027 1 PM MT."
+  },
+  "tom": {
+   "at": "2026-12-27T12:49:38Z",
+   "ok": true,
+   "note": "skipped: Episode 1 (Dec 25) is under 5 days old; week data fetched OK"
+  },
+  "ccc": {
+   "at": "2026-12-30T13:23:00Z",
+   "ok": true,
+   "note": "Ep 1 The Heron at Low Tide (13:27) sent; Lena 1-0"
+  },
+  "tlr": {
+   "at": "2027-01-01T05:39:00Z",
+   "ok": true,
+   "note": "Ep 2 The Four Percent Rule (9:43) sent, made early on request"
+  },
+  "albums": {
+   "at": "2027-01-01T20:25:06Z",
+   "ok": true,
+   "note": "Singing same, music same (ACE Music V1 Flash not proven, too slow on CPU) \u2014 albums kept"
+  },
+  "drone": {
+   "at": "2027-01-01T20:42:02Z",
+   "ok": true,
+   "note": "Part 108 cleared White House review (not in effect), PSI platform change, cert note; 4 lessons updated, drone-app-4 (second run confirmed, no more changes)"
+  },
+  "tyov": {
+   "at": "2027-01-01T23:53:46Z",
+   "ok": true,
+   "note": "Ep2 fixes round 2: faint backgrounds on text cards, 6:50 skip, calmer 10:10; 11:55, posts Fri Jan 8 Re-rendered Jan 1 2027 with the approved moving background (motion 2)."
   }
+ }
 }
