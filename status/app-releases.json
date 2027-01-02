@@ -211,11 +211,11 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/resolutions-app-25/New-Years-Resolutions.apk"
   },
   "retirement-app-": {
-   "n": 22,
+   "n": 23,
    "name": "Retirement Planner",
-   "size": 844522,
-   "tag": "retirement-app-22",
-   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/retirement-app-22/Retirement-Planner.apk"
+   "size": 844666,
+   "tag": "retirement-app-23",
+   "url": "https://github.com/michealsizemore1/beyondstride/releases/download/retirement-app-23/Retirement-Planner.apk"
   },
   "runstudio-app-": {
    "n": 17,
@@ -330,5 +330,5 @@
    "url": "https://github.com/michealsizemore1/beyondstride/releases/download/yahtzee-app-5/Yahtzee.apk"
   }
  },
- "updated": "2027-01-02T07:47:50Z"
+ "updated": "2027-01-02T08:30:10Z"
 }
